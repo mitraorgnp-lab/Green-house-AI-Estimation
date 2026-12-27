@@ -36,7 +36,7 @@ export function Navbar() {
               </span>
             </div>
             <p className="hidden text-xs text-emerald-200/75 sm:block">
-              Greenhouse Engineering • NPR • 13% VAT • Max 3m Bay Rule
+              Naturally Ventilated Greenhouse • BOQ & Estimation
             </p>
           </div>
         </Link>
