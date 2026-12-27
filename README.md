@@ -1,33 +1,71 @@
-# AgroStruct Nepal — Greenhouse Order, BOQ, Detailed Estimate & AI Visuals Web App
+# AAGAMI AGRICULTURE OS — Greenhouse Engineering & Estimation
 
-A full-stack Next.js (App Router) + TypeScript + Tailwind CSS + Prisma (SQLite) web application tailored for Greenhouse / Polyhouse construction companies in **Nepal** (NPR South Asian currency formatting, **13% VAT toggle**, **9-digit PAN No.** validation, and Ropani/Aana/Kattha land conversions).
+This repository contains the existing greenhouse order, BOQ, estimate, drawing and AI-visual application that is being evolved incrementally into **AAGAMI AGRICULTURE OS**. The first delivery focus is secure Greenhouse Engineering & Estimation for AAGAMI. Existing working features should be preserved while the product is expanded.
 
-## Features
+> **Development status:** This is an evolving codebase, not a declaration of production readiness. The current application has documented gaps in authentication/authorization, engineering configurability, company defaults, and historical calculation snapshots. See the project documents before contributing or deploying.
 
-- **Module A — Pipe & Material Size Master (`/master-data`):** Full CRUD admin catalog for MS & GI Pipes (with gauge, 6m standard length, kg/m weight, and `pcs`/`meter`/`kg` pricing), UV Polymer Films, Mesh / जाली (Insect & Shade Nets), Covering Accessories, Drip Irrigation components, and Company Letterhead / Logistics / VAT settings.
-- **Module B — Greenhouse Order Input Wizard (`/orders/new`, `/orders/[id]/edit`):** Split-screen React Hook Form + Zod validated wizard with live SVG structural blueprint preview and live NPR estimate sidebar. Enforces the hard **`columnSpacing <= 3.0m`** engineering rule, V-Shape vs. Curve roof cards, Field context structural adjustments, MS/GI pipe auto-filtering, Nepal Ropani/Kattha land converter, and Drip Irrigation controls.
-- **Module C — Parametric BOQ Calculation Engine (`/lib/calculator.ts`):** Pure, unit-tested TypeScript module computing Structure BOQ (columns + underground footings, Pythagorean V-rafters vs. exact circular-segment Curve arches, purlins, end-wall framing, field-adjusted wind bracing, door frame), Covering & Accessories BOQ, Drip Irrigation BOQ, Labor, Transportation, Insurance, Discounts, 13% VAT, Cost/sq.m, and Nepalese Rupees in words (*Lakh / Crore*).
-- **Module D — Official A4 Bill / PDF, Blueprints & AI Visuals (`/orders/[id]`):**
-  - Print-ready A4 Quotation / Tax Invoice (`@media print` stylesheet) with manual line-item Qty/Rate override mode and Excel-ready UTF-8 CSV export.
-  - Instant CAD-style SVG Front Cross-Section, Side Elevation (`≤ 3m` bays), and Top-Down Floor & Drip Plan with SVG download.
-  - AI Visual Generator (`/api/generate-visual`) supporting Google Gemini Imagen (`GEMINI_API_KEY`) and OpenAI Images (`OPENAI_API_KEY`), with an instant parametric 3D isometric SVG fallback render when no API key is set, plus one-click pinning onto the PDF proposal header.
+## Existing application capabilities
 
-## Quick Start
+The current codebase includes:
+- MS/GI pipe and material catalog, polymer film, mesh, accessories and drip components.
+- Greenhouse order input wizard with dimensions, material choices, field options and live preview.
+- Existing parametric BOQ calculations for structure, covering, drip and commercial cost items.
+- Printable A4 quotation/invoice view and CSV export.
+- SVG greenhouse drawings and optional AI visual generation with SVG fallback.
+- Nepal-focused currency, tax and land-unit formatting.
+
+These are **existing implementation features**, not a guarantee that every engineering rule or calculation is suitable for every project. In particular, the current calculator contains fixed assumptions (including a column-spacing limit and field-based factors). Treat these as legacy behavior pending review; do not use them as universal structural design criteria or as proof of structural safety.
+
+## Product direction
+
+The target system will grow in phases:
+1. Repository audit, security baseline and reproducible tests.
+2. Authentication, role permissions, AAGAMI company profile, customer/site records and audit history.
+3. Naturally Ventilated Greenhouse engineering workspace with standard/custom design, roof geometry and extensible GI/MS member profiles.
+4. Versioned formulas, traceable BOQ, project pricing and immutable estimate snapshots.
+5. Engineer approval, bilingual quotation, project execution and handover.
+6. Procurement, inventory, finance, technician and after-sales service.
+7. Irrigation/fertigation, automation, IoT, customer portal and public website.
+
+## Team and project documentation
+
+Read these before starting work:
+
+- [Development roadmap](docs/AAGAMI_OS_ROADMAP.md)
+- [Initial repository review](docs/INITIAL_REPOSITORY_REVIEW.md)
+- [Implementation backlog and acceptance criteria](docs/IMPLEMENTATION_BACKLOG.md)
+- [Approved Architecture v1.0](docs/ARCHITECTURE.md)
+- [Architecture decision log](docs/ARCHITECTURE_DECISIONS.md)
+- [Team workflow and responsibilities](docs/TEAM_WORKFLOW.md)
+- [Contributor guide](CONTRIBUTING.md)
+
+The active integration branch is `aagami/phase-1-foundation`. Do not commit directly to `main`. Work through focused branches and pull requests as described in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Local development
 
 ```bash
-npm install
-npm run db:setup   # Generates Prisma client, pushes SQLite schema, seeds Nepal market rates & sample orders
-npm test           # Runs Vitest unit tests for BOQ math & Nepal formatters
-npm run dev        # Starts http://localhost:3000
+npm ci
+npm test
+npx tsc --noEmit
+npm run dev
 ```
 
-## Optional AI Image Generation Keys
+The current Prisma datasource is SQLite. For a disposable local development database only, the existing project setup script can generate the Prisma client, push the schema and seed sample data:
 
-Add either key in `.env` to enable live photorealistic AI renders:
-
-```env
-DATABASE_URL="file:./dev.db"
-GEMINI_API_KEY="your-gemini-api-key"
-# or
-OPENAI_API_KEY="your-openai-api-key"
+```bash
+npm run db:setup
 ```
+
+**Caution:** Do not run schema push or seed commands against a production database. Back up data and follow an approved migration/restore plan before changing database providers or schema.
+
+## Environment variables
+
+Copy `.env.example` to `.env` for local development and add only your own development credentials. Never commit `.env` or API keys. AI image generation may use `GEMINI_API_KEY` or `OPENAI_API_KEY`; protect these endpoints with authentication, authorization, rate limits and spend controls before production exposure.
+
+## Engineering and data safety
+
+- Geometry and BOQ are not structural certification.
+- Structural adequacy depends on site-specific design basis, loads, member checks, connections, anchorage, foundation and soil conditions.
+- Custom designs and safety-relevant changes require qualified engineer review under the approved workflow.
+- Preserve formula versions, input snapshots, material/rate snapshots and issued quotation revisions.
+- Do not insert unverified company identifiers, bank details, contact details or supplier prices as production defaults.
