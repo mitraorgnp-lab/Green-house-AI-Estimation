@@ -3,9 +3,12 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 
 export const metadata: Metadata = {
-  title: "GreenHouse BOQ & AI Estimation Suite — Nepal Polyhouse Engineering",
+  title: {
+    default: "AAGAMI AGRICULTURE | ग्रीनहाउस तथा कृषि पूर्वाधार समाधान",
+    template: "%s | AAGAMI AGRICULTURE",
+  },
   description:
-    "Naturally ventilated greenhouse estimation, material BOQ, NPR costing, VAT and printable quotations for Nepal.",
+    "AAGAMI AGRICULTURE — नेपालमा ग्रीनहाउस डिजाइन, BOQ, सामग्री योजना तथा लागत अनुमानका लागि कृषि पूर्वाधार समाधान।",
 };
 
 export default function RootLayout({
@@ -14,12 +17,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+    <html lang="ne">
+      <body className="min-h-screen bg-[#f6f4ec] font-sans text-[#20352a] antialiased">
         <Navbar />
-        <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 print-container">
-          {children}
-        </main>
+        {children}
       </body>
     </html>
   );
