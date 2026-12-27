@@ -5,7 +5,7 @@ import { Navbar } from "@/components/Navbar";
 export const metadata: Metadata = {
   title: "GreenHouse BOQ & AI Estimation Suite — Nepal Polyhouse Engineering",
   description:
-    "Full-stack Greenhouse / Polyhouse BOQ, Structural Estimate, Drip Irrigation, NPR/13% VAT Quotation & AI Visuals Generator localized for Nepal.",
+    "Naturally ventilated greenhouse estimation, material BOQ, NPR costing, VAT and printable quotations for Nepal.",
 };
 
 export default function RootLayout({
