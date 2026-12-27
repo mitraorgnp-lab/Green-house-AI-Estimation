@@ -9,8 +9,8 @@
 | Phase | Status | Evidence |
 |---|---|---|
 | Phase 0 — Repository audit | **COMPLETED** | `docs/PHASE_0_REPOSITORY_AUDIT.md` |
-| Phase 0 — Hosted baseline | **VERIFIED BY TEST** | GitHub Actions Quality Checks run #5 passed install, Prisma Client generation, 14 unit tests, TypeScript check and production build |
-| Standalone lint / Prisma validate | **BLOCKED / NOT VERIFIED** | Not included in the successful workflow; local checkout is unavailable because direct GitHub network access is blocked |
+| Phase 0 — Hosted baseline | **VERIFIED BY TEST** | GitHub Actions Quality Checks run #5 passed install, Prisma Client generation, 14 unit tests, TypeScript check and production build; sandbox rerun confirmed build/test/typecheck and Prisma validate |
+| Prisma validate / lint | **PARTLY VERIFIED** | Prisma validate passes with local SQLite DATABASE_URL; lint stops at a missing ESLint setup prompt |
 | Phase 1 — Security foundation | **NOT STARTED** | Next implementation phase |
 | Public website / workspace split | **NOT STARTED ON THIS BRANCH** | Must wait until private routes and data are protected |
 | PostgreSQL/Supabase migration | **NOT STARTED** | Existing Prisma datasource is SQLite; Supabase account project is empty and no usable Vercel DB connection is configured |
@@ -21,7 +21,7 @@
 - Inspected the approved branch tree, product/security docs, package scripts, application pages/components, all API route files, full Prisma schema, seed data, calculation/validation/export/formatting code, test coverage, CI workflow and Vercel/Supabase account state.
 - Recorded verified features, route inventory, security/engineering gaps, architecture boundary, phase backlog and migration/rollback plan in the Phase 0 report.
 - Confirmed the approved feature branch's CI run and Vercel preview are ready.
-- No application source, schema, secrets, Vercel settings or Supabase data were changed.
+- No application source, schema, secrets, Vercel settings or Supabase data were changed.\n- `npm audit` found 10 advisories (2 moderate, 6 high, 2 critical); package upgrades need compatibility work.
 
 ## Next work — Phase 1
 
