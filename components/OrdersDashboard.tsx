@@ -45,6 +45,7 @@ export interface DashboardOrderRow {
 
 interface OrdersDashboardProps {
   initialOrders: DashboardOrderRow[];
+  databaseAvailable: boolean;
 }
 
 const STATUS_BADGE: Record<string, string> = {
