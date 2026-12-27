@@ -54,7 +54,7 @@ const STATUS_BADGE: Record<string, string> = {
   Approved: "bg-emerald-50 text-emerald-800 ring-emerald-300",
 };
 
-export function OrdersDashboard({ initialOrders }: OrdersDashboardProps) {
+export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDashboardProps) {
   const [orders, setOrders] = useState<DashboardOrderRow[]>(initialOrders);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | "Draft" | "Quoted" | "Approved">(
