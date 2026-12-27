@@ -29,8 +29,9 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 ## Phase 1 — Product foundation and security (P0)
 
 ### AOS-010 — Authentication and session management
-- Scope: Secure sign-in, sign-out, password/session handling, protected server routes.
-- Acceptance: Anonymous users cannot access private app data or protected mutations; session expiry and invalid credentials are tested.
+- Scope: Secure username + password sign-in, sign-out, password/session handling, protected server routes. Every account also has a required unique email address for verified account recovery; email is not a login ID.
+- Account provisioning: Super Admin creates accounts; no public self-registration in this phase.
+- Acceptance: Anonymous users cannot access private app data or protected mutations; duplicate usernames/emails are rejected; email ownership is verified before password recovery; reset tokens are single-use and short-lived; session expiry and invalid credentials are tested.
 - Depends on: AOS-003.
 
 ### AOS-011 — Role and permission model (RBAC)
