@@ -34,8 +34,12 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 - Depends on: AOS-003.
 
 ### AOS-011 — Role and permission model (RBAC)
-- Roles to support: Super Admin, Admin, Engineer, Estimator/Sales, Project Manager, Technician, Finance, Customer.
-- Acceptance: Server-side permission checks are applied to every protected API/action; UI hiding alone is not authorization.
+- Initial roles (exactly three): Super Admin, Business Owner, Engineer.
+- Super Admin: system administration, user/role management and system-wide access oversight.
+- Business Owner: company operations, customer/project oversight, commercial decisions and business reporting.
+- Engineer: greenhouse design, engineering review, technical calculations and engineering approval.
+- Use granular permissions within these three roles; do not introduce additional application roles without a new approved product decision.
+- Acceptance: Server-side permission checks are applied to every protected API/action; UI hiding alone is not authorization. Business Owner commercial approval never substitutes for required Engineer approval.
 - Depends on: AOS-010.
 
 ### AOS-012 — Customer and site records
@@ -44,10 +48,12 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 - Depends on: AOS-011.
 
 ### AOS-013 — AAGAMI company profile and settings
-- Scope: Configurable legal name, trading name, address, phone, email, logo, PAN/VAT, bank/payment instructions, quotation defaults, language and tax settings.
-- Acceptance: No unverified company identifiers or contact/bank details are hardcoded; settings can be updated only by authorized roles.
+- Scope: Configurable operating/brand name, verified legal name, operator/contact, address, email, website, logo, PAN/VAT, bank/payment instructions, organization experience metrics, quotation defaults, language and tax settings.
+- Initial organization profile supplied by owner: operating name AAGAMI AGRICULTURE (आगामी एग्रिकल्चर); operator Nirmal Shrestha (निर्मल श्रेष्ठ); phone 9851147521; connected with more than 800 farmers across Nepal; worked on more than 500 projects.
+- The farmer/project figures are organization-provided profile claims, not live database counts or independently audited statistics.
+- Acceptance: No unverified company identifiers or contact/bank details are hardcoded; profile settings can be updated only by authorized roles; public profile metrics are kept distinct from actual registered farmer/project records.
 - Depends on: AOS-011.
-- Note: Confirm legal/company details with the owner before entering production values.
+- Note: Confirm exact legal entity name, registration details, address, PAN/VAT, email, website and bank details before entering them as verified production values.
 
 ### AOS-014 — Audit log and revision history
 - Scope: Record actor, action, entity, timestamp, before/after reference, and reason for important changes.
