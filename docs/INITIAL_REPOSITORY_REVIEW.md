@@ -25,3 +25,11 @@ Geometry and material take-off can be automated when the inputs and formulas are
 
 ## Next audit files
 Inspect all routes and API handlers, validation/types, seed data, auth/authorization, quotation rendering, visual-generation endpoint, tests, environment handling, and deployment configuration. Record test/build outcomes before changing calculation behavior.
+
+
+## Additional API/security review
+- No `middleware.ts` was found at the repository root during this check.
+- The inspected `GET/POST /api/orders`, `GET/PUT /api/orders/[id]`, `POST /api/generate-visual`, and `GET /api/master-data` handlers contain no visible authentication or role/ownership authorization checks.
+- The order endpoints expose customer/order information and allow creating or editing orders; the visual endpoint can trigger paid third-party image generation when API keys are configured. Treat this as a production-blocking security issue until authentication, authorization, input limits, and rate limiting are implemented and tested.
+- The Prisma seed inserts another company's sample company identity and Nepal-market sample rates when the relevant tables are empty. These values must be reviewed and replaced with AAGAMI-approved company data and verified supplier rates before production use.
+- The current order API snapshots BOQ JSON and totals, but does not visibly persist a formula version or catalog/rate snapshot identifier. Historical quotation reproducibility therefore needs a dedicated versioned snapshot design.
