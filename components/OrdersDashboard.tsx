@@ -111,6 +111,17 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
 
   return (
     <div className="space-y-6">
+      {!databaseAvailable && (
+        <section
+          role="status"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        >
+          <p className="font-semibold">Prototype preview — database connection pending</p>
+          <p className="mt-1 text-amber-900">
+            The dashboard is available to review, but customer records, material rates and quotation saving are not connected yet. No sample customer data or unverified company details are being displayed.
+          </p>
+        </section>
+      )}
       {/* Hero Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 p-6 text-white shadow-lg sm:p-8">
         <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
