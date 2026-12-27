@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowRight, Check, ChevronDown, CirclePlay, Droplets, Fan,
+  ArrowDown, ArrowRight, Check, Droplets, Fan,
   Leaf, MapPin, Menu, Phone, Sprout, Sun, Wind, X,
 } from "lucide-react";
 
@@ -108,7 +108,7 @@ export function PublicWebsite() {
   const ids = ["about", "services", "products", "projects", "contact"];
 
   return (
-    <div className="min-h-screen bg-[#f8f7f1] text-[#173b2b]">
+    <div className="relative left-1/2 -ml-[50vw] -mt-6 -mb-6 w-screen min-h-screen bg-[#f8f7f1] text-[#173b2b]">
       <div className="bg-[#163f2d] px-5 py-2 text-center text-xs font-medium tracking-wide text-white/90 sm:text-sm">
         <span>Birauta, Pokhara-17, Kaski</span><span className="mx-3 text-[#a8c58c]">•</span>
         <a href="tel:+97761455304" className="hover:text-[#c6e6a3]">061-455304</a>
@@ -231,7 +231,7 @@ export function PublicWebsite() {
         <div className="mx-auto grid max-w-7xl gap-9 px-5 py-12 md:grid-cols-[1fr_auto] md:items-center lg:px-8">
           <div><a href="#home" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10"><Sprout size={20} /></span><span><strong className="block text-sm">AAGAMI AGRICULTURE SUPPLIERS</strong><span className="text-xs text-white/55">Pokhara, Nepal</span></span></a><p className="mt-4 text-sm text-white/65">{t.footer}</p></div>
           <div className="flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-white/70"><a href="#about">About</a><a href="#services">Services</a><a href="#projects">Projects</a><a href="#contact">Contact</a><Link href="/login">{t.workspace}</Link></div>
-          <p className="border-t border-white/10 pt-5 text-[11px] text-white/45 md:col-span-2">© {new Date().getFullYear()} Aagami Agriculture Suppliers · <a href="mailto:info@aagamiagriculture.com.np">Privacy & terms</a></p>
+          <p className="border-t border-white/10 pt-5 text-[11px] text-white/45 md:col-span-2">© {new Date().getFullYear()} Aagami Agriculture Suppliers · Growing solutions for Nepal</p>
         </div>
       </footer>
     </div>
