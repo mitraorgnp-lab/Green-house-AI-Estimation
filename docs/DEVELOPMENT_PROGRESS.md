@@ -37,3 +37,12 @@
 - Password-recovery email requires an approved sender/provider configuration and the two account email addresses. No email secret or sender domain is currently configured.
 - The Supabase database project has no tables and is not yet the application's database. Do not insert schema or change Vercel production variables as part of authentication.
 - Current calculation assumptions are estimates only and must not be presented as structural safety certification.
+
+
+## पछिल्लो Phase 1 प्रगति
+
+२०२६-१२-२७ मा authentication implementation sandbox मा तयार र जाँच गरिएको छ। Login, one-time Owner bootstrap, Owner-only Engineer provisioning, दुई-device सीमा, revocable database-backed session, login throttling, device revocation र सबै हालका private page/API guards समावेश छन्। SQLite schema यथावत् राखियो।
+
+Prisma validate र temporary local SQLite db push, TypeScript, १६/१६ tests र Next.js production build पास भए। temporary database file हटाइएको छ। Production database, Vercel environment variables, Supabase वा production deployment परिवर्तन गरिएको छैन।
+
+अझै आवश्यक: device/account management UI, recovery provider र account email, origin/CSRF policy, विस्तृत route permission tests तथा security review। Phase 1 चलिरहेको छ; public website/route split र Supabase migration अहिले सुरु गरिएको छैन।

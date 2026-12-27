@@ -1,9 +1,11 @@
+import { requirePageUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { OrdersDashboard } from "@/components/OrdersDashboard";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  await requirePageUser();
   const orders = await prisma.greenhouseOrder.findMany({
     orderBy: { createdAt: "desc" },
     include: {

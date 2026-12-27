@@ -1,3 +1,4 @@
+import { requirePageUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { getMasterCatalog } from "@/lib/master-data";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function EditOrderPage(props: {
   params: Promise<{ id: string }>;
 }) {
+  await requirePageUser();
   const { id } = await props.params;
   const [order, catalog] = await Promise.all([
     prisma.greenhouseOrder.findUnique({ where: { id } }),

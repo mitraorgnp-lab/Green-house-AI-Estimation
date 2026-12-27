@@ -1,3 +1,4 @@
+import { requireApiUser } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -12,6 +13,8 @@ export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ entity: string; id: string }> }
 ) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const { entity, id } = await context.params;
     const body = await req.json();
@@ -103,6 +106,8 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ entity: string; id: string }> }
 ) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const { entity, id } = await context.params;
 

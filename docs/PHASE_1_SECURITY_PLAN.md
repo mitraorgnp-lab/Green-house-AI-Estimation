@@ -36,3 +36,14 @@ Protect the existing internal greenhouse application before adding public pages 
 - Account/device limits, role boundaries, login abuse, CSRF, session revocation, API privacy and existing calculation regressions must pass automated checks.
 - Current npm audit has high/critical dependency advisories. Evaluate compatible fixes before any production release; do not use forced major upgrades without checking application compatibility.
 - Vercel preview will be used for build verification only. No production promotion or Supabase schema change is authorized in this phase.
+
+
+## कार्यान्वयन स्थिति — २०२६-१२-२७
+
+- SQLite schema मा User, AuthDevice, AuthSession, AuthThrottle र AuditEvent थपिएका छन्। एउटै role दोहोरिन नदिने unique constraint र database मा token hash मात्र राख्ने व्यवस्था छ।
+- /login, one-time Owner bootstrap API, Owner-only Engineer provisioning API, device सूची/रद्द API, र sign-out API थपिएका छन्। Bootstrap ले OWNER_BOOTSTRAP_SECRET माग्छ र पहिलो account बनेपछि बन्द हुन्छ।
+- पासवर्डलाई Node.js scrypt, अलग random salt र constant-time verification प्रयोग गरेर राखिन्छ। सफल login मा session secret HttpOnly cookie मा हुन्छ; डेटाबेसमा १२ घण्टे revocable session राखिन्छ।
+- प्रति user बढीमा दुई device र प्रति device बढीमा एउटा active session लागू गरिएको छ। Login failure पाँच पटकपछि १५ मिनेट रोक्ने persistent throttle थपिएको छ।
+- हालका निजी pages र सबै business API handlers मा database जाँच गर्ने server-side auth guard थपिएको छ।
+- प्रमाण: temporary SQLite file मा Prisma validate/db push, TypeScript, १६ tests र production build पास भए। Production DB, Vercel environment variables वा Supabase schema परिवर्तन गरिएको छैन।
+- अझै बाँकी: Owner बाट Engineer/device administration का लागि UI, account recovery/email sender, role-by-role API policy review, CSRF/origin checks, complete auth flow/API tests, deployment preview recheck र security review। Owner bootstrap secret production/Vercel मा हालिएको छैन। त्यसैले Phase 1 अझै पूर्ण होइन।

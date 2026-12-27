@@ -1,3 +1,4 @@
+import { requirePageUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { computeStructuralGeometry } from "@/lib/calculator";
 import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-data";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function OrderDetailPage(props: {
   params: Promise<{ id: string }>;
 }) {
+  await requirePageUser();
   const { id } = await props.params;
 
   const [order, catalog] = await Promise.all([

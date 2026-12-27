@@ -1,3 +1,4 @@
+import { requireApiUser } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { calculateGreenhouseEstimate } from "@/lib/calculator";
 import { generateNextQuoteNumber, getMasterCatalog } from "@/lib/master-data";
@@ -5,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { greenhouseOrderSchema } from "@/lib/validation";
 
 export async function GET(req: NextRequest) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search")?.trim() || "";
@@ -39,6 +42,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const body = await req.json();
     const parsed = greenhouseOrderSchema.safeParse(body);
