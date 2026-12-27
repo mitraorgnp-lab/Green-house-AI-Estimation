@@ -15,7 +15,7 @@ The following decisions are approved and are the source of truth for the initial
 | Production database direction | PostgreSQL |
 | Company structure | Single company initially; design remains extensible |
 | Engineer approval | Required for custom designs and safety-relevant changes |
-| Initial access roles | Super Admin, Business Owner, Engineer |
+| Internal accounts | Exactly one Owner account (with Super Admin privileges) and one Engineer account |
 
 The decision rationale, consequences and alternatives are recorded in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md).
 
@@ -71,9 +71,9 @@ PostgreSQL is the approved production database direction. This approval does **n
 ## 4. Application layers
 
 ### Presentation
-- Public website.
-- Authenticated internal workspace.
-- Customer-facing portal in a later phase.
+- Public landing website: Home, About, Services, Products, Project Gallery, Quotation/Inquiry and Contact.
+- Authenticated internal workspace for Owner and Engineer only.
+- Customer-facing portal in a later phase; no customer self-registration in the initial two-account release.
 - Responsive Nepali/English UI.
 - UI-level permission checks for usability only.
 
@@ -105,38 +105,31 @@ PostgreSQL is the approved production database direction. This approval does **n
 - Logging, monitoring, backup and deployment configuration.
 - External AI provider adapters with authentication, rate and spend controls.
 
-## 5. Initial roles and authorization
+## 5. Initial accounts and authorization
 
-Only these three application roles are approved for the initial release:
+Exactly two internal accounts are approved for the initial release:
 
-### Super Admin
-- System-wide administration.
-- Manage users, role assignment and access policies.
-- Manage system-level configuration and integrations.
-- Access operational and audit oversight.
-- Perform controlled support actions.
-
-### Business Owner
-- Manage the company's business operations.
-- Access customers, sites, projects, quotations, business reports and commercial/financial views as permitted.
-- Review business performance and approve business/commercial decisions.
-- Manage company-level operational settings that are not reserved for Super Admin.
+### Owner (Super Admin privileges)
+- The single Owner account also holds all Super Admin privileges; do not create a separate Super Admin account.
+- Manage the company, users, device enrollment, access policies, system configuration and integrations.
+- Access business operations, customers, projects, quotations, commercial/financial views and audit oversight.
+- Approve business and commercial decisions.
 
 ### Engineer
-- Create and maintain greenhouse designs.
-- Review engineering inputs, assumptions and calculation outputs.
-- Review BOQ and technical specifications.
-- Approve or reject custom designs and safety-relevant revisions within their assigned authority.
-- Record review notes, design basis, limitations and revision history.
+- The single Engineer account creates and maintains greenhouse designs.
+- Reviews engineering inputs, assumptions, calculations, BOQ and technical specifications.
+- Approves or rejects custom designs and safety-relevant revisions within assigned authority.
+- Records review notes, design basis, limitations and revision history.
 
 Authorization rules:
+- No public/self-service account registration; the Owner provisions the Engineer account.
 - Enforce permissions on the server for every protected action and record.
 - Do not treat hidden buttons or frontend route guards as security.
-- Apply least privilege and audit role changes, approvals, design revisions, pricing changes and issued documents.
-- A Business Owner's commercial approval does not replace engineering approval.
-- A custom design cannot be issued as technically approved until an authorized Engineer has approved it.
+- Apply least privilege and audit account changes, device changes, approvals, design revisions, pricing changes and issued documents.
+- The Owner's commercial/business approval does not replace engineering approval.
+- A custom design cannot be issued as technically approved until the Engineer has approved it.
 - Changes affecting structural safety invalidate the relevant prior approval and require re-review.
-- The initial three-role model may use granular permissions internally; do not add separate employee roles without a new product decision.
+- Enforce a maximum of two enrolled/authorized devices for the installation, with server-side checks and Owner-controlled revocation/replacement.
 
 ## 6. Greenhouse engineering scope
 
@@ -277,14 +270,15 @@ This is a target structure, not a request to create empty directories or move al
 ## 12. Delivery sequence
 
 1. **Foundation audit:** inspect current routes, schema, auth, APIs, formulas, tests and deployment assumptions; establish reproducible baseline.
-2. **Identity and company:** implement secure authentication, the three approved roles, server-side permissions, company profile and audit events.
-3. **Greenhouse engineering:** deliver Naturally Ventilated Greenhouse templates and custom design inputs with explicit site/design basis.
-4. **Calculation integrity:** separate geometry, BOQ, structural review and commercial costing; add formula/rate versioning and snapshots.
-5. **Approval and quotation:** implement Engineer review, Business Owner commercial workflow and immutable issued documents.
-6. **Operations:** projects, procurement, inventory, finance and service.
-7. **Expansion:** irrigation/fertigation, automation, IoT, customer portal and public website.
+2. **Identity and security:** implement username/password authentication for exactly one Owner (Super Admin privileges) and one Engineer, server-side permissions, no public registration, two-device enforcement, company profile and audit events.
+3. **Public website:** publish the public landing page and approved company/service/product/project content, with inquiry and quotation entry points. Keep public routes and APIs separate from protected workspace data.
+4. **Greenhouse engineering:** deliver Naturally Ventilated Greenhouse templates and custom design inputs with explicit site/design basis.
+5. **Calculation integrity:** separate geometry, BOQ, structural review and commercial costing; add formula/rate versioning and snapshots.
+6. **Approval and quotation:** implement Engineer review, Business Owner commercial workflow and immutable issued documents.
+7. **Operations:** projects, procurement, inventory, finance and service.
+8. **Expansion:** irrigation/fertigation, automation, IoT and customer portal.
 
-Every phase requires acceptance criteria, tests, review and migration/release notes. Do not claim production readiness based only on a successful build.
+Every phase requires acceptance criteria, tests, review and migration/release notes. Public website forms must never expose internal order, master-data, settings or AI-generation APIs. Do not claim production readiness based only on a successful build.
 
 ## 13. Change control
 

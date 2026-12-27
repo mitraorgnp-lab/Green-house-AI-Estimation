@@ -62,19 +62,16 @@
 
 **Alternative not selected:** Automatic approval based only on geometry or BOQ output.
 
-## ADR-005 — Three initial application roles
+## ADR-005 — Exactly two internal accounts
 
-**Decision:** The initial role model contains exactly three roles: Super Admin, Business Owner and Engineer.
+**Decision:** The initial release has exactly two internal accounts: one Owner account with Super Admin privileges, and one Engineer account. There is no separate Super Admin account and no public/self-service registration.
 
-**Role responsibilities:**
-
-| Role | Primary responsibility |
+| Account | Primary responsibility |
 |---|---|
-| Super Admin | System administration, user/role management, system configuration and audit oversight |
-| Business Owner | Company business operations, customers, projects, commercial decisions and business reporting |
+| Owner (Super Admin privileges) | System and company administration, user/device management, business operations, commercial decisions and audit oversight |
 | Engineer | Greenhouse design, engineering review, technical calculations and engineering approval |
 
-**Consequences:** Use granular permissions within these roles and enforce authorization on the server. Do not add separate employee roles in the initial release without a new product decision. Commercial approval and technical engineering approval remain separate responsibilities.
+**Consequences:** The Owner provisions and manages the Engineer account. Enforce the two-account maximum and a maximum of two authorized devices on the server. Use granular permissions within these two accounts. Commercial approval and technical engineering approval remain separate responsibilities; the Owner cannot override the Engineer's technical approval.
 
 ## Review triggers
 
