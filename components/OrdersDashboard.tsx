@@ -134,7 +134,7 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
               Greenhouse Estimation &amp; BOQ Workspace
             </h1>
             <p className="text-sm text-emerald-100/85">
-              Auto-calculate MS/GI steel framing (≤ 3m pillar rule), V-shape vs. Curve roofs, UV polymer &amp; mesh (जाली), drip irrigation, 13% VAT bills, and photorealistic architectural visuals.
+              Prepare greenhouse material take-offs, structural geometry estimates, drip irrigation quantities, NPR costing, VAT calculations and printable quotations.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
