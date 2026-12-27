@@ -185,7 +185,35 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 - Acceptance: Device identity and authorization are enforced; telemetry retention and alert behavior are tested.
 - Depends on: AOS-061, AOS-011.
 
-## Phase 7 — Public website and integrations (P3)
+## Phase 7 — Public website and e-commerce (P1/P2)
+
+### AOS-080 — Public product catalog and storefront
+- Scope: Public mobile-first Nepali/English catalog, categories, search/filter, product details, product images, approved NPR selling prices and availability.
+- Data source: Dedicated StoreProduct catalog; do not expose engineering master-data APIs or internal purchase rates/margins.
+- Acceptance: Only explicitly published products and allowlisted customer-facing fields are public; internal cost/formula/staff data is never exposed.
+- Depends on: AOS-011, AOS-013, AOS-032.
+
+### AOS-081 — Guest cart and checkout
+- Scope: Cart, guest checkout, customer contact/delivery details, server-side price/tax calculation and immutable order item snapshots.
+- Acceptance: Customer can order without staff account; browser-supplied totals are never trusted; duplicate submission and concurrent stock changes are handled safely.
+- Depends on: AOS-080.
+
+### AOS-082 — Commerce inventory and order fulfillment
+- Scope: Owner-managed public price, stock/availability, order confirmation, processing, dispatch, delivery and cancellation workflow.
+- Acceptance: Only authorized Owner can manage public catalog/pricing/stock/orders; stock movement is auditable; existing greenhouse quotations remain separate.
+- Depends on: AOS-011, AOS-081.
+
+### AOS-083 — Customer order tracking and notifications
+- Scope: Privacy-safe order status lookup and customer notifications.
+- Acceptance: Unguessable/verified lookup prevents access to another customer's order; contact details are protected and rate-limited.
+- Depends on: AOS-082.
+
+### AOS-084 — Online payment integration
+- Scope: Integrate a verified merchant payment provider after AAGAMI confirms provider and merchant onboarding.
+- Acceptance: Signed callbacks, idempotency, reconciliation and refund handling are tested; no card credentials are stored.
+- Depends on: AOS-082.
+
+## Phase 8 — Public website and integrations (P2/P3)
 
 ### AOS-070 — AAGAMI public website and lead capture
 - Scope: Company profile, services, project gallery, product/service pages, contact and quote request.
@@ -196,6 +224,12 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 - Scope: Customer's own quotations, project progress, documents, payments and service requests.
 - Acceptance: A customer can only access records explicitly linked to their account.
 - Depends on: AOS-011, AOS-040, AOS-042, AOS-052.
+
+## E-commerce product plan
+
+See [Public E-commerce Module Plan](ECOMMERCE_MODULE_PLAN.md) for the storefront journey, separate retail catalog, safe guest checkout, immutable order snapshots, payment constraints and unresolved business decisions.
+
+E-commerce is a separate customer-facing module. Public customers do not become internal staff users and do not consume the two internal account/device slots.
 
 ## First delivery milestone
 
