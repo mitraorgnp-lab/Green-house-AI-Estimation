@@ -27,8 +27,8 @@ GitHub Actions Quality Checks run #5, commit `6bc0d2650a60f6859c4b8e70a193d3f3bf
 | `npm test` | सफल |
 | `npx tsc --noEmit` | सफल |
 | `npm run build` | सफल |
-| Standalone `prisma validate` | यस run मा चलाइएको छैन |
-| `npm run lint` | यस run मा चलाइएको छैन |
+| `DATABASE_URL=file:./dev.db npx prisma validate` | सफल; DATABASE_URL बिना चलाउँदा अपेक्षित रूपमा P1012 आयो |
+| `npm run lint` | असफल/अधुरो: `next lint` deprecated छ र ESLint config setup prompt देखाएर non-interactive run रोकियो |
 
 Vitest मा एउटा calculator/formatting test file भित्र 14 वटा test cases छन्। तीमध्ये auth, API permission, account/device concurrency, session revocation वा database migration test छैनन्।
 
@@ -134,7 +134,7 @@ Required first release boundary: exactly one Owner (with Super Admin privileges)
 - Current setup uses `prisma db push`, not a reviewed migration history; seed contains unrelated sample identity/rates/orders.
 - Test coverage is limited to calculator/formatting; no API, persistence, auth, permission, security or end-to-end coverage.
 - CI runs Node 20, while Vercel project configuration reports Node 26.x; keep build/runtime compatibility explicit.
-- Lint and standalone Prisma validation are absent from the observed CI run. Their results are **unknown**, not passed.
+- Standalone `prisma validate` पास भयो जब local SQLite `DATABASE_URL` दिइयो। `npm run lint` हाल non-interactive CI मा चल्दैन: `next lint` deprecated छ र ESLint config setup prompt मा अड्किन्छ।\n- `npm audit` मा 10 advisories (2 moderate, 6 high, 2 critical) छन्। Transitive issuesमध्ये केही patch/minor upgrade बाट समाधान हुन्छन्; Vitest/Next/Zod मा प्रस्तावित fix ले major upgrade माग्छ।
 - Supabase connection and PostgreSQL data migration are not ready; the account project is empty and usable DB connection values are not configured.
 
 ## I. Recommended Module Architecture
