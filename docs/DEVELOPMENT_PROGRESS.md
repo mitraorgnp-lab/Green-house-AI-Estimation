@@ -11,7 +11,7 @@
 | Phase 0 — Repository audit | **COMPLETED** | `docs/PHASE_0_REPOSITORY_AUDIT.md` |
 | Phase 0 — Hosted baseline | **VERIFIED BY TEST** | GitHub Actions Quality Checks run #5 passed install, Prisma Client generation, 14 unit tests, TypeScript check and production build; sandbox rerun confirmed build/test/typecheck and Prisma validate |
 | Prisma validate / lint | **PARTLY VERIFIED** | Prisma validate passes with local SQLite DATABASE_URL; lint stops at a missing ESLint setup prompt |
-| Phase 1 — Security foundation | **NOT STARTED** | Next implementation phase |
+| Phase 1 — Security foundation | **IN PROGRESS** | Plan recorded in `docs/PHASE_1_SECURITY_PLAN.md`; implementation and security tests are next |
 | Public website / workspace split | **NOT STARTED ON THIS BRANCH** | Must wait until private routes and data are protected |
 | PostgreSQL/Supabase migration | **NOT STARTED** | Existing Prisma datasource is SQLite; Supabase account project is empty and no usable Vercel DB connection is configured |
 | Production deployment | **NOT AUTHORIZED / NOT STARTED** | No production setting or database was changed |
@@ -23,7 +23,7 @@
 - Confirmed the approved feature branch's CI run and Vercel preview are ready.
 - No application source, schema, secrets, Vercel settings or Supabase data were changed.\n- `npm audit` found 10 advisories (2 moderate, 6 high, 2 critical); package upgrades need compatibility work.
 
-## Next work — Phase 1
+## Current work — Phase 1
 
 1. Verify supported Auth.js/Next.js and password-hash choices against current documentation.
 2. Implement Owner bootstrap, Engineer provisioning, exactly two account types, two-device cap, persistent/revocable sessions and account/device audit events.
