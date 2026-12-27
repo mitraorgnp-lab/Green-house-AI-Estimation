@@ -1,131 +1,243 @@
-# Architecture — AAGAMI AGRICULTURE OS
+# Approved Architecture — AAGAMI AGRICULTURE OS
 
-## 1. Architectural goal
+**Version:** 1.0  
+**Status:** Approved  
+**Approval date:** 2026-12-27  
+**Integration branch:** `aagami/phase-1-foundation`
 
-Evolve the existing Next.js application incrementally. Avoid a big-bang rewrite. Keep the current greenhouse estimation flow available while separating concerns so additional agriculture infrastructure and business modules can be added without coupling every feature to one calculator or order form.
+## 1. Approved architecture decisions
 
-## 2. Logical layers
+The following decisions are approved and are the source of truth for the initial system architecture:
 
-### Presentation layer
-- Next.js App Router pages and reusable UI components.
-- Nepali and English language support.
-- Forms use shared validation schemas and display units clearly.
-- UI permissions improve usability but never replace server-side authorization.
+| Decision | Approved choice |
+|---|---|
+| Application architecture | Modular Monolith |
+| Production database direction | PostgreSQL |
+| Company structure | Single company initially; design remains extensible |
+| Engineer approval | Required for custom designs and safety-relevant changes |
+| Initial access roles | Super Admin, Business Owner, Engineer |
 
-### Application/API layer
-- Authenticated route handlers and server actions.
-- Enforce role, ownership, tenant/company scope, validation, rate limits and audit requirements.
-- Orchestrate use cases; do not embed engineering formulas or pricing rules directly in route handlers.
+The decision rationale, consequences and alternatives are recorded in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md).
 
-### Domain layer
-Organize by business capability:
-- Identity and access
-- Company settings
-- Customers and sites
-- Greenhouse projects and design
-- Material catalog
-- Engineering calculations and review
-- BOQ and pricing
-- Quotations and documents
-- Procurement and inventory
-- Project execution and service
-- Finance
-- Irrigation and automation
-- IoT and customer portal
+## 2. Product and delivery principles
 
-### Infrastructure layer
-- Prisma persistence and migrations.
-- File/object storage for drawings, photos and generated documents.
-- Email/notification providers when selected.
+AAGAMI AGRICULTURE OS will evolve the existing Next.js greenhouse estimation application incrementally. Do not perform a big-bang rewrite. Preserve working behavior while introducing secure, testable business modules.
+
+The first delivery focus is **Greenhouse Engineering & Estimation**, beginning with the Naturally Ventilated Greenhouse. The wider platform will progressively support the agriculture infrastructure business, including projects, procurement, inventory, finance, irrigation, automation, IoT and after-sales service.
+
+Core principles:
+- Modular boundaries inside one deployable application.
+- Server-side authorization and validation.
+- Engineering traceability and human approval.
+- Versioned formulas and immutable issued quotation snapshots.
+- Bilingual-ready user experience (Nepali and English).
+- Explicit database migrations, backups and tested recovery.
+- No unverified company, supplier, tax or engineering assumptions in production defaults.
+
+## 3. System architecture
+
+### 3.1 Application style: Modular Monolith
+
+Use one Next.js application and one primary deployment initially. Organize code by business capability with explicit interfaces between modules.
+
+A module owns its:
+- Domain concepts and business rules.
+- Application use cases.
+- Input/output validation.
+- Persistence access through controlled repositories/services.
+- Tests and documentation.
+
+Modules must not reach into another module's internal implementation. Cross-module work should use documented application services or stable domain contracts. Do not introduce microservices, distributed transactions, or message-broker infrastructure without a documented scale or isolation need and an approved architecture decision.
+
+### 3.2 Technology direction
+
+| Area | Direction |
+|---|---|
+| Web application | Next.js App Router, React, TypeScript |
+| UI | Existing Tailwind-based component system |
+| Validation | Shared schema validation; validate again on the server |
+| ORM/data access | Prisma, with reviewed migrations |
+| Production database | PostgreSQL |
+| Existing local database | SQLite may remain for current local development during the transition |
+| Authentication | Secure server-managed authentication and sessions; implementation selected after auth audit |
+| File storage | Storage abstraction; use durable object storage for production drawings, photos and documents |
+| Documents | Server-generated PDF/print documents with reproducible templates |
+| Testing | Unit, integration and end-to-end tests appropriate to each workflow |
+| Source control | GitHub feature branches and reviewed pull requests |
+| Deployment | Existing deployment target retained until separately reviewed and approved |
+
+PostgreSQL is the approved production database direction. This approval does **not** authorize an immediate datasource switch, destructive schema operation, or production migration. First audit the current Prisma schema and data, prepare a migration plan, test against a copy, reconcile records, test restore, and document rollback.
+
+## 4. Application layers
+
+### Presentation
+- Public website.
+- Authenticated internal workspace.
+- Customer-facing portal in a later phase.
+- Responsive Nepali/English UI.
+- UI-level permission checks for usability only.
+
+### Application and API
+- Server actions and authenticated route handlers.
+- Use-case orchestration.
+- Server-side authentication, authorization, validation, ownership checks, rate limiting and audit events.
+- No engineering formula or pricing implementation embedded in route handlers.
+
+### Domain
+- Identity and access.
+- Company configuration.
+- Customers and sites.
+- Greenhouse projects and design.
+- Materials and member profiles.
+- Engineering calculations and review.
+- BOQ and commercial pricing.
+- Quotations and documents.
+- Project delivery.
+- Procurement and inventory.
+- Finance.
+- Irrigation, automation and IoT.
+- Service and warranty.
+
+### Infrastructure
+- Prisma and PostgreSQL persistence.
+- File/object storage.
+- Email and notification adapters when selected.
 - Logging, monitoring, backup and deployment configuration.
+- External AI provider adapters with authentication, rate and spend controls.
 
-## 3. Engineering calculation boundaries
+## 5. Initial roles and authorization
 
-Keep these responsibilities separate:
+Only these three application roles are approved for the initial release:
 
-1. **Geometry:** dimensions, areas, lengths, slopes, volumes and roof surface geometry.
-2. **Material take-off (BOQ):** member schedule, cutting/roll layout, connectors, fasteners, foundation quantities, covering and wastage.
-3. **Structural engineering checks:** loads, load combinations, member capacity, stability, connections, anchorage, foundation/soil checks and serviceability.
-4. **Commercial costing:** material rates, labour, transport, installation, commissioning, overhead, margin and tax.
-5. **Approval:** engineer review of design basis, assumptions, calculations and revisions.
+### Super Admin
+- System-wide administration.
+- Manage users, role assignment and access policies.
+- Manage system-level configuration and integrations.
+- Access operational and audit oversight.
+- Perform controlled support actions.
 
-A geometry result or BOQ is not evidence that a structure is safe. The system must show whether structural review is not required, pending, approved, rejected or invalidated, based on an approved policy. Never auto-approve a custom design.
+### Business Owner
+- Manage the company's business operations.
+- Access customers, sites, projects, quotations, business reports and commercial/financial views as permitted.
+- Review business performance and approve business/commercial decisions.
+- Manage company-level operational settings that are not reserved for Super Admin.
 
-## 4. Greenhouse configuration model
+### Engineer
+- Create and maintain greenhouse designs.
+- Review engineering inputs, assumptions and calculation outputs.
+- Review BOQ and technical specifications.
+- Approve or reject custom designs and safety-relevant revisions within their assigned authority.
+- Record review notes, design basis, limitations and revision history.
 
-Start with Naturally Ventilated Greenhouse. Keep the configuration extensible for:
-- Naturally Ventilated
-- Fan & Pad
-- Tunnel
-- Multi-Span
-- Net House
-- Custom
+Authorization rules:
+- Enforce permissions on the server for every protected action and record.
+- Do not treat hidden buttons or frontend route guards as security.
+- Apply least privilege and audit role changes, approvals, design revisions, pricing changes and issued documents.
+- A Business Owner's commercial approval does not replace engineering approval.
+- A custom design cannot be issued as technically approved until an authorized Engineer has approved it.
+- Changes affecting structural safety invalidate the relevant prior approval and require re-review.
+- The initial three-role model may use granular permissions internally; do not add separate employee roles without a new product decision.
 
-Roof geometry should be pluggable/configurable: Gable, Arch, Gothic, Sawtooth, Ridge & Furrow/Multi-span and Custom. Each type must define its own validated inputs and geometry implementation.
+## 6. Greenhouse engineering scope
 
-Structural members must reference an extensible profile specification:
-- Material: GI, MS, and future materials.
-- Shape: circular, square, rectangular, angle/channel/other approved sections as needed.
-- Dimensions and thickness.
-- Grade, coating/galvanization, standard and manufacturer/source.
-- Unit mass and commercial unit.
+Start with **Naturally Ventilated Greenhouse**. Keep the domain model extensible for:
+- Fan & Pad.
+- Tunnel.
+- Multi-Span.
+- Net House.
+- Custom Design.
+
+Supported roof geometry should be extensible: Gable, Arch, Gothic, Sawtooth, Ridge & Furrow/Multi-Span and Custom. Each geometry implementation must declare and validate its own inputs.
+
+### Structural member catalog
+
+Support an extensible specification for:
+- Material: GI, MS and future approved materials.
+- Profile shape: circular, square, rectangular and other approved sections.
+- Dimensions, thickness, grade and applicable standard.
+- Coating/galvanization and manufacturer/source.
+- Unit mass, commercial unit and stock length.
 - Connection/detail references.
 
-Do not infer member capacity from shape, size, or unit mass alone.
+Shape, dimensions or unit mass alone must never be treated as proof of member capacity.
 
-## 5. Project component boundaries
+### Configurable project components
 
 A project may independently include or exclude:
-- Primary and secondary structure
-- Foundation and anchorage
-- Roof and covering
-- Sidewalls and insect/shade net
-- Ventilation and doors
-- Accessories
-- Irrigation and fertigation
-- Automation and controls
+- Primary and secondary structural frame.
+- Foundation and anchorage.
+- Roof and covering.
+- Sidewalls, insect net and shade net.
+- Ventilation and doors.
+- Accessories.
+- Irrigation and fertigation.
+- Automation and controls.
 
-Disabled components must not contribute hidden quantities or costs. Component dependencies must be validated explicitly.
+Disabled components must not contribute hidden quantities or costs. Validate component dependencies explicitly.
 
-## 6. Versioned calculation and quotation snapshots
+### Site and design basis
 
-For every issued estimate, retain:
+Capture relevant project-specific information, including location, elevation, terrain/exposure, wind basis, soil and drainage information, crop/use, service-life assumptions, geometry, member specifications, covering and ventilation details.
+
+Do not encode a universal column spacing, member size or structural rule. Engineering assumptions must be visible, versioned and appropriate to the site and design method.
+
+## 7. Separate engineering and commercial calculation domains
+
+Keep these calculation responsibilities independent:
+
+1. **Geometry:** dimensions, areas, lengths, slopes, volumes and roof surface geometry.
+2. **Material take-off / BOQ:** member schedules, cutting and roll layouts, connectors, fasteners, foundation quantities, covering and wastage.
+3. **Structural engineering:** loads, combinations, member capacity, stability, connections, anchorage, foundations/soil and serviceability checks.
+4. **Commercial costing:** material rates, landed/import cost, labour, transport, installation, configuration, commissioning, overhead, margin and tax.
+5. **Approval workflow:** engineer review of design basis, assumptions, calculation results and revisions.
+
+A geometry result or BOQ is not evidence of structural safety. The application must clearly distinguish not-required, pending, approved, rejected and invalidated review states according to policy. Never automatically approve a custom design.
+
+## 8. Formula, rate and quotation versioning
+
+For every issued estimate/quotation, preserve:
 - Original project inputs and site/design basis.
-- Selected design/template and revision.
-- Formula IDs and versions.
-- Material catalog specification snapshot.
-- Supplier/project rate snapshot and currency/date.
+- Design/template and revision.
+- Formula identifiers and versions.
+- Material specification snapshot.
+- Supplier/project rate snapshot, currency and effective date.
 - BOQ lines, quantities, units and wastage.
 - Cost breakdown, rounding, tax configuration and final totals.
-- Actor, timestamp, approval state and document revision.
+- Engineer review and business approval records where applicable.
+- Actor, timestamp, document revision and status.
 
-Historical issued quotations must remain reproducible after formulas, catalog items, or prices change. Never recalculate an old issued quotation using today's rates.
+Historical issued quotations must remain reproducible after formula, catalog or price changes. Never silently recalculate an issued quotation using current rates.
 
-## 7. Data and database strategy
+## 9. Data strategy and PostgreSQL migration
 
-The current repository uses SQLite. Evaluate PostgreSQL for production concurrency, backups, access patterns and deployment. Do not change the datasource or run destructive schema operations against production until:
-1. Current data is backed up.
-2. A migration path is tested on a copy.
-3. Record counts and key totals are reconciled.
-4. Restore is tested.
-5. A rollback/recovery plan is approved.
+PostgreSQL is the approved production target. SQLite may be retained temporarily for local development while the existing application is audited and migration work is prepared.
 
-Use explicit migrations for production. Avoid unreviewed destructive database pushes.
+Before switching or migrating:
+1. Audit Prisma schema, current SQLite data, seed scripts and application queries.
+2. Back up the source database and verify that the backup is readable.
+3. Create and test a PostgreSQL migration on a non-production copy.
+4. Reconcile record counts, relationships, key totals, dates, decimals and constraints.
+5. Run application tests against PostgreSQL.
+6. Test restore and document rollback/recovery.
+7. Obtain approval before production cutover.
 
-## 8. Security and privacy
+Use reviewed, explicit Prisma migrations. Do not use destructive schema push or seed operations against production.
 
-- Authenticate every private API request.
-- Authorize each action by role and record ownership/company scope.
-- Validate all input on the server.
-- Protect credentials with secure password hashing and session handling.
-- Add rate limits and spend controls to paid AI/image endpoints.
-- Keep secrets in environment variables or a managed secret store.
-- Do not log passwords, tokens, private customer details, or full payment credentials.
-- Apply least-privilege access and audit sensitive changes.
+## 10. Security, privacy and audit
 
-## 9. Suggested future code organization
+- Authenticate every private request.
+- Authorize every protected action on the server by role and record/company scope.
+- Validate all untrusted input on the server.
+- Use secure password hashing, session handling and secret management.
+- Apply rate limits and spend controls to AI/image endpoints.
+- Keep secrets outside source control.
+- Do not log passwords, tokens or full payment credentials.
+- Record sensitive changes, role changes, design approvals, pricing changes and document issuance in an audit trail.
+- Back up production data and periodically test restoration.
 
-Refactor toward capability-oriented modules without moving everything at once. A possible target:
+## 11. Target code organization
+
+Refactor incrementally toward capability-oriented modules:
 
 ```text
 app/
@@ -157,15 +269,23 @@ lib/
   i18n/
 docs/
 prisma/
+tests/
 ```
 
-This is a target direction, not an instruction to create empty folders or move existing files immediately. Each refactor must preserve behavior and tests.
+This is a target structure, not a request to create empty directories or move all existing code immediately. Each refactor must preserve behavior and tests.
 
-## 10. Architecture decision process
+## 12. Delivery sequence
 
-For changes affecting database structure, authentication, calculation contracts, pricing snapshots, or engineering safety:
-- Open an issue describing the decision.
-- Document options and trade-offs.
-- Obtain technical/domain review.
-- Add or update this document when the decision is accepted.
-- Implement with tests and migration/release notes.
+1. **Foundation audit:** inspect current routes, schema, auth, APIs, formulas, tests and deployment assumptions; establish reproducible baseline.
+2. **Identity and company:** implement secure authentication, the three approved roles, server-side permissions, company profile and audit events.
+3. **Greenhouse engineering:** deliver Naturally Ventilated Greenhouse templates and custom design inputs with explicit site/design basis.
+4. **Calculation integrity:** separate geometry, BOQ, structural review and commercial costing; add formula/rate versioning and snapshots.
+5. **Approval and quotation:** implement Engineer review, Business Owner commercial workflow and immutable issued documents.
+6. **Operations:** projects, procurement, inventory, finance and service.
+7. **Expansion:** irrigation/fertigation, automation, IoT, customer portal and public website.
+
+Every phase requires acceptance criteria, tests, review and migration/release notes. Do not claim production readiness based only on a successful build.
+
+## 13. Change control
+
+Changes to application architecture, database strategy, role model, engineering approval rules, calculation contracts or quotation snapshot behavior require a documented decision with options, risks, reviewer and migration impact. Update this document and the decision log when an approved decision changes.
