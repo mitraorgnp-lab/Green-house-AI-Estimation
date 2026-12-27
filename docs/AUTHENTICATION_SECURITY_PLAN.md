@@ -68,7 +68,7 @@ Create centralized server-only helpers:
 - getCurrentUser() — validate the session and load the current active user from the database.
 - requireAuthenticatedUser() — reject anonymous requests.
 - requireRole(roles) — enforce the allowed role set.
-- requirePermission(permission) — check a granular permission mapped only to the three approved roles.
+- requirePermission(permission) — check a granular permission mapped only to the two approved account types: OWNER and ENGINEER. These are the only two accounts; permissions do not create additional roles or user categories.
 
 Apply authorization to every protected page, Server Action and API handler. Route middleware may provide an early redirect, but it is not the only security boundary. Each data operation must also enforce authorization and record/company scope.
 
