@@ -29,18 +29,17 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 ## Phase 1 — Product foundation and security (P0)
 
 ### AOS-010 — Authentication and session management
-- Scope: Secure username + password sign-in, sign-out, password/session handling, protected server routes. Every account also has a required unique email address for verified account recovery; email is not a login ID.
-- Account provisioning: Super Admin creates accounts; no public self-registration in this phase.
-- Acceptance: Anonymous users cannot access private app data or protected mutations; duplicate usernames/emails are rejected; email ownership is verified before password recovery; reset tokens are single-use and short-lived; session expiry and invalid credentials are tested.
+- Scope: Secure username + password sign-in, sign-out, password/session handling, protected server routes. Each account has a unique email for verified recovery; email is not a login ID.
+- Account provisioning: exactly two accounts total—one Owner account with Super Admin privileges and one Engineer account. No separate Super Admin account; no public self-registration.
+- Acceptance: Database-enforced, concurrency-safe maximum of two user records; only one Owner and one Engineer; Owner provisions Engineer; anonymous access is denied; duplicate usernames/emails are rejected; verified email recovery, single-use reset tokens, session expiry and invalid credentials are tested.
 - Depends on: AOS-003.
 
-### AOS-011 — Role and permission model (RBAC)
-- Initial roles (exactly three): Super Admin, Business Owner, Engineer.
-- Super Admin: system administration, user/role management and system-wide access oversight.
-- Business Owner: company operations, customer/project oversight, commercial decisions and business reporting.
-- Engineer: greenhouse design, engineering review, technical calculations and engineering approval.
-- Use granular permissions within these three roles; do not introduce additional application roles without a new approved product decision.
-- Acceptance: Server-side permission checks are applied to every protected API/action; UI hiding alone is not authorization. Business Owner commercial approval never substitutes for required Engineer approval.
+### AOS-011 — Two-account authorization and device policy
+- Account types (exactly two): Owner (includes Super Admin privileges) and Engineer. No separate Super Admin account and no other user accounts.
+- Hard maximum: two user accounts total, enforced in the database/service transaction layer; exactly one Owner and one Engineer.
+- Device policy: maximum two enrolled devices total, one assigned to each account by default. Owner approves enrollment and can revoke/replace a device; a third device is denied until a registered device is revoked.
+- Device authorization uses revocable server-issued device credentials, not IP address or user-agent alone.
+- Acceptance: Server-side permission checks protect every API/action; account and device limits are concurrency-safe and tested; Owner controls user/device administration; Engineer cannot elevate privileges. Commercial approval never substitutes for required Engineer approval.
 - Depends on: AOS-010.
 
 ### AOS-012 — Customer and site records
