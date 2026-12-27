@@ -33,6 +33,7 @@ Read these before starting work:
 
 - [Development roadmap](docs/AAGAMI_OS_ROADMAP.md)
 - [Initial repository review](docs/INITIAL_REPOSITORY_REVIEW.md)
+- [Authentication and security implementation plan](docs/AUTHENTICATION_SECURITY_PLAN.md)
 - [Implementation backlog and acceptance criteria](docs/IMPLEMENTATION_BACKLOG.md)
 - [Organization profile](docs/COMPANY_PROFILE.md)
 - [Approved Architecture v1.0](docs/ARCHITECTURE.md)
