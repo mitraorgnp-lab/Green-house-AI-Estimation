@@ -34,9 +34,9 @@ const copy = {
     servicesIntro: "Get the structure, climate and water systems that fit your farm and your next season.",
     productsLabel: "WHAT WE SUPPLY",
     productsTitle: "The essentials for dependable growing.",
-    projectsLabel: "OUR WORK",
-    projectsTitle: "Made for real growing conditions.",
-    projectsIntro: "A glimpse of greenhouse structures, irrigation and nursery setups from our work.",
+    projectsLabel: "GALLERY",
+    projectsTitle: "A closer look at growing systems.",
+    projectsIntro: "A visual reference for greenhouse structures, irrigation and nursery setups.",
     contactLabel: "LET’S PLAN YOUR NEXT SEASON",
     contactTitle: "Tell us what you want to grow.",
     contactIntro: "Share your location, crop and project idea. We’ll help you work out a practical next step.",
@@ -64,9 +64,9 @@ const copy = {
     servicesIntro: "तपाईंको खेत र आगामी सिजनलाई सुहाउँदो संरचना, वातावरण र पानी प्रणाली छान्नुहोस्।",
     productsLabel: "हामीसँग उपलब्ध",
     productsTitle: "भरपर्दो खेतीका आवश्यक सामग्री।",
-    projectsLabel: "हाम्रो काम",
-    projectsTitle: "वास्तविक खेती अवस्थाका लागि तयार।",
-    projectsIntro: "हाम्रा हरितगृह, सिँचाइ र नर्सरी संरचनाका केही झलक।",
+    projectsLabel: "ग्यालरी",
+    projectsTitle: "खेती प्रणालीका केही झलक।",
+    projectsIntro: "हरितगृह, सिँचाइ र नर्सरी संरचनाका सन्दर्भ तस्बिरहरू।",
     contactLabel: "आगामी सिजनको योजना बनाऔँ",
     contactTitle: "तपाईं के उब्जाउन चाहनुहुन्छ?",
     contactIntro: "आफ्नो ठाउँ, बाली र योजनाबारे बताउनुहोस्। व्यवहारिक अर्को चरण तय गर्न हामी सहयोग गर्छौं।",
@@ -205,9 +205,9 @@ export function PublicWebsite() {
           <div className="mx-auto max-w-7xl px-5 lg:px-8">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.22em] text-[#d9754b]">{t.projectsLabel}</p><h2 className="mt-4 text-4xl font-semibold tracking-[-.04em] sm:text-5xl">{t.projectsTitle}</h2></div><p className="max-w-md text-sm leading-7 text-[#6f796b]">{t.projectsIntro}</p></div>
             <div className="mt-12 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {gallery.map(([src, en, ne], i) => <figure key={src} className={`group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">Aagami Agriculture · Pokhara</span></figcaption></figure>)}
+              {gallery.map(([src, en, ne], i) => <figure key={src} className={`group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">Reference image · Aagami Agriculture</span></figcaption></figure>)}
             </div>
-            <p className="mt-4 text-xs text-[#777d70]">Project photos shown are from Aagami Agriculture’s existing company website.</p>
+            <p className="mt-4 text-xs text-[#777d70]">Some images on the original company site are illustrative. Gallery visuals are shown as references.</p>
           </div>
         </section>
 
