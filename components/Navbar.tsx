@@ -29,7 +29,7 @@ export function Navbar() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-base font-bold tracking-tight text-white">
-                AgroStruct Nepal
+                AAGAMI AGRICULTURE
               </span>
               <span className="hidden rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200 ring-1 ring-emerald-400/30 sm:inline-block">
                 BOQ &amp; AI Studio
