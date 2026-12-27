@@ -1,0 +1,202 @@
+import { z } from "zod";
+import { MAX_COLUMN_SPACING_M } from "./calculator";
+
+export const panSchema = z
+  .string()
+  .trim()
+  .refine((val) => val === "" || /^\d{9}$/.test(val), {
+    message: "Nepal PAN No. must be exactly 9 digits (or leave blank for individuals)",
+  });
+
+export const pipeMasterSchema = z.object({
+  materialType: z.enum(["MS Pipe", "GI Pipe"]),
+  name: z.string().trim().min(2, "Pipe name is required"),
+  outerDiameterMm: z.coerce.number().positive("OD must be > 0 mm"),
+  thicknessMm: z.coerce.number().positive("Thickness must be > 0 mm"),
+  standardLengthM: z.coerce.number().positive("Standard length must be > 0 m").default(6.0),
+  weightPerMeterKg: z.coerce.number().positive("Weight per meter must be > 0 kg"),
+  unit: z.enum(["pcs", "meter", "kg"]),
+  rateNPR: z.coerce.number().nonnegative("Rate must be ≥ 0 NPR"),
+  usageRole: z.enum(["Main Column", "Arch / Truss", "Purlin", "Bracing", "Door Frame"]),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const polymerMasterSchema = z.object({
+  name: z.string().trim().min(2, "Polymer film name is required"),
+  thicknessMicron: z.coerce.number().int().positive("Thickness must be > 0 micron"),
+  rollWidthM: z.coerce.number().positive("Roll width must be > 0 m"),
+  ratePerSqmNPR: z.coerce.number().nonnegative("Rate must be ≥ 0 NPR"),
+  warrantyYears: z.coerce.number().int().nonnegative().default(3),
+  description: z.string().trim().optional().nullable(),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const meshMasterSchema = z.object({
+  name: z.string().trim().min(2, "Mesh/Net name is required"),
+  meshCategory: z.enum(["Insect Net", "Shade Net"]),
+  rollWidthM: z.coerce.number().positive("Roll width must be > 0 m"),
+  ratePerSqmNPR: z.coerce.number().nonnegative("Rate must be ≥ 0 NPR"),
+  description: z.string().trim().optional().nullable(),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const accessoryMasterSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Code is required")
+    .regex(/^[A-Z0-9_]+$/, "Code must be UPPERCASE letters, numbers, or underscores"),
+  name: z.string().trim().min(2, "Accessory name is required"),
+  unit: z.enum(["meter", "pcs", "kg", "bag", "set", "sqm"]),
+  rateNPR: z.coerce.number().nonnegative("Rate must be ≥ 0 NPR"),
+  defaultFormulaRule: z.string().trim().min(2, "Formula rule is required"),
+  formulaMultiplier: z.coerce.number().positive("Multiplier must be > 0").default(1.0),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const dripMasterSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Code is required")
+    .regex(/^[A-Z0-9_]+$/, "Code must be UPPERCASE letters, numbers, or underscores"),
+  name: z.string().trim().min(2, "Item name is required"),
+  unit: z.enum(["meter", "pcs", "set"]),
+  rateNPR: z.coerce.number().nonnegative("Rate must be ≥ 0 NPR"),
+  category: z.enum([
+    "Mainline",
+    "Sub-main",
+    "Lateral",
+    "Filtration",
+    "Fertigation",
+    "Valves",
+    "Fittings",
+    "Pump & Tank",
+  ]),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const companySettingsSchema = z.object({
+  companyName: z.string().trim().min(2, "Company name is required"),
+  companyTagline: z.string().trim().min(2),
+  companyAddress: z.string().trim().min(2),
+  companyPhone: z.string().trim().min(5),
+  companyEmail: z.string().trim().email("Valid email required"),
+  companyPanVat: panSchema,
+  transportMode: z.enum(["FLAT", "PER_KM", "PERCENT"]),
+  transportRateNPR: z.coerce.number().nonnegative(),
+  insuranceMode: z.enum(["PERCENT", "FLAT"]),
+  insuranceRate: z.coerce.number().nonnegative(),
+  laborMode: z.enum(["PER_SQM", "FLAT"]),
+  laborRateNPR: z.coerce.number().nonnegative(),
+  vatRatePercent: z.coerce.number().min(0).max(50),
+  vatEnabledByDefault: z.boolean(),
+  pipeWastagePercent: z.coerce.number().min(0).max(30),
+  filmWastagePercent: z.coerce.number().min(0).max(30),
+  defaultQuotationValidityDays: z.coerce.number().int().min(1).max(365),
+});
+
+export const greenhouseOrderSchema = z
+  .object({
+    // Client Info
+    clientName: z.string().trim().min(2, "Client / Farm name is required"),
+    clientPanNo: panSchema.optional().default(""),
+    clientPhone: z.string().trim().min(7, "Valid phone number is required"),
+    clientAddress: z.string().trim().min(2, "Site address is required"),
+    clientDistrict: z.string().trim().min(2, "District is required"),
+    orderDate: z.string().min(1, "Order date is required"),
+    validityDays: z.coerce.number().int().min(1).max(365).default(30),
+    status: z.enum(["Draft", "Quoted", "Approved"]).default("Quoted"),
+
+    // Field & Structure
+    fieldType: z.enum([
+      "Open Plain Field",
+      "Terraced / Hilly Land",
+      "Commercial Vegetable Farm",
+      "Nursery / Seedling",
+      "Floriculture",
+    ]),
+    lengthM: z.coerce
+      .number()
+      .positive("Length must be greater than 0m")
+      .max(200, "Length cannot exceed 200m"),
+    widthM: z.coerce
+      .number()
+      .positive("Width must be greater than 0m")
+      .max(100, "Width cannot exceed 100m"),
+    gutterHeightM: z.coerce
+      .number()
+      .min(1.8, "Gutter height should be at least 1.8m")
+      .max(6.0, "Gutter height cannot exceed 6.0m"),
+    ridgeHeightM: z.coerce
+      .number()
+      .min(2.4, "Ridge height should be at least 2.4m")
+      .max(8.5, "Ridge height cannot exceed 8.5m"),
+    roofShape: z.enum(["V", "Curve"]),
+    columnSpacingM: z.coerce
+      .number()
+      .positive("Pillar spacing must be greater than 0m")
+      .max(
+        MAX_COLUMN_SPACING_M,
+        `Pillar spacing cannot exceed ${MAX_COLUMN_SPACING_M.toFixed(1)}m (structural limit)`
+      ),
+    maxSpanWidthM: z.coerce.number().min(4).max(12).default(8.0),
+
+    // Material Selections
+    pipeMaterialType: z.enum(["MS Pipe", "GI Pipe"]),
+    columnPipeId: z.string().min(1, "Select column pipe"),
+    trussPipeId: z.string().min(1, "Select arch/truss pipe"),
+    purlinPipeId: z.string().min(1, "Select purlin pipe"),
+    bracingPipeId: z.string().min(1, "Select bracing pipe"),
+    doorPipeId: z.string().optional().nullable(),
+    polymerId: z.string().min(1, "Select UV polymer film"),
+    meshId: z.string().min(1, "Select sidewall mesh/net"),
+    sidewallVentHeightM: z.coerce.number().min(0.5).max(5.0).default(1.8),
+    apronHeightM: z.coerce.number().min(0).max(2.0).default(0.7),
+
+    // Drip Irrigation
+    includeDrip: z.boolean().default(true),
+    bedSpacingM: z.coerce.number().min(0.5).max(3.0).default(1.2),
+    dripLinesPerBed: z.coerce.number().int().min(1).max(3).default(2),
+    dripLateralId: z.string().optional().nullable(),
+    mainlineDistanceM: z.coerce.number().min(0).max(500).default(10),
+    includeFertigation: z.boolean().default(true),
+    includeWaterTank: z.boolean().default(false),
+
+    // Commercial / Logistics / Tax
+    transportEnabled: z.boolean().default(true),
+    transportMode: z.enum(["FLAT", "PER_KM", "PERCENT"]).default("FLAT"),
+    transportValue: z.coerce.number().min(0).default(15000),
+    insuranceEnabled: z.boolean().default(true),
+    insuranceMode: z.enum(["PERCENT", "FLAT"]).default("PERCENT"),
+    insuranceValue: z.coerce.number().min(0).default(1.5),
+    laborMode: z.enum(["PER_SQM", "FLAT"]).default("PER_SQM"),
+    laborRateNPR: z.coerce.number().min(0).default(220),
+    discountMode: z.enum(["PERCENT", "FLAT"]).default("PERCENT"),
+    discountValue: z.coerce.number().min(0).default(0),
+    vatEnabled: z.boolean().default(true),
+    vatRatePercent: z.coerce.number().min(0).max(50).default(13),
+
+    notes: z.string().optional().nullable(),
+    overrides: z
+      .record(
+        z.string(),
+        z.object({
+          qty: z.number().nonnegative().optional(),
+          rateNPR: z.number().nonnegative().optional(),
+          note: z.string().optional(),
+        })
+      )
+      .optional()
+      .default({}),
+  })
+  .refine((data) => data.ridgeHeightM > data.gutterHeightM, {
+    message: "Ridge / Center height must be strictly greater than Gutter height",
+    path: ["ridgeHeightM"],
+  })
+  .refine((data) => data.sidewallVentHeightM + data.apronHeightM <= data.gutterHeightM + 0.3, {
+    message: "Sidewall ventilation height + apron height should not exceed gutter height",
+    path: ["sidewallVentHeightM"],
+  });
+
+export type GreenhouseOrderFormValues = z.infer<typeof greenhouseOrderSchema>;
