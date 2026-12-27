@@ -1,6 +1,6 @@
 # Authentication and Security Implementation Plan
 
-**Status:** Design prepared; implementation not yet started  
+**Status:** Login identity approved; implementation not yet started  
 **Date:** 2026-12-27  
 **Applies to:** AAGAMI AGRICULTURE OS v1.0
 
@@ -31,7 +31,9 @@ Auth.js documentation notes that the Credentials provider delegates verification
 The user record should minimally support:
 - Stable user ID.
 - Display name.
-- Unique login identifier (final field choice to be fixed during implementation).
+- Unique username (required; used as the only login identifier).
+- Email address (required; unique; used for account contact and password recovery, not as a login identifier).
+- Email verification status and verification timestamp.
 - Password hash.
 - One of the three approved roles.
 - Active/disabled state.
@@ -39,7 +41,16 @@ The user record should minimally support:
 
 Do not create additional application roles. A user's role is assigned and changed only by an authorized Super Admin. The Business Owner may manage business information but cannot grant Super Admin access.
 
-## 4. Initial Super Admin bootstrap
+## 4. Account creation and email
+
+- No public self-registration in this phase. A Super Admin creates accounts for the three approved roles.
+- Each account must have a unique username, a unique email address, display name, role and an initial password setup flow.
+- Sign-in uses username + password only. Email is stored separately and must not silently become an alternate login identifier.
+- Verify email ownership before enabling password recovery. Do not reveal whether a username or email exists in public responses.
+- Password reset must use a short-lived, single-use, securely stored token delivered to the verified email address; never email an existing password.
+- Do not place initial passwords or reset tokens in Git commits, logs or query strings.
+
+## 5. Initial Super Admin bootstrap
 
 - Do not seed a known default password or commit credentials to Git.
 - Create the first Super Admin through a one-time, documented, server-side bootstrap procedure using secrets supplied outside source control.
@@ -47,7 +58,7 @@ Do not create additional application roles. A user's role is assigned and change
 - Require a password change after first access if a temporary credential is used.
 - Record the bootstrap event in the audit log.
 
-## 5. Authorization model
+## 6. Authorization model
 
 Create centralized server-only helpers:
 - getCurrentUser() — validate the session and load the current active user from the database.
@@ -64,7 +75,7 @@ Initial responsibility boundaries:
 
 A Business Owner's commercial decision never substitutes for Engineer approval. Custom designs and safety-relevant changes remain subject to the approved engineering workflow.
 
-## 6. Protect existing API surface
+## 7. Protect existing API surface
 
 The implementation must cover, at minimum, these inspected endpoints:
 - /api/orders — list/create.
@@ -77,7 +88,7 @@ Before authorizing a request, verify the user's role and permission for that exa
 
 For visual generation, also enforce request schema, prompt length, per-user throttling and provider spend controls. Reject anonymous calls.
 
-## 7. Security requirements
+## 8. Security requirements
 
 - Generic login failure messages; no user enumeration.
 - Password hashing with a maintained, appropriately configured algorithm.
@@ -90,9 +101,9 @@ For visual generation, also enforce request schema, prompt length, per-user thro
 - No password hashes, session tokens, API keys or sensitive personal data in logs.
 - Test anonymous, wrong-role, disabled-user and permitted-user cases for every protected API.
 
-## 8. Implementation order
+## 9. Implementation order
 
-1. Confirm login identifier and account provisioning rules.
+1. Implement the approved username + password sign-in; require a unique email per account for verified recovery. Super Admin provisions accounts.
 2. Add compatible authentication and password-hashing dependencies; pin versions.
 3. Add the user model and reviewed migration without changing the production database.
 4. Implement Auth.js credentials verification, session handling and server-only authorization helpers.
@@ -102,7 +113,7 @@ For visual generation, also enforce request schema, prompt length, per-user thro
 8. Add tests for every authorization boundary and regression tests for current greenhouse workflows.
 9. Run install, Prisma validation/generation, tests, TypeScript check and production build; record exact results.
 
-## 9. Explicit exclusions
+## 10. Explicit exclusions
 
 This phase does not:
 - Migrate SQLite data to PostgreSQL.
