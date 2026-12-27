@@ -34,7 +34,8 @@ Read these before starting work:
 - [Development roadmap](docs/AAGAMI_OS_ROADMAP.md)
 - [Initial repository review](docs/INITIAL_REPOSITORY_REVIEW.md)
 - [Implementation backlog and acceptance criteria](docs/IMPLEMENTATION_BACKLOG.md)
-- [Architecture and engineering safety boundaries](docs/ARCHITECTURE.md)
+- [Approved Architecture v1.0](docs/ARCHITECTURE.md)
+- [Architecture decision log](docs/ARCHITECTURE_DECISIONS.md)
 - [Team workflow and responsibilities](docs/TEAM_WORKFLOW.md)
 - [Contributor guide](CONTRIBUTING.md)
 
