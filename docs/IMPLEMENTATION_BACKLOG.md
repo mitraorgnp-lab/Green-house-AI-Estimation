@@ -29,13 +29,17 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 ## Phase 1 — Product foundation and security (P0)
 
 ### AOS-010 — Authentication and session management
-- Scope: Secure sign-in, sign-out, password/session handling, protected server routes.
-- Acceptance: Anonymous users cannot access private app data or protected mutations; session expiry and invalid credentials are tested.
+- Scope: Secure username + password sign-in, sign-out, password/session handling, protected server routes. Each account has a unique email for verified recovery; email is not a login ID.
+- Account provisioning: exactly two accounts total—one Owner account with Super Admin privileges and one Engineer account. No separate Super Admin account; no public self-registration.
+- Acceptance: Database-enforced, concurrency-safe maximum of two user records; only one Owner and one Engineer; Owner provisions Engineer; anonymous access is denied; duplicate usernames/emails are rejected; verified email recovery, single-use reset tokens, session expiry and invalid credentials are tested.
 - Depends on: AOS-003.
 
-### AOS-011 — Role and permission model (RBAC)
-- Roles to support: Super Admin, Admin, Engineer, Estimator/Sales, Project Manager, Technician, Finance, Customer.
-- Acceptance: Server-side permission checks are applied to every protected API/action; UI hiding alone is not authorization.
+### AOS-011 — Two-account authorization and device policy
+- Account types (exactly two): Owner (includes Super Admin privileges) and Engineer. No separate Super Admin account and no other user accounts.
+- Hard maximum: two user accounts total, enforced in the database/service transaction layer; exactly one Owner and one Engineer.
+- Device policy: maximum two enrolled devices total, one assigned to each account by default. Owner approves enrollment and can revoke/replace a device; a third device is denied until a registered device is revoked.
+- Device authorization uses revocable server-issued device credentials, not IP address or user-agent alone.
+- Acceptance: Server-side permission checks protect every API/action; account and device limits are concurrency-safe and tested; Owner controls user/device administration; Engineer cannot elevate privileges. Commercial approval never substitutes for required Engineer approval.
 - Depends on: AOS-010.
 
 ### AOS-012 — Customer and site records
@@ -44,10 +48,12 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 - Depends on: AOS-011.
 
 ### AOS-013 — AAGAMI company profile and settings
-- Scope: Configurable legal name, trading name, address, phone, email, logo, PAN/VAT, bank/payment instructions, quotation defaults, language and tax settings.
-- Acceptance: No unverified company identifiers or contact/bank details are hardcoded; settings can be updated only by authorized roles.
+- Scope: Configurable operating/brand name, verified legal name, operator/contact, address, email, website, logo, PAN/VAT, bank/payment instructions, organization experience metrics, quotation defaults, language and tax settings.
+- Initial organization profile supplied by owner: operating name AAGAMI AGRICULTURE (आगामी एग्रिकल्चर); operator Nirmal Shrestha (निर्मल श्रेष्ठ); phone 9851147521; connected with more than 800 farmers across Nepal; worked on more than 500 projects.
+- The farmer/project figures are organization-provided profile claims, not live database counts or independently audited statistics.
+- Acceptance: No unverified company identifiers or contact/bank details are hardcoded; profile settings can be updated only by authorized roles; public profile metrics are kept distinct from actual registered farmer/project records.
 - Depends on: AOS-011.
-- Note: Confirm legal/company details with the owner before entering production values.
+- Note: Confirm exact legal entity name, registration details, address, PAN/VAT, email, website and bank details before entering them as verified production values.
 
 ### AOS-014 — Audit log and revision history
 - Scope: Record actor, action, entity, timestamp, before/after reference, and reason for important changes.
@@ -179,7 +185,35 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 - Acceptance: Device identity and authorization are enforced; telemetry retention and alert behavior are tested.
 - Depends on: AOS-061, AOS-011.
 
-## Phase 7 — Public website and integrations (P3)
+## Phase 7 — Public website and e-commerce (P1/P2)
+
+### AOS-080 — Public product catalog and storefront
+- Scope: Public mobile-first Nepali/English catalog, categories, search/filter, product details, product images, approved NPR selling prices and availability.
+- Data source: Dedicated StoreProduct catalog; do not expose engineering master-data APIs or internal purchase rates/margins.
+- Acceptance: Only explicitly published products and allowlisted customer-facing fields are public; internal cost/formula/staff data is never exposed.
+- Depends on: AOS-011, AOS-013, AOS-032.
+
+### AOS-081 — Guest cart and checkout
+- Scope: Cart, guest checkout, customer contact/delivery details, server-side price/tax calculation and immutable order item snapshots.
+- Acceptance: Customer can order without staff account; browser-supplied totals are never trusted; duplicate submission and concurrent stock changes are handled safely.
+- Depends on: AOS-080.
+
+### AOS-082 — Commerce inventory and order fulfillment
+- Scope: Owner-managed public price, stock/availability, order confirmation, processing, dispatch, delivery and cancellation workflow.
+- Acceptance: Only authorized Owner can manage public catalog/pricing/stock/orders; stock movement is auditable; existing greenhouse quotations remain separate.
+- Depends on: AOS-011, AOS-081.
+
+### AOS-083 — Customer order tracking and notifications
+- Scope: Privacy-safe order status lookup and customer notifications.
+- Acceptance: Unguessable/verified lookup prevents access to another customer's order; contact details are protected and rate-limited.
+- Depends on: AOS-082.
+
+### AOS-084 — Online payment integration
+- Scope: Integrate a verified merchant payment provider after AAGAMI confirms provider and merchant onboarding.
+- Acceptance: Signed callbacks, idempotency, reconciliation and refund handling are tested; no card credentials are stored.
+- Depends on: AOS-082.
+
+## Phase 8 — Public website and integrations (P2/P3)
 
 ### AOS-070 — AAGAMI public website and lead capture
 - Scope: Company profile, services, project gallery, product/service pages, contact and quote request.
@@ -190,6 +224,12 @@ This is the shared work queue. Implement in dependency order. Create one GitHub 
 - Scope: Customer's own quotations, project progress, documents, payments and service requests.
 - Acceptance: A customer can only access records explicitly linked to their account.
 - Depends on: AOS-011, AOS-040, AOS-042, AOS-052.
+
+## E-commerce product plan
+
+See [Public E-commerce Module Plan](ECOMMERCE_MODULE_PLAN.md) for the storefront journey, separate retail catalog, safe guest checkout, immutable order snapshots, payment constraints and unresolved business decisions.
+
+E-commerce is a separate customer-facing module. Public customers do not become internal staff users and do not consume the two internal account/device slots.
 
 ## First delivery milestone
 
