@@ -131,7 +131,7 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
               Nepal Protected Cultivation BOQ &amp; Estimation Platform
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Greenhouse Orders, Structural BOQs &amp; AI Proposals
+              Greenhouse Estimation &amp; BOQ Workspace
             </h1>
             <p className="text-sm text-emerald-100/85">
               Auto-calculate MS/GI steel framing (≤ 3m pillar rule), V-shape vs. Curve roofs, UV polymer &amp; mesh (जाली), drip irrigation, 13% VAT bills, and photorealistic architectural visuals.
