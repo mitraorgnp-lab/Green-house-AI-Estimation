@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   ArrowDown,
   ArrowRight,
@@ -219,7 +218,7 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <a href="tel:9851147521" className="font-semibold hover:text-[#287a50]">फोन: 9851147521</a>
-            <Link href="/workspace" className="font-semibold hover:text-[#287a50]">Workspace</Link>
+            
           </div>
           <p className="text-xs">© {new Date().getFullYear()} AAGAMI AGRICULTURE</p>
         </div>
