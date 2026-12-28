@@ -19,7 +19,7 @@ type Item = {
 const photo = {
   film: "https://images.unsplash.com/photo-1794645698982-d745155afb88?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
   net: "https://images.unsplash.com/photo-1767416171650-4bff1da861fe?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
-  drip: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Drip_irrigation_system_installed_in_a_garden_for_efficient_water_management_during_summer.jpg/1600px-Drip_irrigation_system_installed_in_a_garden_for_efficient_water_management_during_summer.jpg",
+  drip: "https://images.unsplash.com/photo-1567497063796-7952e455a2a6?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600",
   filter: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Fertigation.jpg/1600px-Fertigation.jpg",
   nursery: "https://images.unsplash.com/photo-1781371002846-cf105a5c678b?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
   fogger: "https://images.unsplash.com/photo-1793622325445-29c75b25248e?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
@@ -38,7 +38,7 @@ const items: Item[] = [
     ["कहाँ प्रयोग हुन्छ: छानिएको प्रकारका किरालाई रोक्न मिल्ने खुला भागमा।","फाइदा: बाली संरक्षणका अरू उपायसँगै किरालाई भौतिक रूपमा छेक्न सक्छ।","सीमा: मसिनो जालीले हावापास घटाउन सक्छ; जालीले मात्र किरा-मुक्त बालीको ग्यारेन्टी गर्दैन।","छनोटअघि: जालीको प्वाल लक्षित किरा, बाली र हावापाससँग मिलाउनुहोस्।","UV उपचार, सामग्री, सिलाइको बल र लिखित वारेन्टी पुष्टि गर्नुहोस्।"],
     ["Use: suitable openings where selected insects need to be excluded.","Benefit: can support physical pest exclusion alongside other crop-care practices.","Limit: fine mesh can reduce airflow; netting alone cannot guarantee pest-free crops.","Check: mesh opening against target pest, crop and ventilation needs.","Confirm UV treatment, material, seam strength and written warranty."]
   ]},
-  { id:"drip", category:"irrigation", icon:"drip", image:photo.drip, imageCredit:"Nenad Stojković · CC BY 2.0", imageCreditUrl:"https://commons.wikimedia.org/wiki/File:Drip_irrigation_system_installed_in_a_garden_for_efficient_water_management_during_summer.jpg", name:["थोपा पाइप र जोड्ने सामान","Drip line and fittings"], summary:["बालीको जरानजिक पानी पुर्‍याउने मिलाइएको पाइप प्रणाली।","A planned layout to deliver water close to crop roots."], details:[
+  { id:"drip", category:"irrigation", icon:"drip", image:photo.drip, imageCredit:"Daniel Kawed / Unsplash", imageCreditUrl:"https://unsplash.com/photos/men-fixing-irrigation-pipe-in-a-banana-plantation-9f_eJeULtSY", name:["थोपा पाइप र जोड्ने सामान","Drip line and fittings"], summary:["बालीको जरानजिक पानी पुर्‍याउने मिलाइएको पाइप प्रणाली।","A planned layout to deliver water close to crop roots."], details:[
     ["कहाँ प्रयोग हुन्छ: मुख्य पाइप, सहायक पाइप र थोपा पाइपमार्फत बालीसम्म पानी पुर्‍याउन।","फाइदा: लक्षित ठाउँमा सिँचाइ र नियमित तालिका मिलाउन सजिलो हुन्छ।","सीमा: थोपा प्वाल थुनिन सक्छ; ढलान, दबाब र पानीको गुणस्तरले पानी बराबर पुग्ने कुरामा असर गर्छ।","छनोटअघि: प्वालको दूरी/बहाव, पाइप व्यास, दबाब, ढलान र फिल्टर मिलाउनुहोस्।","सामग्रीको ग्रेड, घाममा रहने अवस्था, भण्डारण र फेर्न मिल्ने भागबारे सोध्नुहोस्।"],
     ["Use: deliver water through mainlines, sub-mains and laterals to the crop.","Benefit: makes targeted watering and repeatable schedules easier to manage.","Limit: emitters can clog; slope, pressure and water quality affect uniformity.","Check: emitter spacing/flow, line diameter, pressure, slope and filter compatibility.","Ask about material grade, UV exposure, storage and replacement parts."]
   ]},
