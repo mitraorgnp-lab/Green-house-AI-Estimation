@@ -75,12 +75,12 @@ model DripMaster {
 
 model CompanySettings {
   id                           String   @id @default("default")
-  companyName                  String   @default("Himalayan AgroTech & Polyhouse Construction Pvt. Ltd.")
-  companyTagline               String   @default("Precision Protected Cultivation & Smart Greenhouse Engineering")
-  companyAddress               String   @default("Satdobato, Lalitpur-15, Bagmati Province, Nepal")
-  companyPhone                 String   @default("+977-01-5542190 / 98511-44210")
-  companyEmail                 String   @default("estimates@himalayanagrotech.com.np")
-  companyPanVat                String   @default("604829153")
+  companyName                  String   @default("Aagami Agriculture Suppliers")
+  companyTagline               String   @default("Greenhouse, irrigation and growing supplies for Nepal")
+  companyAddress               String   @default("Birauta, Pokhara-17, Kaski, Nepal")
+  companyPhone                 String   @default("061-455304 / +977 61 455304")
+  companyEmail                 String   @default("info@aagamiagriculture.com.np")
+  companyPanVat                String   @default("")
   transportMode                String   @default("FLAT") // "FLAT" | "PER_KM" | "PERCENT"
   transportRateNPR             Float    @default(15000)
   insuranceMode                String   @default("PERCENT") // "PERCENT" | "FLAT"
@@ -188,4 +188,61 @@ model OrderVisual {
   viewType   String          @default("exterior-cutaway")
   isSelected Boolean         @default(false)
   createdAt  DateTime        @default(now())
+}
+
+
+model User {
+ id String @id @default(cuid())
+ username String @unique
+ displayName String
+ role String @unique
+ passwordHash String
+ isActive Boolean @default(true)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ devices AuthDevice[]
+ sessions AuthSession[]
+ auditEvents AuditEvent[]
+}
+model AuthDevice {
+ id String @id @default(cuid())
+ userId String
+ fingerprintHash String
+ label String
+ isActive Boolean @default(true)
+ createdAt DateTime @default(now())
+ lastSeenAt DateTime @default(now())
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ sessions AuthSession[]
+ @@unique([userId, fingerprintHash])
+ @@index([userId, isActive])
+}
+model AuthSession {
+ id String @id @default(cuid())
+ userId String
+ deviceId String
+ tokenHash String @unique
+ expiresAt DateTime
+ revokedAt DateTime?
+ createdAt DateTime @default(now())
+ lastSeenAt DateTime @default(now())
+ user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ device AuthDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+ @@index([userId, revokedAt, expiresAt])
+ @@index([deviceId, revokedAt])
+}
+model AuditEvent {
+ id String @id @default(cuid())
+ userId String?
+ action String
+ target String?
+ createdAt DateTime @default(now())
+ user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+ @@index([userId, createdAt])
+}
+model AuthThrottle {
+ key String @id
+ failures Int @default(0)
+ blockedUntil DateTime?
+ updatedAt DateTime @updatedAt
 }

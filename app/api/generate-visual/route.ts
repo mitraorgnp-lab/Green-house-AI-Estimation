@@ -1,3 +1,4 @@
+import { requireApiUser } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import {
   buildGreenhouseVisualPrompt,
@@ -78,6 +79,8 @@ async function tryOpenAiImages(prompt: string): Promise<string | null> {
 }
 
 export async function POST(req: NextRequest) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const body = await req.json();
     const orderId = String(body.orderId || "").trim();

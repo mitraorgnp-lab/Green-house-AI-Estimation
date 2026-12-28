@@ -20,12 +20,13 @@ These are **existing implementation features**, not a guarantee that every engin
 
 The target system will grow in phases:
 1. Repository audit, security baseline and reproducible tests.
-2. Authentication, role permissions, AAGAMI company profile, customer/site records and audit history.
-3. Naturally Ventilated Greenhouse engineering workspace with standard/custom design, roof geometry and extensible GI/MS member profiles.
-4. Versioned formulas, traceable BOQ, project pricing and immutable estimate snapshots.
-5. Engineer approval, bilingual quotation, project execution and handover.
-6. Procurement, inventory, finance, technician and after-sales service.
-7. Irrigation/fertigation, automation, IoT, customer portal and public website.
+2. Authentication for exactly one Owner (with Super Admin privileges) and one Engineer, server-side permissions, no public registration, and a two-authorized-device maximum.
+3. Public AAGAMI landing website: Home, About, Services, Products, Project Gallery, Quotation/Inquiry and Contact.
+4. Naturally Ventilated Greenhouse engineering workspace with standard/custom design, roof geometry and extensible GI/MS member profiles.
+5. Versioned formulas, traceable BOQ, project pricing and immutable estimate snapshots.
+6. Engineer approval, bilingual quotation, project execution and handover.
+7. Procurement, inventory, finance, technician and after-sales service.
+8. Irrigation/fertigation, automation, IoT and customer portal.
 
 ## Team and project documentation
 
@@ -59,6 +60,8 @@ npm run db:setup
 ```
 
 **Caution:** Do not run schema push or seed commands against a production database. Back up data and follow an approved migration/restore plan before changing database providers or schema.
+
+The seed script creates example catalog rates for development. These rates have no verified government or supplier source and must not be used for a customer estimate or official submission.
 
 ## Environment variables
 

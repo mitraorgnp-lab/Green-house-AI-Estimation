@@ -1,7 +1,10 @@
+import { requireApiUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { getMasterCatalog } from "@/lib/master-data";
 
 export async function GET() {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const catalog = await getMasterCatalog();
     return NextResponse.json(catalog);

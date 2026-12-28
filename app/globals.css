@@ -69,3 +69,68 @@
     page-break-inside: avoid;
   }
 }
+
+/* Public landing page: calm scroll cues and accessible reveal motion. */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+
+.public-scroll-progress {
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+
+.public-reveal.reveal-ready {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 650ms ease, transform 650ms cubic-bezier(.2,.7,.2,1);
+}
+
+.public-reveal.reveal-ready.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#home .public-hero-drift {
+  animation: field-drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes field-drift {
+  from { transform: scale(1.015) translate3d(-.35%, 0, 0); }
+  to { transform: scale(1.07) translate3d(.35%, -1%, 0); }
+}
+
+
+.aagami-slide-image { animation: aagami-slide-in 700ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes aagami-slide-in { from { opacity: .55; transform: translateX(18px) scale(1.015); } to { opacity: 1; transform: translateX(0) scale(1); } }
+.aagami-slide-rise { animation-name: aagami-slide-rise; }
+.aagami-slide-zoom { animation-name: aagami-slide-zoom; }
+@keyframes aagami-slide-rise { from { opacity: .55; transform: translateY(22px) scale(1.02); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes aagami-slide-zoom { from { opacity: .5; transform: scale(1.07); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .public-scroll-progress { transition: none; }
+  .public-reveal.reveal-ready,
+  .public-reveal.reveal-ready.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  #home .public-hero-drift { animation: none; }
+}
+
+/* Nepali typography and reveal motion. Landing content remains readable when observers are unavailable. */
+.aagami-ne { font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif; }
+.aagami-ne h1,.aagami-ne h2,.aagami-ne h3,.aagami-ne .aagami-kicker { letter-spacing: 0; }
+.aagami-ne h1,.aagami-ne h2,.aagami-ne h3 { line-height: 1.28; }
+.aagami-ne p,.aagami-ne button,.aagami-ne a,.aagami-ne input { letter-spacing: normal; }
+.public-reveal.reveal-ready { opacity: 1; transform: none; }
+.public-reveal.reveal-ready.is-visible { animation: public-section-arrive 620ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes public-section-arrive { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+.automation-flow-line::after { content: ""; display: block; width: 14%; height: 1px; background: #c6e6a3; animation: irrigation-flow 3.5s linear infinite; }
+@keyframes irrigation-flow { from { transform: translateX(0); } to { transform: translateX(620%); } }
+@media (prefers-reduced-motion: reduce) {
+  .public-reveal.reveal-ready.is-visible,.automation-flow-line::after,#home .public-hero-drift,.aagami-slide-image { animation: none; }
+  .public-reveal.reveal-ready { opacity: 1; transform: none; }
+}

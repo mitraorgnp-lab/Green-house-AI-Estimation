@@ -1,3 +1,4 @@
+import { requireApiUser } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { calculateGreenhouseEstimate } from "@/lib/calculator";
 import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-data";
@@ -9,6 +10,8 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const { id } = await context.params;
     const order = await prisma.greenhouseOrder.findUnique({
@@ -33,6 +36,8 @@ export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const { id } = await context.params;
     const existing = await prisma.greenhouseOrder.findUnique({ where: { id } });
@@ -45,7 +50,10 @@ export async function PUT(
     // Lightweight patch mode: status / selectedVisualId / overrides / vatEnabled / discount
     if (body._patchMode === "quick") {
       const updates: Record<string, unknown> = {};
-      if (body.status && ["Draft", "Quoted", "Approved"].includes(body.status)) {
+      if (body.status === "Approved") {
+        return NextResponse.json({ error: "Final approval requires the Engineer review workflow." }, { status: 409 });
+      }
+      if (body.status && ["Draft", "Quoted"].includes(body.status)) {
         updates.status = body.status;
       }
       if ("selectedVisualId" in body) {
@@ -114,6 +122,9 @@ export async function PUT(
     }
 
     const data = parsed.data;
+    if (data.status === "Approved") {
+      return NextResponse.json({ error: "Final approval requires the Engineer review workflow." }, { status: 409 });
+    }
     const catalog = await getMasterCatalog();
     const calcResult = calculateGreenhouseEstimate(
       {
@@ -235,6 +246,8 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const { id } = await context.params;
     await prisma.greenhouseOrder.delete({ where: { id } });

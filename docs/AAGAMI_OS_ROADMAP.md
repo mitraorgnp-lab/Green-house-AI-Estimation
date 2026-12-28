@@ -21,12 +21,20 @@ Evolve this repository into AAGAMI AGRICULTURE OS while preserving the existing 
 
 ### Phase 1 — Product foundation
 - Establish AAGAMI branding and configurable company profile.
-- Define roles and permissions: Admin, Engineer, Estimator/Sales, Project Manager, Technician, Finance, Customer.
+- Enforce exactly two internal accounts: Owner (with Super Admin privileges) and Engineer; no separate Super Admin account and no public registration.
+- Enforce no more than two authorized devices across the installation, with server-side enrollment and revocation.
+- Publish the public landing website as part of the initial platform foundation: Home, About, Services, Products, Project Gallery, Quotation/Inquiry and Contact.
+- Keep customer portal access as a later phase; public visitors do not receive internal OS accounts.
 - Define project/customer/site records and project lifecycle.
 - Add audit trail and revision model for estimates and engineering approvals.
 - Plan SQLite-to-PostgreSQL migration with backup and migration tests; do not switch production data without a verified migration.
 
-### Phase 2 — Greenhouse engineering workspace
+### Phase 2 — Public website and Greenhouse engineering workspace
+- Deliver the public AAGAMI landing website in Nepali/English-ready design.
+- Include Home, About, Services, Products, Project Gallery, Quotation/Inquiry and Contact.
+- Only publish company facts, images, products, prices and project details approved by the Owner.
+- Keep public content and inquiry APIs isolated from internal workspace APIs and records.
+- Start the authenticated Naturally Ventilated Greenhouse workspace.
 - Start with Naturally Ventilated Greenhouse.
 - Support standard and custom configurations.
 - Geometry choices: Gable, Arch, Gothic, Sawtooth, Ridge & Furrow/Multi-span, Custom.

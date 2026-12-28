@@ -1,3 +1,4 @@
+import { requireApiUser } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -12,6 +13,8 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ entity: string }> }
 ) {
+  const authUser = await requireApiUser();
+  if (!authUser) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const { entity } = await context.params;
     const body = await req.json();
