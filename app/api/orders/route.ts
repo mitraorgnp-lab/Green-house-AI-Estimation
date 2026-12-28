@@ -3,6 +3,7 @@ import { calculateGreenhouseEstimate } from "@/lib/calculator";
 import { generateNextQuoteNumber, getMasterCatalog } from "@/lib/master-data";
 import { prisma } from "@/lib/prisma";
 import { greenhouseOrderSchema } from "@/lib/validation";
+import { requireApiSession } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   try {
