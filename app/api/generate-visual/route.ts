@@ -9,6 +9,7 @@ import { computeStructuralGeometry } from "@/lib/calculator";
 import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-data";
 import { prisma } from "@/lib/prisma";
 import type { RoofShape } from "@/lib/types";
+import { requireApiSession } from "@/lib/auth";
 
 async function tryGeminiImagen(prompt: string): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
