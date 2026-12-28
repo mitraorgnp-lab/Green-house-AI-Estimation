@@ -1,75 +1,91 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Calculator,
   Clock,
-  ClipboardList,
-  DraftingCompass,
   Leaf,
   Mail,
   MapPin,
   Phone,
-  Ruler,
   Sprout,
-  Workflow,
 } from "lucide-react";
 
 const services = [
   {
-    icon: DraftingCompass,
     number: "01",
-    title: "ग्रीनहाउस डिजाइन तथा योजना",
+    image: "/images/roof-curve.jpg",
+    title: "ग्रीनहाउस डिजाइन तथा निर्माण",
     description:
-      "जग्गाको अवस्था, आवश्यक आकार र खेतीको उद्देश्य बुझेर ग्रीनहाउसको व्यवहारिक डिजाइन तथा ड्याङ (Dams) योजना तयार गर्ने।",
+      "जग्गाको अवस्था र हावापानीअनुसार Curve वा Inverse-V स्टिल संरचना तथा १ मिटर ड्याङ (Dam) योजना।",
   },
   {
-    icon: ClipboardList,
     number: "02",
-    title: "BOQ तथा कागजी बिल अनुमान",
+    image: "/images/roof-inverse-v.jpg",
+    title: "तुरुन्त BOQ तथा कागजी बिल",
     description:
-      "पाइप, M15 मसला, पोलिमर (GSM / Micron), जाली, थोपा सिँचाइ र सेन्सरको स्पष्ट परिमाण तथा तुरुन्तै प्रिन्ट हुने बिल तयार गर्ने।",
+      "पाइप, M15 मसला, पोलिमर (GSM / Micron), जाली र जडानको स्पष्ट हिसाब र प्रिन्ट हुने आधिकारिक बिल।",
   },
   {
-    icon: Ruler,
     number: "03",
-    title: "सामग्री तथा कृषि आपूर्ति",
+    image: "/images/polymer-uv.jpg",
+    title: "पोलिमर, जाली तथा सामग्री आपूर्ति",
     description:
-      "गुणस्तरीय GI/MS पाइप, UV तथा Seal पोलिमर, इन्सेक्ट नेट (जाली), ड्रिप सिँचाइ, मोटर र अटो-मिक्सर सामग्रीको आपूर्ति।",
+      "GI/MS पाइप, २०० माइक्रोन UV फिल्म, Seal पोलिमर (GSM), C-प्रोफाइल र इन्सेक्ट नेटको भरपर्दो आपूर्ति।",
   },
   {
-    icon: Workflow,
     number: "04",
-    title: "निर्माण तथा प्राविधिक परामर्श",
+    image: "/images/sensors-automixture.jpg",
+    title: "थोपा सिँचाइ, मोटर र स्मार्ट सेन्सर",
     description:
-      "पोखरा तथा नेपालभर साइटको अवस्था, हावाहुरी प्रतिरोध र खेतीको लक्ष्यअनुसार बलियो ग्रीनहाउस जडान सेवा।",
+      "प्रत्येक ड्याङमा ड्रिप लाइन, १ HP मोटर, अटो-मिक्सर फर्टिगेसन र तापक्रम/आर्द्रता सेन्सर जडान।",
+  },
+];
+
+const gallery = [
+  {
+    image: "/images/interior-dams-drip.jpg",
+    label: "1m Dams · 40cm Walkways & Drip Header",
+  },
+  {
+    image: "/images/polymer-seal.jpg",
+    label: "Seal Polymer (GSM) & GI Locking Rail",
+  },
+  {
+    image: "/images/jali-mesh.jpg",
+    label: "40-Mesh Insect Jali & Roll-Up Crank",
   },
 ];
 
 export default function HomePage() {
   return (
     <div className="min-h-screen overflow-hidden bg-[#f6f4ec] text-[#1b2e24]">
+      {/* Sticky Header — Estimation Agent Icon always visible on Mobile & Desktop */}
       <header className="sticky top-0 z-40 border-b border-[#dce4d8] bg-[#f6f4ec]/95 backdrop-blur">
-        <div className="mx-auto flex h-[80px] max-w-7xl items-center justify-between px-5 lg:px-8">
+        <div className="mx-auto flex h-[80px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:px-8">
           <Link
             href="/"
-            className="flex items-center gap-3.5"
+            className="flex items-center gap-3"
             aria-label="Aagami Agriculture Suppliers home"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#153d2b] text-[#d7edc9]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#153d2b] text-[#d7edc9]">
               <Sprout size={24} />
             </span>
             <span>
-              <span className="block text-base font-extrabold tracking-[0.08em] text-[#153d2b]">
+              <span className="block text-sm font-extrabold tracking-[0.08em] text-[#153d2b] sm:text-base">
                 AAGAMI AGRICULTURE
               </span>
-              <span className="block text-xs font-semibold tracking-[0.14em] text-[#5c7461]">
+              <span className="block text-[11px] font-semibold tracking-[0.12em] text-[#5c7461]">
                 SUPPLIERS · POKHARA
               </span>
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-[15px] font-semibold text-[#425749] md:flex">
+          <nav className="hidden items-center gap-7 text-[15px] font-semibold text-[#425749] lg:flex">
             <a href="#services" className="transition hover:text-[#287a50]">
               हाम्रा सेवाहरू
+            </a>
+            <a href="#gallery" className="transition hover:text-[#287a50]">
+              निर्माण विवरण
             </a>
             <a href="#approach" className="transition hover:text-[#287a50]">
               काम गर्ने तरिका
@@ -77,41 +93,45 @@ export default function HomePage() {
             <a href="#contact" className="transition hover:text-[#287a50]">
               सम्पर्क
             </a>
-            <Link
-              href="/agent-estimation"
-              className="rounded-full bg-[#e4eddd] px-4 py-2 font-bold text-[#153d2b] transition hover:bg-[#d7edc9]"
-            >
-              Agent Estimation
-            </Link>
           </nav>
 
-          <a
-            href="tel:061455304"
-            className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#287a50]"
-          >
-            <Phone size={16} />
-            <span>061-455304</span>
-          </a>
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <Link
+              href="/agent-estimation"
+              className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#287a50] sm:px-5"
+            >
+              <Calculator size={17} className="text-[#d7edc9]" />
+              <span>Estimation Agent</span>
+            </Link>
+            <a
+              href="tel:061455304"
+              className="hidden items-center gap-1.5 rounded-full border border-[#b9cbb9] bg-white px-4 py-2.5 text-sm font-bold text-[#153d2b] transition hover:bg-[#eaf1e6] sm:inline-flex"
+            >
+              <Phone size={15} />
+              <span>061-455304</span>
+            </a>
+          </div>
         </div>
       </header>
 
       <main>
+        {/* Hero Section */}
         <section className="relative isolate">
           <div className="absolute -right-40 -top-40 -z-10 h-[540px] w-[540px] rounded-full bg-[#dce9d5] blur-3xl" />
-          <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-14 lg:grid-cols-[1.04fr_0.96fr] lg:px-8 lg:pb-24 lg:pt-20">
+          <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-12 lg:grid-cols-[1.02fr_0.98fr] lg:px-8 lg:pb-24 lg:pt-18">
             <div>
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#cbd9c9] bg-white/80 px-4 py-2 text-sm font-bold text-[#355c3d]">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#4c9558]" />
+              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#cbd9c9] bg-white/85 px-4 py-2 text-sm font-bold text-[#355c3d]">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#398052]" />
                 बिरौटा, पोखरा-१७, कास्की · ग्रीनहाउस तथा कृषि पूर्वाधार
               </div>
-              <h1 className="max-w-2xl text-4xl font-extrabold leading-[1.18] tracking-tight text-[#153d2b] sm:text-5xl lg:text-[3.5rem]">
+              <h1 className="max-w-2xl text-4xl font-extrabold leading-[1.18] tracking-tight text-[#153d2b] sm:text-5xl lg:text-[3.45rem]">
                 आधुनिक खेतीका लागि
                 <span className="mt-2 block text-[#287a50]">
                   सही योजना, बलियो ग्रीनहाउस।
                 </span>
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-[#4a5c4e]">
-                ग्रीनहाउस डिजाइन, ड्याङ (Dam) तथा पाइप गणना, पोलिमर र थोपा सिँचाइको सही लागत अनुमान—किसान र प्राविधिकका लागि स्पष्ट र व्यवहारिक समाधान।
+                ग्रीनहाउस डिजाइन, १ मिटर ड्याङ (Dam), GI/MS पाइप, M15 मसला, पोलिमर र थोपा सिँचाइको सही लागत अनुमान—तुरुन्तै कागजी बिल प्रिन्ट गर्नुहोस्।
               </p>
 
               <div className="mt-8 flex flex-col gap-3.5 sm:flex-row">
@@ -119,166 +139,56 @@ export default function HomePage() {
                   href="/agent-estimation"
                   className="inline-flex items-center justify-center gap-2.5 rounded-full bg-[#153d2b] px-7 py-4 text-base font-bold text-white shadow-lg shadow-[#153d2b]/15 transition hover:-translate-y-0.5 hover:bg-[#287a50]"
                 >
-                  Agent Estimation खोल्नुहोस् <ArrowRight size={18} />
+                  <Calculator size={19} className="text-[#d7edc9]" />
+                  Open Estimation Agent
+                  <ArrowRight size={18} />
                 </Link>
                 <Link
                   href="/workspace"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#b9cbb9] bg-white/80 px-7 py-4 text-base font-bold text-[#153d2b] transition hover:bg-white"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#b9cbb9] bg-white/85 px-7 py-4 text-base font-bold text-[#153d2b] transition hover:bg-white"
                 >
-                  BOQ &amp; Quotations
+                  Orders &amp; Paper Bills
                 </Link>
               </div>
 
               <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-[#526356]">
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin size={15} className="text-[#287a50]" />
+                  <MapPin size={16} className="text-[#287a50]" />
                   Birauta, Pokhara-17, Kaski
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock size={15} className="text-[#287a50]" />
+                  <Clock size={16} className="text-[#287a50]" />
                   Sun–Fri, 7 AM – 8 PM (Closed Saturday)
                 </span>
               </div>
             </div>
 
-            {/* Hero Visual Frame (Supports /images/hero-greenhouse.jpg drop-in OR crisp architectural illustration) */}
-            <div className="relative mx-auto w-full max-w-[610px]">
+            {/* Real Pokhara Greenhouse Hero Photo */}
+            <div className="relative mx-auto w-full max-w-[630px]">
               <div className="absolute -inset-5 rounded-[2.5rem] bg-[#dce9d5]/70 blur-2xl" />
-              <div className="relative overflow-hidden rounded-[2rem] border border-white/90 bg-[#e8eee2] p-3.5 shadow-2xl shadow-[#173d2a]/10">
-                <div className="relative overflow-hidden rounded-[1.4rem] bg-[#dde5d8]">
-                  {/* Realistic Architectural Perspective SVG of Commercial GI Arch Polyhouse */}
-                  <svg
-                    viewBox="0 0 680 460"
-                    role="img"
-                    aria-label="Commercial galvanized steel greenhouse in Pokhara valley"
-                    className="block h-auto w-full"
-                  >
-                    <defs>
-                      <linearGradient id="pkrSky" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#c4d7e3" />
-                        <stop offset="0.65" stopColor="#dfeaec" />
-                        <stop offset="1" stopColor="#eef2ea" />
-                      </linearGradient>
-                      <linearGradient id="uvFilm" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#ffffff" stopOpacity="0.82" />
-                        <stop offset="0.45" stopColor="#e4f0f5" stopOpacity="0.46" />
-                        <stop offset="1" stopColor="#c4d9d1" stopOpacity="0.68" />
-                      </linearGradient>
-                    </defs>
-                    <rect width="680" height="460" fill="url(#pkrSky)" />
-                    {/* Subtle distant Pokhara valley ridgeline */}
-                    <path
-                      d="M0 215 Q120 170 250 198 T510 182 T680 195 V270 H0Z"
-                      fill="#b5c6be"
-                    />
-                    <path
-                      d="M0 248 Q180 220 370 242 T680 232 V460 H0Z"
-                      fill="#95ad8c"
-                    />
-                    <path
-                      d="M0 295 Q240 278 490 290 T680 285 V460 H0Z"
-                      fill="#cfcab7"
-                    />
-
-                    {/* Prepared gravel pad */}
-                    <polygon
-                      points="58,358 295,256 632,318 432,438"
-                      fill="#dfd9c9"
-                      stroke="#9c9684"
-                      strokeWidth="2"
-                    />
-
-                    {/* Interior raised soil dams (ड्याङ) & green crop rows */}
-                    {[0, 1, 2, 3, 4].map((d) => {
-                      const t = d / 5;
-                      const x1 = 104 + t * 52;
-                      const y1 = 352 + t * 15;
-                      const x2 = 312 + t * 54;
-                      const y2 = 266 + t * 11;
-                      return (
-                        <g key={d}>
-                          <line
-                            x1={x1}
-                            y1={y1}
-                            x2={x2}
-                            y2={y2}
-                            stroke="#5a4330"
-                            strokeWidth="12"
-                            strokeLinecap="round"
-                          />
-                          <line
-                            x1={x1}
-                            y1={y1 - 3}
-                            x2={x2}
-                            y2={y2 - 3}
-                            stroke="#3b7a49"
-                            strokeWidth="6"
-                            strokeDasharray="10 5"
-                            strokeLinecap="round"
-                          />
-                        </g>
-                      );
-                    })}
-
-                    {/* Galvanized steel arch bays with concrete plinth piers */}
-                    {[5, 4, 3, 2, 1, 0].map((b) => {
-                      const t = b / 5;
-                      const lx = 92 + t * 204;
-                      const ly = 350 - t * 88;
-                      const rx = 414 + t * 194;
-                      const ry = 416 - t * 96;
-                      const lTopY = ly - 88 + t * 12;
-                      const rTopY = ry - 92 + t * 12;
-                      const cx = (lx + rx) / 2;
-                      const cy = (lTopY + rTopY) / 2 - 64 + t * 8;
-                      return (
-                        <g key={b}>
-                          {/* M15 piers */}
-                          <rect x={lx - 5} y={ly - 3} width="10" height="7" fill="#b8b7ae" stroke="#6d6c65" />
-                          <rect x={rx - 5} y={ry - 3} width="10" height="7" fill="#b8b7ae" stroke="#6d6c65" />
-                          {/* GI Columns */}
-                          <line x1={lx} y1={ly} x2={lx} y2={lTopY} stroke="#52666e" strokeWidth="4" />
-                          <line x1={rx} y1={ry} x2={rx} y2={rTopY} stroke="#52666e" strokeWidth="4" />
-                          {/* Curved Arch & Tie Chord */}
-                          <path
-                            d={`M ${lx} ${lTopY} Q ${cx} ${cy} ${rx} ${rTopY}`}
-                            fill="none"
-                            stroke="#5a7078"
-                            strokeWidth="4"
-                          />
-                          <line x1={lx} y1={lTopY} x2={rx} y2={rTopY} stroke="#738991" strokeWidth="2" />
-                        </g>
-                      );
-                    })}
-
-                    {/* Translucent UV Roof Film over bays 1..5 */}
-                    <path
-                      d="M 133 246 Q 290 182 453 305 L 608 228 Q 452 118 296 186 Z"
-                      fill="url(#uvFilm)"
-                      stroke="#ffffff"
-                      strokeWidth="1.5"
-                    />
-                    {/* Ridge & Gutter Purlins */}
-                    <line x1="92" y1="262" x2="296" y2="186" stroke="#485b63" strokeWidth="3" />
-                    <line x1="414" y1="324" x2="608" y2="228" stroke="#485b63" strokeWidth="3.5" />
-                    <line x1="252" y1="212" x2="452" y2="146" stroke="#5f747d" strokeWidth="3" />
-                  </svg>
+              <div className="relative overflow-hidden rounded-[2rem] border border-white/90 bg-[#e8eee2] p-3.5 shadow-2xl shadow-[#173d2a]/12">
+                <div className="relative overflow-hidden rounded-[1.4rem] bg-[#dce4d8]">
+                  <img
+                    src="/images/hero-greenhouse.jpg"
+                    alt="Commercial GI polyhouse greenhouse with raised tomato beds and drip irrigation in Pokhara, Nepal"
+                    className="block aspect-[16/10] w-full object-cover"
+                  />
                 </div>
-
-                <div className="flex items-center justify-between gap-4 px-4 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4">
                   <div>
                     <p className="text-base font-extrabold text-[#153d2b]">
                       Aagami Agriculture Suppliers
                     </p>
-                    <p className="mt-0.5 text-sm text-[#5c7061]">
+                    <p className="mt-0.5 text-sm text-[#526356]">
                       Birauta, Pokhara-17, Kaski · 061-455304
                     </p>
                   </div>
                   <Link
                     href="/agent-estimation"
-                    className="rounded-full bg-[#153d2b] px-4 py-2 text-xs font-bold text-[#d7edc9] transition hover:bg-[#287a50]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-4 py-2 text-xs font-bold text-[#d7edc9] transition hover:bg-[#287a50]"
                   >
-                    Estimate Cost →
+                    <Calculator size={14} />
+                    Open Agent →
                   </Link>
                 </div>
               </div>
@@ -286,8 +196,8 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Services Section */}
-        <section id="services" className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
+        {/* Services with Real Construction Photography */}
+        <section id="services" className="mx-auto max-w-7xl px-5 py-18 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-extrabold tracking-[0.2em] text-[#5c785e]">
               WHAT WE DO
@@ -296,35 +206,77 @@ export default function HomePage() {
               तपाईंको परियोजनाका लागि आवश्यक सहयोग
             </h2>
             <p className="mt-4 text-base leading-8 text-[#526356]">
-              ग्रीनहाउसको प्रारम्भिक नापजाँचदेखि सामग्री आपूर्ति र निर्माणसम्म—निर्णय लिन सजिलो हुने स्पष्ट प्रक्रिया।
+              ग्रीनहाउसको प्रारम्भिक नापजाँचदेखि सामग्री आपूर्ति, सिँचाइ र पूर्ण निर्माणसम्म—निर्णय लिन सजिलो हुने स्पष्ट प्रक्रिया।
             </p>
           </div>
 
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {services.map((service) => {
-              const Icon = service.icon;
-              return (
-                <article
-                  key={service.number}
-                  className="group rounded-[1.5rem] border border-[#dce4d8] bg-white/85 p-6 transition duration-300 hover:-translate-y-1 hover:border-[#b6cdb6] hover:shadow-xl hover:shadow-[#153d2b]/5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e6] text-[#287a50]">
-                      <Icon size={23} />
-                    </span>
-                    <span className="text-sm font-bold tracking-widest text-[#8fa090]">
-                      {service.number}
-                    </span>
-                  </div>
-                  <h3 className="mt-6 text-xl font-extrabold text-[#153d2b]">
+            {services.map((service) => (
+              <article
+                key={service.number}
+                className="group overflow-hidden rounded-[1.5rem] border border-[#dce4d8] bg-white/90 transition duration-300 hover:-translate-y-1 hover:border-[#b6cdb6] hover:shadow-xl hover:shadow-[#153d2b]/5"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#eaf1e6]">
+                  <img
+                    src={service.image}
+                    alt={service.title}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <span className="absolute left-3 top-3 rounded-full bg-[#153d2b]/85 px-2.5 py-0.5 font-mono text-xs font-bold text-[#d7edc9]">
+                    {service.number}
+                  </span>
+                </div>
+                <div className="p-5">
+                  <h3 className="text-lg font-extrabold text-[#153d2b]">
                     {service.title}
                   </h3>
-                  <p className="mt-3 text-base leading-7 text-[#526356]">
+                  <p className="mt-2.5 text-sm leading-6 text-[#526356]">
                     {service.description}
                   </p>
-                </article>
-              );
-            })}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Field Engineering Details Gallery */}
+        <section id="gallery" className="border-y border-[#dce4d8] bg-white/65 py-16">
+          <div className="mx-auto max-w-7xl px-5 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-extrabold tracking-[0.2em] text-[#5c785e]">
+                  REAL SPECIFICATIONS
+                </p>
+                <h2 className="mt-2 text-2xl font-extrabold text-[#153d2b] sm:text-3xl">
+                  ड्याङ, पोलिमर लकिङ र इन्सेक्ट जालीको वास्तविक स्तर
+                </h2>
+              </div>
+              <Link
+                href="/agent-estimation"
+                className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#287a50]"
+              >
+                <Calculator size={16} className="text-[#d7edc9]" />
+                Calculate Your Greenhouse
+              </Link>
+            </div>
+
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              {gallery.map((item) => (
+                <figure
+                  key={item.label}
+                  className="overflow-hidden rounded-[1.5rem] border border-[#dce4d8] bg-white shadow-sm"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.label}
+                    className="aspect-[16/10] w-full object-cover"
+                  />
+                  <figcaption className="px-5 py-3.5 text-sm font-bold text-[#153d2b]">
+                    {item.label}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -339,13 +291,14 @@ export default function HomePage() {
                 सुरुमा जग्गा र खेती बुझौँ, त्यसपछि सही इस्टिमेट गरौँ।
               </h2>
               <p className="mt-5 text-base leading-8 text-[#c2d2c3]">
-                हरेक ठाउँको हावापानी र खेतीको आवश्यकता फरक हुन्छ। हाम्रो इस्टिमेशन टुलले ड्याङ, पाइप, पोलिमर र सिँचाइको यथार्थ हिसाब निकाल्छ।
+                हरेक ठाउँको हावापानी र खेतीको आवश्यकता फरक हुन्छ। हाम्रो Estimation Agent ले ड्याङ, पाइप, M15 मसला, पोलिमर र सिँचाइको यथार्थ हिसाब निकाल्छ।
               </p>
               <Link
                 href="/agent-estimation"
-                className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#d7edc9] px-6 py-3.5 text-base font-extrabold text-[#153d2b] transition hover:bg-white"
+                className="mt-8 inline-flex items-center gap-2.5 rounded-full bg-[#d7edc9] px-6 py-3.5 text-base font-extrabold text-[#153d2b] transition hover:bg-white"
               >
-                अहिले नै लागत गणना गर्नुहोस् <ArrowRight size={17} />
+                <Calculator size={18} />
+                Open Estimation Agent <ArrowRight size={17} />
               </Link>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -388,7 +341,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Contact & Showroom Details */}
+        {/* Contact & Pokhara Showroom Details */}
         <section id="contact" className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
           <div className="rounded-[2rem] border border-[#d4e0cf] bg-[#e4eddd] px-7 py-12 sm:px-12 lg:px-16">
             <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
@@ -418,7 +371,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#cbd9c9] bg-white/90 p-6 space-y-4 text-base text-[#1b2e24]">
+              <div className="rounded-2xl border border-[#cbd9c9] bg-white/95 p-6 space-y-4 text-base text-[#1b2e24]">
                 <div className="flex items-start gap-3">
                   <MapPin className="mt-1 h-5 w-5 shrink-0 text-[#287a50]" />
                   <div>
@@ -430,7 +383,9 @@ export default function HomePage() {
                   <Phone className="mt-1 h-5 w-5 shrink-0 text-[#287a50]" />
                   <div>
                     <p className="font-extrabold text-[#153d2b]">Phone &amp; Email</p>
-                    <p className="text-[#4a5c4e]">061-455304 · info@aagamiagriculture.com.np</p>
+                    <p className="text-[#4a5c4e]">
+                      061-455304 · info@aagamiagriculture.com.np
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
@@ -470,11 +425,23 @@ export default function HomePage() {
               info@aagamiagriculture.com.np
             </a>
             <Link href="/agent-estimation" className="hover:text-[#287a50]">
-              Agent Estimation
+              Open Estimation Agent
             </Link>
           </div>
         </div>
       </footer>
+
+      {/* Always-accessible Floating "Open Estimation Agent" Icon Button */}
+      <Link
+        href="/agent-estimation"
+        aria-label="Open Estimation Agent"
+        className="no-print fixed bottom-5 right-5 z-50 inline-flex items-center gap-2.5 rounded-full bg-[#153d2b] px-5 py-3.5 text-sm font-extrabold text-white shadow-2xl shadow-[#153d2b]/35 ring-2 ring-[#d7edc9]/70 transition hover:-translate-y-0.5 hover:bg-[#287a50]"
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#d7edc9] text-[#153d2b]">
+          <Calculator size={16} />
+        </span>
+        <span>Open Estimation Agent</span>
+      </Link>
     </div>
   );
 }

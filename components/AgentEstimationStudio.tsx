@@ -60,6 +60,7 @@ export function AgentEstimationStudio({
 }: AgentEstimationStudioProps) {
   const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
   const [viewMode, setViewMode] = useState<"estimator" | "paper-bill">("estimator");
+  const [visualTab, setVisualTab] = useState<"3d" | "photo">("3d");
   const [showAdminDrawer, setShowAdminDrawer] = useState(false);
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [adminToast, setAdminToast] = useState<string | null>(null);
@@ -714,7 +715,14 @@ export function AgentEstimationStudio({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-white p-3.5 border border-[#dce4d8]">
+                <div className="rounded-xl bg-white p-3.5 border border-[#dce4d8] space-y-3">
+                  <div className="overflow-hidden rounded-xl border border-[#dce4d8]">
+                    <img
+                      src="/images/interior-dams-drip.jpg"
+                      alt="Raised soil dams with 40cm walkways and 16mm drip irrigation laterals"
+                      className="h-36 w-full object-cover"
+                    />
+                  </div>
                   <div className="flex items-center gap-1.5 overflow-hidden">
                     {Array.from({ length: Math.min(result.numDams, 9) }, (_, idx) => (
                       <React.Fragment key={idx}>
@@ -729,7 +737,7 @@ export function AgentEstimationStudio({
                       </React.Fragment>
                     ))}
                   </div>
-                  <p className="mt-2.5 text-sm text-[#526356]">
+                  <p className="text-sm text-[#526356]">
                     Dam length: <strong>{result.damLengthM}m</strong> · Net planting bed area:{" "}
                     <strong className="text-[#153d2b]">
                       {result.totalDamAreaSqm} m² ({result.effectivePlantingPct}% utilization)
@@ -750,16 +758,18 @@ export function AgentEstimationStudio({
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {(
                   [
                     {
                       id: "Curve",
+                      image: "/images/roof-curve.jpg",
                       title: "Curve Top (Arch Tunnel)",
                       desc: "Bent circular arch hoops — smooth wind flow & taut film tension.",
                     },
                     {
                       id: "InverseV",
+                      image: "/images/roof-inverse-v.jpg",
                       title: "Inverse V Top (Gable /\\)",
                       desc: "Pitched straight-rafter truss with horizontal tie chord & king post.",
                     },
@@ -771,41 +781,28 @@ export function AgentEstimationStudio({
                       key={opt.id}
                       type="button"
                       onClick={() => setTopShape(opt.id)}
-                      className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition ${
+                      className={`overflow-hidden rounded-2xl border text-left transition ${
                         active
-                          ? "border-[#153d2b] bg-[#eaf1e6]"
-                          : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
+                          ? "border-[#153d2b] bg-[#eaf1e6] ring-2 ring-[#153d2b]/20"
+                          : "border-[#dce4d8] bg-[#fcfbf7] hover:border-[#b6cdb6]"
                       }`}
                     >
-                      <svg
-                        viewBox="0 0 76 52"
-                        className="h-12 w-16 shrink-0 rounded-xl border border-[#dce4d8] bg-white p-1"
-                      >
-                        {opt.id === "InverseV" ? (
-                          <path
-                            d="M 8 44 L 8 24 L 38 6 L 68 24 L 68 44"
-                            fill="none"
-                            stroke={active ? "#153d2b" : "#617263"}
-                            strokeWidth="3.2"
-                            strokeLinejoin="round"
-                          />
-                        ) : (
-                          <path
-                            d="M 8 44 L 8 26 Q 38 -2 68 26 L 68 44"
-                            fill="none"
-                            stroke={active ? "#153d2b" : "#617263"}
-                            strokeWidth="3.2"
-                            strokeLinejoin="round"
-                          />
-                        )}
-                      </svg>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-base font-extrabold text-[#153d2b]">
-                            {opt.title}
+                      <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#dce4d8]">
+                        <img
+                          src={opt.image}
+                          alt={opt.title}
+                          className="h-full w-full object-cover"
+                        />
+                        {active && (
+                          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#153d2b] px-2.5 py-1 text-xs font-bold text-[#d7edc9]">
+                            <Check className="h-3.5 w-3.5" /> Selected
                           </span>
-                          {active && <Check className="h-5 w-5 text-[#287a50]" />}
-                        </div>
+                        )}
+                      </div>
+                      <div className="p-4">
+                        <span className="block text-base font-extrabold text-[#153d2b]">
+                          {opt.title}
+                        </span>
                         <p className="mt-1 text-sm leading-5 text-[#526356]">
                           {opt.desc}
                         </p>
@@ -861,33 +858,56 @@ export function AgentEstimationStudio({
                 </div>
               </div>
 
-              {/* Polymer Family Switcher */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-sm font-extrabold text-[#153d2b]">
-                    Polymer Category &amp; Unit
-                  </label>
-                  <div className="inline-flex rounded-full border border-[#c7d3c4] bg-[#f6f4ec] p-1">
-                    {(
-                      [
-                        { id: "UV Polymer", label: "UV Polymer (micron)" },
-                        { id: "Seal Polymer", label: "Seal Polymer (GSM)" },
-                      ] as const
-                    ).map((fam) => (
+              {/* Polymer Family Switcher with Real Material Swatch Photos */}
+              <div className="space-y-3.5">
+                <label className="block text-sm font-extrabold text-[#153d2b]">
+                  Polymer Category &amp; Unit
+                </label>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        id: "UV Polymer",
+                        image: "/images/polymer-uv.jpg",
+                        label: "UV Polymer (micron)",
+                        sub: "Clear / diffused 5-layer film locked in C-profile",
+                      },
+                      {
+                        id: "Seal Polymer",
+                        image: "/images/polymer-seal.jpg",
+                        label: "Seal Polymer (GSM)",
+                        sub: "Cross-laminated Silpaulin woven heavy sheet",
+                      },
+                    ] as const
+                  ).map((fam) => {
+                    const active = polymerFamily === fam.id;
+                    return (
                       <button
                         key={fam.id}
                         type="button"
                         onClick={() => handlePolymerFamilyChange(fam.id)}
-                        className={`rounded-full px-4 py-1.5 text-sm font-bold transition ${
-                          polymerFamily === fam.id
-                            ? "bg-[#153d2b] text-white"
-                            : "text-[#506557] hover:text-[#153d2b]"
+                        className={`flex items-center gap-3.5 rounded-2xl border p-2.5 text-left transition ${
+                          active
+                            ? "border-[#153d2b] bg-[#eaf1e6]"
+                            : "border-[#dce4d8] bg-[#fcfbf7] hover:border-[#b6cdb6]"
                         }`}
                       >
-                        {fam.label}
+                        <img
+                          src={fam.image}
+                          alt={fam.label}
+                          className="h-16 w-24 shrink-0 rounded-xl object-cover"
+                        />
+                        <div className="min-w-0 flex-1 pr-1">
+                          <span className="block text-sm font-extrabold text-[#153d2b]">
+                            {fam.label}
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-4 text-[#526356]">
+                            {fam.sub}
+                          </span>
+                        </div>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -960,6 +980,14 @@ export function AgentEstimationStudio({
                 )}
               </div>
 
+              <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
+                <img
+                  src="/images/jali-mesh.jpg"
+                  alt="40-Mesh UV Insect Net with bottom apron and manual roll-up crank handle"
+                  className="h-36 w-full object-cover"
+                />
+              </div>
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -1029,6 +1057,14 @@ export function AgentEstimationStudio({
                 <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
                   Drip, Motor, Auto Mixture &amp; Multi-Select Sensors
                 </h2>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
+                <img
+                  src="/images/sensors-automixture.jpg"
+                  alt="Irrigation 1HP motor pump, disc filter, Venturi auto-mixture dosing barrel and climate sensor"
+                  className="h-40 w-full object-cover"
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
@@ -1254,22 +1290,98 @@ export function AgentEstimationStudio({
             </section>
           </div>
 
-          {/* RIGHT COLUMN: Realistic 3D View + Total Installation Ledger */}
+          {/* RIGHT COLUMN: Realistic 3D View / Real Photo + Total Installation Ledger */}
           <aside className="lg:col-span-5 lg:sticky lg:top-[92px] space-y-6">
-            <div className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/95 p-5 shadow-sm">
-              <AgentGreenhouseVisual
-                location={displayLocation}
-                lengthM={lengthM}
-                widthM={widthM}
-                gutterHeightM={gutterHeightM}
-                ridgeHeightM={ridgeHeightM}
-                pipeMaterialType={pipeMaterialType}
-                includeIrrigation={includeIrrigation}
-                dripLinesPerDam={dripLinesPerDam}
-                includeMotor={includeMotor}
-                includeAutoMixture={includeAutoMixture}
-                result={result}
-              />
+            <div className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/95 p-5 shadow-sm space-y-4">
+              <div className="flex items-center gap-1.5 rounded-full border border-[#dce4d8] bg-[#f6f4ec] p-1">
+                <button
+                  type="button"
+                  onClick={() => setVisualTab("3d")}
+                  className={`flex-1 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                    visualTab === "3d"
+                      ? "bg-[#153d2b] text-white"
+                      : "text-[#506557] hover:text-[#153d2b]"
+                  }`}
+                >
+                  Live 3D Structural Model
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisualTab("photo")}
+                  className={`flex-1 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                    visualTab === "photo"
+                      ? "bg-[#153d2b] text-white"
+                      : "text-[#506557] hover:text-[#153d2b]"
+                  }`}
+                >
+                  Real Reference Photos
+                </button>
+              </div>
+
+              {visualTab === "3d" ? (
+                <AgentGreenhouseVisual
+                  location={displayLocation}
+                  lengthM={lengthM}
+                  widthM={widthM}
+                  gutterHeightM={gutterHeightM}
+                  ridgeHeightM={ridgeHeightM}
+                  pipeMaterialType={pipeMaterialType}
+                  includeIrrigation={includeIrrigation}
+                  dripLinesPerDam={dripLinesPerDam}
+                  includeMotor={includeMotor}
+                  includeAutoMixture={includeAutoMixture}
+                  result={result}
+                />
+              ) : (
+                <div className="space-y-3">
+                  <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
+                    <img
+                      src={
+                        topShape === "InverseV"
+                          ? "/images/roof-inverse-v.jpg"
+                          : "/images/roof-curve.jpg"
+                      }
+                      alt={
+                        topShape === "InverseV"
+                          ? "Inverse-V Gable Greenhouse Reference"
+                          : "Curved Arch Greenhouse Reference"
+                      }
+                      className="aspect-[16/10] w-full object-cover"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <img
+                      src="/images/interior-dams-drip.jpg"
+                      alt="Dams & Drip"
+                      className="aspect-[16/10] w-full rounded-xl border border-[#dce4d8] object-cover"
+                    />
+                    <img
+                      src={
+                        polymerFamily === "Seal Polymer"
+                          ? "/images/polymer-seal.jpg"
+                          : "/images/polymer-uv.jpg"
+                      }
+                      alt="Polymer Cover"
+                      className="aspect-[16/10] w-full rounded-xl border border-[#dce4d8] object-cover"
+                    />
+                    <img
+                      src="/images/sensors-automixture.jpg"
+                      alt="Headworks & Sensors"
+                      className="aspect-[16/10] w-full rounded-xl border border-[#dce4d8] object-cover"
+                    />
+                  </div>
+                  <p className="text-xs font-semibold text-[#526356]">
+                    Showing real Pokhara reference for{" "}
+                    <strong className="text-[#153d2b]">
+                      {topShape === "InverseV" ? "Inverse-V Truss" : "Curve Arch"}
+                    </strong>{" "}
+                    +{" "}
+                    <strong className="text-[#153d2b]">
+                      {result.polymerCategory} ({result.polymerSpecLabel})
+                    </strong>
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="rounded-[1.75rem] bg-[#153d2b] p-6 text-white shadow-xl shadow-[#153d2b]/10 space-y-5">

@@ -811,16 +811,18 @@ export function OrderWizardForm({
             {/* Roof Shape Cards */}
             <div>
               <label className={labelCls}>Roof Geometry (V-Shape vs. Curve)</label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {(
                   [
                     {
                       value: "V",
+                      image: "/images/roof-inverse-v.jpg",
                       title: "V-Shape (Gable Truss)",
                       desc: "Pitched rafters with king-post & web struts for hail shedding and heavy loads.",
                     },
                     {
                       value: "Curve",
+                      image: "/images/roof-curve.jpg",
                       title: "Curve (Arch Tunnel)",
                       desc: "Bent arch hoops maximizing diffused daylight and smooth film tensioning.",
                     },
@@ -832,78 +834,29 @@ export function OrderWizardForm({
                       key={opt.value}
                       type="button"
                       onClick={() => form.setValue("roofShape", opt.value)}
-                      className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition ${
+                      className={`overflow-hidden rounded-2xl border text-left transition ${
                         selected
-                          ? "border-[#153d2b] bg-[#eaf1e6]"
+                          ? "border-[#153d2b] bg-[#eaf1e6] ring-2 ring-[#153d2b]/20"
                           : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
                       }`}
                     >
-                      <svg
-                        viewBox="0 0 80 56"
-                        className="h-12 w-16 shrink-0 rounded-xl border border-[#dce4d8] bg-white p-1"
-                      >
-                        {opt.value === "V" ? (
-                          <>
-                            <path
-                              d="M 10 48 L 10 26 L 40 8 L 70 26 L 70 48"
-                              fill="none"
-                              stroke={selected ? "#153d2b" : "#617263"}
-                              strokeWidth="3"
-                              strokeLinejoin="round"
-                            />
-                            <line
-                              x1="10"
-                              y1="26"
-                              x2="70"
-                              y2="26"
-                              stroke={selected ? "#398052" : "#9aa89b"}
-                              strokeWidth="2"
-                            />
-                            <line
-                              x1="40"
-                              y1="8"
-                              x2="40"
-                              y2="26"
-                              stroke={selected ? "#398052" : "#9aa89b"}
-                              strokeWidth="2"
-                            />
-                          </>
-                        ) : (
-                          <>
-                            <path
-                              d="M 10 48 L 10 28 Q 40 -2 70 28 L 70 48"
-                              fill="none"
-                              stroke={selected ? "#153d2b" : "#617263"}
-                              strokeWidth="3"
-                              strokeLinejoin="round"
-                            />
-                            <line
-                              x1="10"
-                              y1="28"
-                              x2="70"
-                              y2="28"
-                              stroke={selected ? "#398052" : "#9aa89b"}
-                              strokeWidth="2"
-                            />
-                            <line
-                              x1="40"
-                              y1="13"
-                              x2="40"
-                              y2="28"
-                              stroke={selected ? "#398052" : "#9aa89b"}
-                              strokeWidth="2"
-                            />
-                          </>
-                        )}
-                      </svg>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-extrabold text-[#153d2b]">
-                            {opt.title}
+                      <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#dce4d8]">
+                        <img
+                          src={opt.image}
+                          alt={opt.title}
+                          className="h-full w-full object-cover"
+                        />
+                        {selected && (
+                          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#153d2b] px-2.5 py-1 text-xs font-bold text-[#d7edc9]">
+                            <Check className="h-3.5 w-3.5" /> Selected
                           </span>
-                          {selected && <Check className="h-4 w-4 text-[#287a50]" />}
-                        </div>
-                        <p className="mt-1 text-xs leading-5 text-[#617263]">{opt.desc}</p>
+                        )}
+                      </div>
+                      <div className="p-4">
+                        <span className="block text-base font-extrabold text-[#153d2b]">
+                          {opt.title}
+                        </span>
+                        <p className="mt-1 text-sm leading-5 text-[#526356]">{opt.desc}</p>
                       </div>
                     </button>
                   );
