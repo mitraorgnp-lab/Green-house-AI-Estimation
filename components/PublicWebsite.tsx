@@ -177,7 +177,7 @@ export function PublicWebsite() {
 
       <main>
         <section id="home" className="public-reveal relative isolate overflow-hidden bg-[#e9eddf]">
-          <div className="absolute inset-0 -z-10"><img src={photos.hero} alt="" className="public-hero-drift h-full w-full object-cover object-center opacity-[.58]" /><div className="absolute inset-0 bg-gradient-to-r from-[#f8f7f1]/92 via-[#f8f7f1]/65 to-[#f8f7f1]/15" /></div>
+          <div className="absolute inset-0 -z-10"><img src={photos.terraces} alt="" className="public-hero-drift h-full w-full object-cover object-center opacity-[.58]" /><div className="absolute inset-0 bg-gradient-to-r from-[#f8f7f1]/92 via-[#f8f7f1]/65 to-[#f8f7f1]/15" /></div>
           <div className="mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-[1.02fr_.98fr] lg:px-8 lg:py-20">
             <div className="max-w-2xl">
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#28583c]/15 bg-white/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#376244]"><Sun size={15} />{t.eyebrow}</div>
