@@ -6,6 +6,8 @@ import { greenhouseOrderSchema } from "@/lib/validation";
 import { requireApiSession } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireApiSession(req);
+  if (auth.response) return auth.response;
   try {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search")?.trim() || "";
@@ -40,6 +42,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiSession(req);
+  if (auth.response) return auth.response;
   try {
     const body = await req.json();
     const parsed = greenhouseOrderSchema.safeParse(body);
