@@ -79,6 +79,8 @@ async function tryOpenAiImages(prompt: string): Promise<string | null> {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiSession(req);
+  if (auth.response) return auth.response;
   try {
     const body = await req.json();
     const orderId = String(body.orderId || "").trim();
