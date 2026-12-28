@@ -175,7 +175,7 @@ function FloatingWhatsApp({ lang }: { lang: "en" | "ne" }) {
     aria-label={lang === "ne" ? "WhatsApp मा आगामीसँग कुरा गर्नुहोस्; तानेर सार्नुहोस्" : "Chat with Aagami on WhatsApp; drag to move"}
     title={lang === "ne" ? "WhatsApp · तानेर सार्नुहोस्" : "WhatsApp · drag to move"}
     className="fixed z-[55] grid h-14 w-14 touch-none place-items-center rounded-full bg-[#25d366] text-white shadow-[0_10px_30px_rgba(0,0,0,.22)] transition-shadow hover:shadow-[0_14px_36px_rgba(0,0,0,.3)]"
-    style={position ? { left: `min(${position.left}px, calc(100vw - 68px))`, top: `min(${position.top}px, calc(100vh - 68px))` } : { right: 20, bottom: 20 }}
+    style={position ? { left: `${Math.max(8, Math.min(position.left, window.innerWidth - 68))}px`, top: `${Math.max(80, Math.min(position.top, window.innerHeight - 68))}px` } : { right: 20, bottom: 20 }}
     onPointerDown={(event) => {
       didDrag.current = false;
       const rect = event.currentTarget.getBoundingClientRect();
