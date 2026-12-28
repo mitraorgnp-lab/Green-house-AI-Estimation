@@ -126,7 +126,7 @@ const heroSlides = [
   { src: companyPhoto("9420/aa-pgh.jpg"), alt: ["हरितगृह संरचनाको अर्को दृश्य", "Another view of a greenhouse structure"], caption: ["नेपालभर किसानसँगै अघि बढ्ने", "Growing alongside farmers across Nepal"], motion: "rise" },
 ];
 
-function FloatingWhatsApp({ lang }: { lang: "en" | "ne" }) {
+function FloatingWhatsApp({ lang, containerRef }: { lang: "en" | "ne"; containerRef: React.RefObject<HTMLDivElement | null> }) {
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const dragStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const didDrag = useRef(false);
@@ -175,7 +175,7 @@ function FloatingWhatsApp({ lang }: { lang: "en" | "ne" }) {
     aria-label={lang === "ne" ? "WhatsApp मा आगामीसँग कुरा गर्नुहोस्; तानेर सार्नुहोस्" : "Chat with Aagami on WhatsApp; drag to move"}
     title={lang === "ne" ? "WhatsApp · तानेर सार्नुहोस्" : "WhatsApp · drag to move"}
     className="fixed z-[55] grid h-14 w-14 touch-none place-items-center rounded-full bg-[#25d366] text-white shadow-[0_10px_30px_rgba(0,0,0,.22)] transition-shadow hover:shadow-[0_14px_36px_rgba(0,0,0,.3)]"
-    style={position ? { left: `${Math.max(8, Math.min(position.left, window.innerWidth - 68))}px`, top: `${Math.max(80, Math.min(position.top, window.innerHeight - 68))}px` } : { right: 20, bottom: 20 }}
+    style={position ? { left: `${Math.max(8, Math.min(position.left - (containerRef.current?.getBoundingClientRect().left ?? 0), window.innerWidth - (containerRef.current?.getBoundingClientRect().left ?? 0) - 68))}px`, top: `${Math.max(80 - (containerRef.current?.getBoundingClientRect().top ?? 0), Math.min(position.top - (containerRef.current?.getBoundingClientRect().top ?? 0), window.innerHeight - (containerRef.current?.getBoundingClientRect().top ?? 0) - 68))}px` } : { right: 20, bottom: 20 }}
     onPointerDown={(event) => {
       didDrag.current = false;
       const rect = event.currentTarget.getBoundingClientRect();
@@ -369,7 +369,7 @@ export function PublicWebsite() {
           <p className="border-t border-white/10 pt-5 text-[11px] text-white/45 md:col-span-2">© {new Date().getFullYear()} Aagami Agriculture Suppliers · {t.brandLine}</p>
         </div>
       </footer>
-      <FloatingWhatsApp lang={lang} />
+      <FloatingWhatsApp lang={lang} containerRef={siteRef} />
     </div>
   );
 }
