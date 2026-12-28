@@ -6,6 +6,7 @@ import { ArrowRight, Sprout } from "lucide-react";
 
 const navLinks = [
   { href: "/workspace", label: "Orders" },
+  { href: "/agent-estimation", label: "Agent Estimation" },
   { href: "/orders/new", label: "New Estimate" },
   { href: "/master-data", label: "Material Rates" },
 ];

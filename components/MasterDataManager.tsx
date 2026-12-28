@@ -11,6 +11,7 @@ import type {
   MeshMasterDTO,
   PipeMasterDTO,
   PolymerMasterDTO,
+  SensorMasterDTO,
 } from "@/lib/types";
 
 type MasterTab =
@@ -19,6 +20,7 @@ type MasterTab =
   | "meshes"
   | "accessories"
   | "drips"
+  | "sensors"
   | "settings";
 
 interface MasterDataManagerProps {
@@ -80,6 +82,9 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
     } else if (entity === "polymers") {
       setFormState({
         name: "",
+        polymerCategory: "UV Polymer",
+        specValue: 200,
+        specUnit: "micron",
         thicknessMicron: 200,
         rollWidthM: 9.0,
         ratePerSqmNPR: 120,
@@ -111,6 +116,15 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
         rateNPR: 30,
         category: "Lateral",
       });
+    } else if (entity === "sensors") {
+      setFormState({
+        code: "",
+        name: "",
+        category: "Climate",
+        unit: "pcs",
+        rateNPR: 3000,
+        description: "",
+      });
     }
   };
 
@@ -122,6 +136,7 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
       | MeshMasterDTO
       | AccessoryMasterDTO
       | DripMasterDTO
+      | SensorMasterDTO
   ) => {
     setEditingId(item.id);
     setModalEntity(entity);
@@ -211,11 +226,12 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
 
   const tabs: Array<{ id: MasterTab; label: string; count?: number }> = [
     { id: "pipes", label: "Pipes (MS/GI)", count: catalog.pipes.length },
-    { id: "polymers", label: "UV Polymer Film", count: catalog.polymers.length },
-    { id: "meshes", label: "Mesh / जाली", count: catalog.meshes.length },
+    { id: "polymers", label: "Polymer (GSM/Micron)", count: catalog.polymers.length },
+    { id: "meshes", label: "Jali / Mesh", count: catalog.meshes.length },
     { id: "accessories", label: "Accessories", count: catalog.accessories.length },
     { id: "drips", label: "Drip Irrigation", count: catalog.drips.length },
-    { id: "settings", label: "Company & VAT" },
+    { id: "sensors", label: "Sensors", count: catalog.sensors?.length ?? 0 },
+    { id: "settings", label: "Agent Defaults & VAT" },
   ];
 
   const filteredPipes =
@@ -392,62 +408,78 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
         </div>
       )}
 
-      {/* TAB 2: POLYMER FILM */}
+      {/* TAB 2: POLYMER FILM (SEAL GSM & UV MICRON) */}
       {activeTab === "polymers" && (
         <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
                 <tr>
-                  <th className="px-6 py-4">UV Polymer Film</th>
-                  <th className="px-6 py-4 text-right">Thickness</th>
+                  <th className="px-6 py-4">Category</th>
+                  <th className="px-6 py-4">Polymer Film</th>
+                  <th className="px-6 py-4 text-right">Grade / Unit</th>
                   <th className="px-6 py-4 text-right">Roll Width</th>
                   <th className="px-6 py-4 text-right">Warranty</th>
                   <th className="px-6 py-4 text-right">Rate (NPR)</th>
-                  <th className="px-6 py-4">Notes</th>
                   <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#edf1e9]">
-                {catalog.polymers.map((poly) => (
-                  <tr key={poly.id} className="transition hover:bg-[#f6f4ec]/65">
-                    <td className="px-6 py-4 font-bold text-[#153d2b]">{poly.name}</td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
-                      {poly.thicknessMicron} µm
-                    </td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
-                      {poly.rollWidthM} m
-                    </td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
-                      {poly.warrantyYears} yrs
-                    </td>
-                    <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
-                      {formatNPR(poly.ratePerSqmNPR, { decimals: 0 })}{" "}
-                      <span className="font-normal text-[#718073]">/m²</span>
-                    </td>
-                    <td className="px-6 py-4 text-xs leading-5 text-[#718073] max-w-xs">
-                      {poly.description || "—"}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal("polymers", poly)}
-                          className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                {catalog.polymers.map((poly) => {
+                  const cat =
+                    poly.polymerCategory ||
+                    (poly.specUnit === "GSM" ? "Seal Polymer" : "UV Polymer");
+                  const specVal = poly.specValue ?? poly.thicknessMicron;
+                  const specUnit =
+                    poly.specUnit || (cat === "Seal Polymer" ? "GSM" : "micron");
+                  return (
+                    <tr key={poly.id} className="transition hover:bg-[#f6f4ec]/65">
+                      <td className="px-6 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            cat === "Seal Polymer"
+                              ? "bg-[#fbf3df] text-[#7a5415]"
+                              : "bg-[#e4eddd] text-[#153d2b]"
+                          }`}
                         >
-                          <Edit3 className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteItem("polymers", poly.id, poly.name)}
-                          className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {cat}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 font-bold text-[#153d2b]">{poly.name}</td>
+                      <td className="px-6 py-4 text-right font-mono text-xs font-bold text-[#506557]">
+                        {specVal} {specUnit}
+                      </td>
+                      <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                        {poly.rollWidthM} m
+                      </td>
+                      <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                        {poly.warrantyYears} yrs
+                      </td>
+                      <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                        {formatNPR(poly.ratePerSqmNPR, { decimals: 0 })}{" "}
+                        <span className="font-normal text-[#718073]">/m²</span>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal("polymers", poly)}
+                            className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteItem("polymers", poly.id, poly.name)}
+                            className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -624,6 +656,62 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
                         <button
                           type="button"
                           onClick={() => handleDeleteItem("drips", d.id, d.name)}
+                          className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5B: SENSORS MASTER */}
+      {activeTab === "sensors" && (
+        <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+                <tr>
+                  <th className="px-6 py-4">Code</th>
+                  <th className="px-6 py-4">Sensor / Controller Name</th>
+                  <th className="px-6 py-4">Category</th>
+                  <th className="px-6 py-4">Unit</th>
+                  <th className="px-6 py-4 text-right">Default Rate (NPR)</th>
+                  <th className="px-6 py-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#edf1e9]">
+                {(catalog.sensors ?? []).map((s) => (
+                  <tr key={s.id} className="transition hover:bg-[#f6f4ec]/65">
+                    <td className="px-6 py-4 font-mono text-xs text-[#68766a]">{s.code}</td>
+                    <td className="px-6 py-4 font-bold text-[#153d2b]">{s.name}</td>
+                    <td className="px-6 py-4">
+                      <span className="inline-flex rounded-full bg-[#eaf1e6] px-2.5 py-0.5 text-xs font-bold text-[#244b32]">
+                        {s.category}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-[#506557]">{s.unit}</td>
+                    <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                      {formatNPR(s.rateNPR, { decimals: 0 })}{" "}
+                      <span className="font-normal text-[#718073]">/{s.unit}</span>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal("sensors", s)}
+                          className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem("sensors", s.id, s.name)}
                           className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -886,6 +974,99 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
                   className={`${inputCls} tabular-nums`}
                 />
               </div>
+
+              <div>
+                <label className={labelCls}>M15 मसला Rate / Footing (NPR)</label>
+                <input
+                  type="number"
+                  step="10"
+                  value={settingsForm.m15RatePerFootingNPR ?? 650}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      m15RatePerFootingNPR: Number(e.target.value),
+                    })
+                  }
+                  className={`${inputCls} tabular-nums`}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Polymer Bending/Tightening Extra (%)</label>
+                <input
+                  type="number"
+                  step="1"
+                  value={settingsForm.polymerExtraAllowancePct ?? 12}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      polymerExtraAllowancePct: Number(e.target.value),
+                    })
+                  }
+                  className={`${inputCls} tabular-nums`}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls}>Default Dam Width (m)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={settingsForm.defaultDamWidthM ?? 1.0}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      defaultDamWidthM: Number(e.target.value),
+                    })
+                  }
+                  className={`${inputCls} tabular-nums`}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Default Dam Gap (cm)</label>
+                <input
+                  type="number"
+                  step="5"
+                  value={settingsForm.defaultDamGapCm ?? 40}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      defaultDamGapCm: Number(e.target.value),
+                    })
+                  }
+                  className={`${inputCls} tabular-nums`}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls}>Irrigation Motor Pump Rate (NPR)</label>
+                <input
+                  type="number"
+                  step="500"
+                  value={settingsForm.motorPumpRateNPR ?? 18500}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      motorPumpRateNPR: Number(e.target.value),
+                    })
+                  }
+                  className={`${inputCls} tabular-nums`}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Auto Mixture Unit Rate (NPR)</label>
+                <input
+                  type="number"
+                  step="500"
+                  value={settingsForm.autoMixtureRateNPR ?? 24000}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      autoMixtureRateNPR: Number(e.target.value),
+                    })
+                  }
+                  className={`${inputCls} tabular-nums`}
+                />
+              </div>
             </div>
 
             <label className="flex items-center gap-3 rounded-2xl border border-[#dce4d8] bg-[#f1f5ed] px-4 py-3.5 cursor-pointer">
@@ -1083,6 +1264,39 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
 
               {modalEntity === "polymers" && (
                 <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Polymer Category</label>
+                      <select
+                        value={String(formState.polymerCategory || "UV Polymer")}
+                        onChange={(e) => {
+                          const cat = e.target.value;
+                          setFormState({
+                            ...formState,
+                            polymerCategory: cat,
+                            specUnit: cat === "Seal Polymer" ? "GSM" : "micron",
+                          });
+                        }}
+                        className={inputCls}
+                      >
+                        <option value="UV Polymer">UV Polymer (micron)</option>
+                        <option value="Seal Polymer">Seal Polymer (GSM)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Spec Unit</label>
+                      <select
+                        value={String(formState.specUnit || "micron")}
+                        onChange={(e) =>
+                          setFormState({ ...formState, specUnit: e.target.value })
+                        }
+                        className={inputCls}
+                      >
+                        <option value="micron">micron</option>
+                        <option value="GSM">GSM</option>
+                      </select>
+                    </div>
+                  </div>
                   <div>
                     <label className={labelCls}>Polymer Film Name</label>
                     <input
@@ -1097,17 +1311,21 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
-                      <label className={labelCls}>Micron</label>
+                      <label className={labelCls}>
+                        Grade ({String(formState.specUnit || "micron")})
+                      </label>
                       <input
                         type="number"
                         required
-                        value={Number(formState.thicknessMicron ?? 200)}
-                        onChange={(e) =>
+                        value={Number(formState.specValue ?? formState.thicknessMicron ?? 200)}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
                           setFormState({
                             ...formState,
-                            thicknessMicron: Number(e.target.value),
-                          })
-                        }
+                            specValue: val,
+                            thicknessMicron: Math.round(val),
+                          });
+                        }}
                         className={inputCls}
                       />
                     </div>
@@ -1161,6 +1379,94 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
                   </div>
                   <div>
                     <label className={labelCls}>Notes</label>
+                    <textarea
+                      rows={2}
+                      value={String(formState.description || "")}
+                      onChange={(e) =>
+                        setFormState({ ...formState, description: e.target.value })
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                </>
+              )}
+
+              {modalEntity === "sensors" && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Code (UPPER_SNAKE)</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. TEMP_SENSOR"
+                        value={String(formState.code || "")}
+                        onChange={(e) =>
+                          setFormState({
+                            ...formState,
+                            code: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""),
+                          })
+                        }
+                        className={`${inputCls} font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Category</label>
+                      <select
+                        value={String(formState.category || "Climate")}
+                        onChange={(e) =>
+                          setFormState({ ...formState, category: e.target.value })
+                        }
+                        className={inputCls}
+                      >
+                        <option value="Climate">Climate</option>
+                        <option value="Soil">Soil</option>
+                        <option value="Control">Control</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Sensor Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={String(formState.name || "")}
+                      onChange={(e) =>
+                        setFormState({ ...formState, name: e.target.value })
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Unit</label>
+                      <select
+                        value={String(formState.unit || "pcs")}
+                        onChange={(e) =>
+                          setFormState({ ...formState, unit: e.target.value })
+                        }
+                        className={inputCls}
+                      >
+                        <option value="pcs">pcs</option>
+                        <option value="set">set</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Default Rate (NPR)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        required
+                        value={Number(formState.rateNPR ?? 3000)}
+                        onChange={(e) =>
+                          setFormState({ ...formState, rateNPR: Number(e.target.value) })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Description</label>
                     <textarea
                       rows={2}
                       value={String(formState.description || "")}

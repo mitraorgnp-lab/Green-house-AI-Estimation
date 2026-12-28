@@ -23,10 +23,27 @@ export const pipeMasterSchema = z.object({
 
 export const polymerMasterSchema = z.object({
   name: z.string().trim().min(2, "Polymer film name is required"),
-  thicknessMicron: z.coerce.number().int().positive("Thickness must be > 0 micron"),
+  polymerCategory: z.enum(["Seal Polymer", "UV Polymer"]).optional().default("UV Polymer"),
+  specValue: z.coerce.number().positive("Spec value must be > 0").optional().default(200),
+  specUnit: z.enum(["GSM", "micron"]).optional().default("micron"),
+  thicknessMicron: z.coerce.number().int().positive("Thickness must be > 0"),
   rollWidthM: z.coerce.number().positive("Roll width must be > 0 m"),
   ratePerSqmNPR: z.coerce.number().nonnegative("Rate must be ≥ 0 NPR"),
   warrantyYears: z.coerce.number().int().nonnegative().default(3),
+  description: z.string().trim().optional().nullable(),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const sensorMasterSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Code is required")
+    .regex(/^[A-Z0-9_]+$/, "Code must be UPPERCASE letters, numbers, or underscores"),
+  name: z.string().trim().min(2, "Sensor name is required"),
+  category: z.enum(["Climate", "Soil", "Control"]).default("Climate"),
+  unit: z.enum(["pcs", "set"]).default("pcs"),
+  rateNPR: z.coerce.number().nonnegative("Rate must be ≥ 0 NPR"),
   description: z.string().trim().optional().nullable(),
   isActive: z.boolean().optional().default(true),
 });
@@ -94,6 +111,12 @@ export const companySettingsSchema = z.object({
   pipeWastagePercent: z.coerce.number().min(0).max(30),
   filmWastagePercent: z.coerce.number().min(0).max(30),
   defaultQuotationValidityDays: z.coerce.number().int().min(1).max(365),
+  m15RatePerFootingNPR: z.coerce.number().nonnegative().optional().default(650),
+  polymerExtraAllowancePct: z.coerce.number().min(0).max(40).optional().default(12),
+  defaultDamWidthM: z.coerce.number().positive().max(5).optional().default(1.0),
+  defaultDamGapCm: z.coerce.number().positive().max(200).optional().default(40),
+  motorPumpRateNPR: z.coerce.number().nonnegative().optional().default(18500),
+  autoMixtureRateNPR: z.coerce.number().nonnegative().optional().default(24000),
 });
 
 export const greenhouseOrderSchema = z

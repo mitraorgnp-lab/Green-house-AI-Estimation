@@ -13,13 +13,14 @@ import type {
 } from "./types";
 
 export async function getMasterCatalog(): Promise<MasterCatalog> {
-  const [pipes, polymers, meshes, accessories, drips, existingSettings] =
+  const [pipes, polymers, meshes, accessories, drips, sensors, existingSettings] =
     await Promise.all([
       prisma.pipeMaster.findMany({ orderBy: [{ materialType: "asc" }, { usageRole: "asc" }, { outerDiameterMm: "desc" }] }),
-      prisma.polymerMaster.findMany({ orderBy: [{ thicknessMicron: "desc" }, { ratePerSqmNPR: "asc" }] }),
+      prisma.polymerMaster.findMany({ orderBy: [{ polymerCategory: "asc" }, { specValue: "desc" }, { ratePerSqmNPR: "asc" }] }),
       prisma.meshMaster.findMany({ orderBy: [{ meshCategory: "asc" }, { ratePerSqmNPR: "asc" }] }),
       prisma.accessoryMaster.findMany({ orderBy: { name: "asc" } }),
       prisma.dripMaster.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
+      prisma.sensorMaster.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
       prisma.companySettings.findUnique({ where: { id: "default" } }),
     ]);
 
@@ -35,6 +36,7 @@ export async function getMasterCatalog(): Promise<MasterCatalog> {
     meshes,
     accessories,
     drips,
+    sensors,
     settings,
   };
 }

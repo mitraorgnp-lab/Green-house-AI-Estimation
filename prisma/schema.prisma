@@ -26,6 +26,9 @@ model PipeMaster {
 model PolymerMaster {
   id              String   @id @default(cuid())
   name            String
+  polymerCategory String   @default("UV Polymer") // "Seal Polymer" | "UV Polymer"
+  specValue       Float    @default(200)          // e.g. 200 (GSM) or 200 (micron)
+  specUnit        String   @default("micron")     // "GSM" | "micron"
   thicknessMicron Int      @default(200)
   rollWidthM      Float    @default(9.0)
   ratePerSqmNPR   Float
@@ -73,14 +76,27 @@ model DripMaster {
   updatedAt DateTime @updatedAt
 }
 
+model SensorMaster {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  category    String   @default("Climate") // "Climate" | "Soil" | "Control"
+  unit        String   @default("pcs")     // "pcs" | "set"
+  rateNPR     Float
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model CompanySettings {
   id                           String   @id @default("default")
-  companyName                  String   @default("Himalayan AgroTech & Polyhouse Construction Pvt. Ltd.")
-  companyTagline               String   @default("Precision Protected Cultivation & Smart Greenhouse Engineering")
-  companyAddress               String   @default("Satdobato, Lalitpur-15, Bagmati Province, Nepal")
-  companyPhone                 String   @default("+977-01-5542190 / 98511-44210")
-  companyEmail                 String   @default("estimates@himalayanagrotech.com.np")
-  companyPanVat                String   @default("604829153")
+  companyName                  String   @default("AAGAMI AGRICULTURE")
+  companyTagline               String   @default("Greenhouse & Protected Cultivation Infrastructure")
+  companyAddress               String   @default("Nepal")
+  companyPhone                 String   @default("9851147521")
+  companyEmail                 String   @default("aagamiagriculture@gmail.com")
+  companyPanVat                String   @default("")
   transportMode                String   @default("FLAT") // "FLAT" | "PER_KM" | "PERCENT"
   transportRateNPR             Float    @default(15000)
   insuranceMode                String   @default("PERCENT") // "PERCENT" | "FLAT"
@@ -92,6 +108,13 @@ model CompanySettings {
   pipeWastagePercent           Float    @default(5.0)
   filmWastagePercent           Float    @default(10.0)
   defaultQuotationValidityDays Int      @default(30)
+  // Agent Estimation Admin Defaults
+  m15RatePerFootingNPR         Float    @default(650)
+  polymerExtraAllowancePct     Float    @default(12.0)
+  defaultDamWidthM             Float    @default(1.0)
+  defaultDamGapCm              Float    @default(40.0)
+  motorPumpRateNPR             Float    @default(18500)
+  autoMixtureRateNPR           Float    @default(24000)
   updatedAt                    DateTime @updatedAt
 }
 

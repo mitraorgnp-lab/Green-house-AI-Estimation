@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { calculateAgentEstimation } from "../lib/agent-calculator";
+import { DEFAULT_AGENT_CATALOG } from "../lib/default-agent-catalog";
+
+describe("Agent Estimation Calculator", () => {
+  const baseInput = {
+    location: "Kavrepalanchok",
+    lengthM: 24,
+    widthM: 8,
+    gutterHeightM: 3.0,
+    ridgeHeightM: 4.5,
+    columnSpacingM: 3.0,
+    damWidthM: 1.0,
+    damGapCm: 40,
+    topShape: "Curve" as const,
+    pipeMaterialType: "GI Pipe" as const,
+    polymerId: "default-uv-200",
+    jaliId: "default-mesh-40",
+    sidewallNetHeightM: 2.0,
+    includeIrrigation: true,
+    dripLinesPerDam: 2,
+    includeMotor: false,
+    includeAutoMixture: false,
+    selectedSensors: [
+      { sensorId: "default-sens-temp", qty: 1 },
+      { sensorId: "default-sens-hum", qty: 1 },
+    ],
+    lumpsumNPR: 12000,
+    lumpsumNote: "Small irons, थाक्रा & binding wire",
+    includeVat: true,
+  };
+
+  it("auto-calculates dams (1m default) and gaps (40cm default) and updates when changed", () => {
+    // 8m width with 1.0m dam & 0.40m gap -> floor((8 - 0.4) / 1.4) = 5 dams
+    const res = calculateAgentEstimation(baseInput, DEFAULT_AGENT_CATALOG);
+    expect(res.numDams).toBe(5);
+    expect(res.damWidthM).toBe(1.0);
+    expect(res.damGapCm).toBe(40);
+
+    // Narrower 0.8m dam & 30cm gap -> floor((8 - 0.3) / 1.1) = 7 dams
+    const dense = calculateAgentEstimation(
+      { ...baseInput, damWidthM: 0.8, damGapCm: 30 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(dense.numDams).toBe(7);
+  });
+
+  it("calculates Curve vs Inverse V top polymer area with bending & tightening allowance", () => {
+    const curve = calculateAgentEstimation(
+      { ...baseInput, topShape: "Curve" },
+      DEFAULT_AGENT_CATALOG
+    );
+    const invV = calculateAgentEstimation(
+      { ...baseInput, topShape: "InverseV" },
+      DEFAULT_AGENT_CATALOG
+    );
+
+    expect(curve.netPolymerAreaSqm).toBeGreaterThan(invV.netPolymerAreaSqm);
+    expect(curve.extraBendingTighteningSqm).toBeGreaterThan(0);
+    expect(curve.totalPolymerAreaSqm).toBeGreaterThan(curve.netPolymerAreaSqm);
+    expect(curve.polymerCostNPR).toBe(
+      curve.totalPolymerAreaSqm * curve.polymerRatePerSqmNPR
+    );
+  });
+
+  it("supports both Seal Polymer (GSM) and UV Polymer (micron) units and pricing", () => {
+    const seal = calculateAgentEstimation(
+      { ...baseInput, polymerId: "default-seal-200" },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(seal.polymerCategory).toBe("Seal Polymer");
+    expect(seal.polymerSpecLabel).toBe("200 GSM");
+    expect(seal.polymerRatePerSqmNPR).toBe(105);
+
+    const uv = calculateAgentEstimation(
+      { ...baseInput, polymerId: "default-uv-200" },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(uv.polymerCategory).toBe("UV Polymer");
+    expect(uv.polymerSpecLabel).toBe("200 micron");
+    expect(uv.polymerRatePerSqmNPR).toBe(115);
+  });
+
+  it("handles Jali type = NONE cleanly with zero area and zero price", () => {
+    const noJali = calculateAgentEstimation(
+      { ...baseInput, jaliId: "NONE" },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(noJali.hasJali).toBe(false);
+    expect(noJali.jaliAreaSqm).toBe(0);
+    expect(noJali.jaliCostNPR).toBe(0);
+
+    const withJali = calculateAgentEstimation(baseInput, DEFAULT_AGENT_CATALOG);
+    expect(withJali.hasJali).toBe(true);
+    expect(withJali.jaliAreaSqm).toBeGreaterThan(100);
+    expect(withJali.jaliCostNPR).toBe(
+      withJali.jaliAreaSqm * withJali.jaliRatePerSqmNPR
+    );
+  });
+
+  it("calculates Pipes, M15 मसला footings, multi-select sensors, motor, auto mixture & lumpsum", () => {
+    const res = calculateAgentEstimation(
+      {
+        ...baseInput,
+        includeMotor: true,
+        includeAutoMixture: true,
+        selectedSensors: [
+          { sensorId: "default-sens-temp", qty: 2 },
+          { sensorId: "default-sens-hum", qty: 1 },
+          { sensorId: "default-sens-soil", qty: 2 },
+        ],
+        lumpsumNPR: 15000,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+
+    expect(res.totalColumns).toBe(18);
+    expect(res.m15FootingsCount).toBe(18);
+    expect(res.m15CostNPR).toBe(18 * 650);
+    expect(res.motorCostNPR).toBe(18500);
+    expect(res.autoMixtureCostNPR).toBe(24000);
+    expect(res.sensorLines.length).toBe(3);
+    expect(res.sensorsSubtotalNPR).toBe(2 * 2800 + 3200 + 2 * 3600);
+    expect(res.lumpsumNPR).toBe(15000);
+    expect(res.vatAmountNPR).toBeCloseTo(res.subTotalNPR * 0.13, 2);
+    expect(res.grandTotalNPR).toBeCloseTo(res.subTotalNPR + res.vatAmountNPR, 2);
+  });
+});

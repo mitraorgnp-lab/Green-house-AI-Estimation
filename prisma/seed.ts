@@ -198,44 +198,158 @@ async function main() {
     });
   }
 
-  // 3. Polymer / UV Film Master
-  const existingPolymers = await prisma.polymerMaster.count();
-  if (existingPolymers === 0) {
-    await prisma.polymerMaster.createMany({
-      data: [
-        {
-          name: "200 Micron UV Stabilized Clear",
-          thicknessMicron: 200,
-          rollWidthM: 9.0,
-          ratePerSqmNPR: 115,
-          warrantyYears: 5,
-          description: "High light transmission 5-layer UV stabilized film ideal for Nepal mid-hills & valleys",
+  // 3. Polymer / UV Film & Seal Polymer (GSM) Master
+  const polymersSeed = [
+    {
+      name: "200 Micron UV Stabilized Clear",
+      polymerCategory: "UV Polymer",
+      specValue: 200,
+      specUnit: "micron",
+      thicknessMicron: 200,
+      rollWidthM: 9.0,
+      ratePerSqmNPR: 115,
+      warrantyYears: 5,
+      description: "High light transmission 5-layer UV stabilized film ideal for Nepal mid-hills & valleys",
+    },
+    {
+      name: "200 Micron Diffused Anti-Dust Film",
+      polymerCategory: "UV Polymer",
+      specValue: 200,
+      specUnit: "micron",
+      thicknessMicron: 200,
+      rollWidthM: 9.0,
+      ratePerSqmNPR: 132,
+      warrantyYears: 5,
+      description: "Uniform light diffusion reducing crop scorching in Terai & commercial tomato/capsicum farms",
+    },
+    {
+      name: "150 Micron Economy UV Film",
+      polymerCategory: "UV Polymer",
+      specValue: 150,
+      specUnit: "micron",
+      thicknessMicron: 150,
+      rollWidthM: 7.0,
+      ratePerSqmNPR: 85,
+      warrantyYears: 3,
+      description: "Cost-effective UV stabilized poly film for seasonal vegetables & small nurseries",
+    },
+    {
+      name: "200 Micron Thermal Anti-Drip Film",
+      polymerCategory: "UV Polymer",
+      specValue: 200,
+      specUnit: "micron",
+      thicknessMicron: 200,
+      rollWidthM: 9.0,
+      ratePerSqmNPR: 155,
+      warrantyYears: 5,
+      description: "IR-thermal retention + anti-condensation coating for high-altitude & floriculture houses",
+    },
+    {
+      name: "120 GSM Seal Polymer (Silpaulin)",
+      polymerCategory: "Seal Polymer",
+      specValue: 120,
+      specUnit: "GSM",
+      thicknessMicron: 120,
+      rollWidthM: 6.0,
+      ratePerSqmNPR: 72,
+      warrantyYears: 2,
+      description: "Lightweight cross-laminated waterproof Seal Polymer (GSM grade)",
+    },
+    {
+      name: "200 GSM Heavy Seal Polymer (Silpaulin)",
+      polymerCategory: "Seal Polymer",
+      specValue: 200,
+      specUnit: "GSM",
+      thicknessMicron: 200,
+      rollWidthM: 6.0,
+      ratePerSqmNPR: 105,
+      warrantyYears: 4,
+      description: "Durable tear-resistant Seal Polymer suited for Nepali hills & wind zones",
+    },
+    {
+      name: "250 GSM Premium Seal Polymer (Silpaulin)",
+      polymerCategory: "Seal Polymer",
+      specValue: 250,
+      specUnit: "GSM",
+      thicknessMicron: 250,
+      rollWidthM: 6.0,
+      ratePerSqmNPR: 128,
+      warrantyYears: 5,
+      description: "Heavy-duty multi-layer Seal Polymer for harsh hail & wind belts",
+    },
+  ];
+  for (const poly of polymersSeed) {
+    const exists = await prisma.polymerMaster.findFirst({ where: { name: poly.name } });
+    if (!exists) {
+      await prisma.polymerMaster.create({ data: poly });
+    } else {
+      await prisma.polymerMaster.update({
+        where: { id: exists.id },
+        data: {
+          polymerCategory: poly.polymerCategory,
+          specValue: poly.specValue,
+          specUnit: poly.specUnit,
         },
-        {
-          name: "200 Micron Diffused Anti-Dust Film",
-          thicknessMicron: 200,
-          rollWidthM: 9.0,
-          ratePerSqmNPR: 132,
-          warrantyYears: 5,
-          description: "Uniform light diffusion reducing crop scorching in Terai & commercial tomato/capsicum farms",
-        },
-        {
-          name: "150 Micron Economy UV Film",
-          thicknessMicron: 150,
-          rollWidthM: 7.0,
-          ratePerSqmNPR: 85,
-          warrantyYears: 3,
-          description: "Cost-effective UV stabilized poly film for seasonal vegetables & small nurseries",
-        },
-        {
-          name: "200 Micron Thermal Anti-Drip Film",
-          thicknessMicron: 200,
-          rollWidthM: 9.0,
-          ratePerSqmNPR: 155,
-          warrantyYears: 5,
-          description: "IR-thermal retention + anti-condensation coating for high-altitude & floriculture houses",
-        },
-      ],
+      });
+    }
+  }
+
+  // 3b. Sensor Master (Multi-select Agent Estimation sensors)
+  const sensorsSeed = [
+    {
+      code: "TEMP_SENSOR",
+      name: "Temperature Sensor (Digital Air Probe)",
+      category: "Climate",
+      unit: "pcs",
+      rateNPR: 2800,
+      description: "Monitors interior greenhouse air temperature (°C)",
+    },
+    {
+      code: "HUMIDITY_SENSOR",
+      name: "Relative Humidity (RH) Sensor",
+      category: "Climate",
+      unit: "pcs",
+      rateNPR: 3200,
+      description: "Tracks interior humidity (%) to prevent fungal stress",
+    },
+    {
+      code: "SOIL_MOISTURE",
+      name: "Soil Moisture & EC Probe",
+      category: "Soil",
+      unit: "pcs",
+      rateNPR: 3600,
+      description: "Measures root-zone moisture inside raised crop dams",
+    },
+    {
+      code: "LIGHT_LUX",
+      name: "Light / Solar Radiation (PAR) Sensor",
+      category: "Climate",
+      unit: "pcs",
+      rateNPR: 4200,
+      description: "Tracks daylight intensity through polymer roof cover",
+    },
+    {
+      code: "CO2_SENSOR",
+      name: "CO₂ Concentration Sensor",
+      category: "Climate",
+      unit: "pcs",
+      rateNPR: 6800,
+      description: "Monitors canopy CO₂ levels for commercial crops",
+    },
+    {
+      code: "CLIMATE_HUB",
+      name: "Smart Display & Mobile Alert Controller Hub",
+      category: "Control",
+      unit: "set",
+      rateNPR: 12500,
+      description: "Connects selected sensors with relay triggers & mobile alerts",
+    },
+  ];
+  for (const sensor of sensorsSeed) {
+    await prisma.sensorMaster.upsert({
+      where: { code: sensor.code },
+      update: {},
+      create: sensor,
     });
   }
 

@@ -144,6 +144,12 @@ export function OrdersDashboard({
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link
+            href="/agent-estimation"
+            className="inline-flex items-center justify-center rounded-full border border-[#b9cbb9] bg-[#eaf1e6] px-5 py-3 text-sm font-bold text-[#153d2b] transition hover:bg-[#dce9d5]"
+          >
+            Agent Estimation
+          </Link>
+          <Link
             href="/master-data"
             className="inline-flex items-center justify-center rounded-full border border-[#b9cbb9] bg-white/75 px-5 py-3 text-sm font-bold text-[#244b32] transition hover:bg-white"
           >

@@ -37,6 +37,9 @@ export interface PipeMasterDTO {
 export interface PolymerMasterDTO {
   id: string;
   name: string;
+  polymerCategory?: string; // "Seal Polymer" | "UV Polymer"
+  specValue?: number;       // e.g. 200 GSM or 200 micron
+  specUnit?: string;        // "GSM" | "micron"
   thicknessMicron: number;
   rollWidthM: number;
   ratePerSqmNPR: number;
@@ -76,6 +79,17 @@ export interface DripMasterDTO {
   isActive: boolean;
 }
 
+export interface SensorMasterDTO {
+  id: string;
+  code: string;
+  name: string;
+  category: string; // "Climate" | "Soil" | "Control"
+  unit: string;     // "pcs" | "set"
+  rateNPR: number;
+  description?: string | null;
+  isActive: boolean;
+}
+
 export interface CompanySettingsDTO {
   id: string;
   companyName: string;
@@ -95,6 +109,12 @@ export interface CompanySettingsDTO {
   pipeWastagePercent: number;
   filmWastagePercent: number;
   defaultQuotationValidityDays: number;
+  m15RatePerFootingNPR?: number;
+  polymerExtraAllowancePct?: number;
+  defaultDamWidthM?: number;
+  defaultDamGapCm?: number;
+  motorPumpRateNPR?: number;
+  autoMixtureRateNPR?: number;
 }
 
 export interface MasterCatalog {
@@ -103,6 +123,7 @@ export interface MasterCatalog {
   meshes: MeshMasterDTO[];
   accessories: AccessoryMasterDTO[];
   drips: DripMasterDTO[];
+  sensors?: SensorMasterDTO[];
   settings: CompanySettingsDTO;
 }
 

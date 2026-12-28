@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ArrowDown,
   ArrowRight,
   ClipboardList,
   DraftingCompass,
@@ -56,6 +55,7 @@ export default function HomePage() {
             <a href="#services" className="transition hover:text-[#287a50]">हाम्रा सेवाहरू</a>
             <a href="#approach" className="transition hover:text-[#287a50]">हाम्रो काम गर्ने तरिका</a>
             <a href="#about" className="transition hover:text-[#287a50]">हाम्रो बारेमा</a>
+            <Link href="/agent-estimation" className="rounded-full bg-[#e4eddd] px-4 py-1.5 font-bold text-[#153d2b] transition hover:bg-[#d7edc9]">Agent Estimation</Link>
           </nav>
           <a href="tel:9851147521" className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#287a50]">
             <Phone size={15} />
@@ -83,11 +83,11 @@ export default function HomePage() {
                 किसान तथा कृषि उद्यमीलाई आफ्नो परियोजना बुझेर अघि बढ्न सहयोग गर्छौँ।
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <a href="tel:9851147521" className="inline-flex items-center justify-center gap-2 rounded-full bg-[#153d2b] px-7 py-4 text-sm font-bold text-white shadow-lg shadow-[#153d2b]/15 transition hover:-translate-y-0.5 hover:bg-[#287a50]">
-                  आफ्नो परियोजनाबारे कुरा गरौँ <ArrowRight size={17} />
-                </a>
-                <a href="#services" className="inline-flex items-center justify-center gap-2 rounded-full border border-[#b9cbb9] bg-white/60 px-7 py-4 text-sm font-bold text-[#28563a] transition hover:bg-white">
-                  सेवाहरू हेर्नुहोस् <ArrowDown size={16} />
+                <Link href="/agent-estimation" className="inline-flex items-center justify-center gap-2 rounded-full bg-[#153d2b] px-7 py-4 text-sm font-bold text-white shadow-lg shadow-[#153d2b]/15 transition hover:-translate-y-0.5 hover:bg-[#287a50]">
+                  Agent Estimation सुरु गर्नुहोस् <ArrowRight size={17} />
+                </Link>
+                <a href="tel:9851147521" className="inline-flex items-center justify-center gap-2 rounded-full border border-[#b9cbb9] bg-white/60 px-7 py-4 text-sm font-bold text-[#28563a] transition hover:bg-white">
+                  परामर्शका लागि फोन गर्नुहोस् <Phone size={15} />
                 </a>
               </div>
               <p className="mt-5 text-xs leading-6 text-[#829084]">पहिले आवश्यकता बुझ्ने, त्यसपछि उपयुक्त समाधान र लागतबारे छलफल गर्ने।</p>
@@ -218,7 +218,7 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <a href="tel:9851147521" className="font-semibold hover:text-[#287a50]">फोन: 9851147521</a>
-            
+            <Link href="/agent-estimation" className="font-semibold hover:text-[#287a50]">Agent Estimation</Link>
           </div>
           <p className="text-xs">© {new Date().getFullYear()} AAGAMI AGRICULTURE</p>
         </div>

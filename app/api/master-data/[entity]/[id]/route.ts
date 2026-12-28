@@ -6,6 +6,7 @@ import {
   meshMasterSchema,
   pipeMasterSchema,
   polymerMasterSchema,
+  sensorMasterSchema,
 } from "@/lib/validation";
 
 export async function PUT(
@@ -87,6 +88,20 @@ export async function PUT(
         });
         return NextResponse.json(updated);
       }
+      case "sensors": {
+        const parsed = sensorMasterSchema.safeParse(body);
+        if (!parsed.success) {
+          return NextResponse.json(
+            { error: "Validation failed", details: parsed.error.flatten() },
+            { status: 400 }
+          );
+        }
+        const updated = await prisma.sensorMaster.update({
+          where: { id },
+          data: parsed.data,
+        });
+        return NextResponse.json(updated);
+      }
       default:
         return NextResponse.json({ error: `Unknown entity: ${entity}` }, { status: 404 });
     }
@@ -121,6 +136,9 @@ export async function DELETE(
         break;
       case "drips":
         await prisma.dripMaster.delete({ where: { id } });
+        break;
+      case "sensors":
+        await prisma.sensorMaster.delete({ where: { id } });
         break;
       default:
         return NextResponse.json({ error: `Unknown entity: ${entity}` }, { status: 404 });

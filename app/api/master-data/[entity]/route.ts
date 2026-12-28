@@ -6,6 +6,7 @@ import {
   meshMasterSchema,
   pipeMasterSchema,
   polymerMasterSchema,
+  sensorMasterSchema,
 } from "@/lib/validation";
 
 export async function POST(
@@ -70,6 +71,17 @@ export async function POST(
           );
         }
         const created = await prisma.dripMaster.create({ data: parsed.data });
+        return NextResponse.json(created, { status: 201 });
+      }
+      case "sensors": {
+        const parsed = sensorMasterSchema.safeParse(body);
+        if (!parsed.success) {
+          return NextResponse.json(
+            { error: "Validation failed", details: parsed.error.flatten() },
+            { status: 400 }
+          );
+        }
+        const created = await prisma.sensorMaster.create({ data: parsed.data });
         return NextResponse.json(created, { status: 201 });
       }
       default:
