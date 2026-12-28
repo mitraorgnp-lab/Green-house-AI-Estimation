@@ -126,6 +126,7 @@ export function OrderDetailView({
 
   const [editOverridesMode, setEditOverridesMode] = useState(false);
   const [draftOverrides, setDraftOverrides] = useState<OverridesMap>(initialOverrides);
+  const [remarksDraft, setRemarksDraft] = useState(initialOrder.notes ?? "");
   const [savingPatch, setSavingPatch] = useState(false);
 
   const [viewType, setViewType] = useState<VisualViewType>("exterior-cutaway");
@@ -190,6 +191,8 @@ export function OrderDetailView({
               payload.selectedVisualId !== undefined
                 ? (payload.selectedVisualId as string | null)
                 : undefined,
+            notes:
+              "notes" in payload ? (payload.notes as string | null) : undefined,
           },
           loadLocalCatalog()
         );
@@ -199,7 +202,9 @@ export function OrderDetailView({
           status: updated.status,
           vatEnabled: updated.vatEnabled,
           selectedVisualId: updated.selectedVisualId,
+          notes: updated.notes,
         }));
+        setRemarksDraft(updated.notes ?? "");
         setStructureBoq(updated.structureBoq);
         setCoveringBoq(updated.coveringBoq);
         setDripBoq(updated.dripBoq);
@@ -223,7 +228,9 @@ export function OrderDetailView({
         status: updated.status,
         vatEnabled: updated.vatEnabled,
         selectedVisualId: updated.selectedVisualId,
+        notes: updated.notes ?? null,
       }));
+      setRemarksDraft(updated.notes ?? "");
       setStructureBoq(JSON.parse(updated.structureBoqJson || "[]"));
       setCoveringBoq(JSON.parse(updated.coveringBoqJson || "[]"));
       setDripBoq(JSON.parse(updated.dripBoqJson || "[]"));
@@ -576,6 +583,71 @@ export function OrderDetailView({
               <Save className="h-4 w-4" />
               {savingPatch ? "Saving..." : "Save Overrides"}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Remarks Editor Strip above Official Paper Bill (Hidden on Print) */}
+      {activeTab === "bill" && (
+        <div className="no-print mx-auto max-w-[880px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-sm font-extrabold text-[#153d2b]">
+              Bill Remarks / कैफियत (Printed on Paper Bill)
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setRemarksDraft("")}
+                className="text-xs font-bold text-[#617263] hover:text-[#991b1b]"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                disabled={savingPatch}
+                onClick={() =>
+                  applyQuickPatch(
+                    { notes: remarksDraft.trim() || null },
+                    "Bill remarks updated."
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#287a50] disabled:opacity-60"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Save Remarks
+              </button>
+            </div>
+          </div>
+          <textarea
+            rows={2}
+            value={remarksDraft}
+            onChange={(e) => setRemarksDraft(e.target.value)}
+            placeholder="Type special remarks, delivery schedule, payment terms, or site notes (printed live on the bill below)..."
+            className="w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-3.5 py-2.5 text-sm text-[#153d2b] placeholder:text-[#7f8f81] focus:border-[#287a50] focus:bg-white focus:outline-none"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              "50% advance, 40% on material delivery, 10% on completion.",
+              "Civil pit digging & site electricity by client.",
+              "Transport outside Pokhara Valley extra as actual.",
+            ].map((snippet) => (
+              <button
+                key={snippet}
+                type="button"
+                onClick={() =>
+                  setRemarksDraft((prev) =>
+                    prev.includes(snippet)
+                      ? prev
+                      : prev.trim()
+                        ? `${prev.trim()} ${snippet}`
+                        : snippet
+                  )
+                }
+                className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3 py-1 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
+              >
+                + {snippet.slice(0, 34)}…
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -1028,11 +1100,6 @@ export function OrderDetailView({
                           {sqmToRopaniAanaString(order.areaSqm)} /{" "}
                           {sqmToKatthaString(order.areaSqm)}
                         </div>
-                        {order.notes && (
-                          <div className="pt-1 text-[11.5px] text-[#2c3a32]">
-                            <strong>Remarks:</strong> {order.notes}
-                          </div>
-                        )}
                         <div className="pt-1 text-[11px] text-[#4a5a51] space-y-0.5">
                           <p>1. Payment: 50% advance, 40% on material delivery, 10% on completion.</p>
                           <p>2. Goods once fabricated to custom size are non-returnable.</p>
@@ -1080,8 +1147,25 @@ export function OrderDetailView({
               </table>
             </div>
 
+            {/* Official Ruled Remarks / कैफियत Block */}
+            <div className="mt-5 border border-[#2b3830] bg-[#fcfbf6] px-3.5 py-2.5 text-xs text-[#18221d] print-avoid-break">
+              <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815]">
+                Remarks / कैफियत:
+              </p>
+              {(remarksDraft || order.notes || "").trim() ? (
+                <p className="mt-1 whitespace-pre-line leading-5 text-[#1f2e26]">
+                  {(remarksDraft || order.notes || "").trim()}
+                </p>
+              ) : (
+                <div className="mt-2 space-y-3 pb-1">
+                  <div className="border-b border-dotted border-[#4a5a51]" />
+                  <div className="border-b border-dotted border-[#4a5a51]" />
+                </div>
+              )}
+            </div>
+
             {/* Traditional Paper Bill Stamp & Signature Footer */}
-            <div className="mt-10 grid grid-cols-3 items-end gap-4 pt-4 text-xs text-[#18221d] print-avoid-break">
+            <div className="mt-9 grid grid-cols-3 items-end gap-4 pt-4 text-xs text-[#18221d] print-avoid-break">
               <div>
                 <div className="w-44 border-b border-dotted border-[#1b2821]" />
                 <p className="mt-1.5 font-bold">Customer&apos;s Signature</p>

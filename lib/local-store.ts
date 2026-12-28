@@ -561,6 +561,7 @@ export function patchLocalOrder(
     vatEnabled?: boolean;
     overrides?: OverridesMap;
     selectedVisualId?: string | null;
+    notes?: string | null;
   },
   catalog: MasterCatalog
 ): StoredLocalOrder | null {
@@ -629,6 +630,7 @@ export function patchLocalOrder(
     status: patch.status ?? prev.status,
     vatEnabled: nextVatEnabled,
     overrides: nextOverrides,
+    notes: patch.notes !== undefined ? patch.notes : prev.notes,
     selectedVisualId:
       patch.selectedVisualId !== undefined ? patch.selectedVisualId : prev.selectedVisualId,
     visuals: nextVisuals,

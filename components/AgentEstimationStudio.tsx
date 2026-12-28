@@ -74,6 +74,9 @@ export function AgentEstimationStudio({
   const [customerPhone, setCustomerPhone] = useState("");
   const [location, setLocation] = useState("Kaski");
   const [siteLocality, setSiteLocality] = useState("Pokhara");
+  const [billRemarks, setBillRemarks] = useState(
+    "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Civil pit digging & power supply by client."
+  );
 
   // Dimensions & Dams
   const [lengthM, setLengthM] = useState(24);
@@ -1254,6 +1257,44 @@ export function AgentEstimationStudio({
                 </div>
               </div>
 
+              <div className="space-y-2.5">
+                <label className={labelCls}>
+                  Bill Remarks / कैफियत (Printed on Official Paper Bill)
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Write payment schedule, delivery terms, site conditions, or special notes..."
+                  value={billRemarks}
+                  onChange={(e) => setBillRemarks(e.target.value)}
+                  className={inputCls}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "50% advance, 40% on delivery, 10% on completion.",
+                    "Civil pit digging & electricity by client.",
+                    "Transport outside Pokhara Valley extra as actual.",
+                    "1-year workmanship warranty on steel structure.",
+                  ].map((snippet) => (
+                    <button
+                      key={snippet}
+                      type="button"
+                      onClick={() =>
+                        setBillRemarks((prev) =>
+                          prev.includes(snippet)
+                            ? prev
+                            : prev.trim()
+                              ? `${prev.trim()} ${snippet}`
+                              : snippet
+                        )
+                      }
+                      className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3 py-1 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
+                    >
+                      + {snippet.slice(0, 34)}…
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <label className="flex items-center justify-between rounded-2xl border border-[#cbd9c9] bg-[#eaf1e6] px-5 py-4 cursor-pointer">
                 <div>
                   <span className="block text-base font-extrabold text-[#153d2b]">
@@ -1475,6 +1516,31 @@ export function AgentEstimationStudio({
       {/* VIEW 2: AUTHENTIC AAGAMI AGRICULTURE SUPPLIERS PAPER BILL */}
       {/* (Always rendered on print!) */}
       {/* ================================================================= */}
+      {/* Quick Remarks Editor Bar above Paper Bill (Hidden on Print) */}
+      {viewMode === "paper-bill" && (
+        <div className="no-print mx-auto max-w-[860px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label className="text-sm font-extrabold text-[#153d2b]">
+              Remarks / कैफियत (Updates live on the printable paper bill below)
+            </label>
+            <button
+              type="button"
+              onClick={() => setBillRemarks("")}
+              className="text-xs font-bold text-[#617263] hover:text-[#991b1b]"
+            >
+              Clear (leave blank lines for pen)
+            </button>
+          </div>
+          <textarea
+            rows={2}
+            value={billRemarks}
+            onChange={(e) => setBillRemarks(e.target.value)}
+            placeholder="Add special payment terms, delivery instructions, warranty or site remarks..."
+            className={inputCls}
+          />
+        </div>
+      )}
+
       <div
         className={`${
           viewMode === "paper-bill" ? "block" : "hidden print:block"
@@ -1651,8 +1717,25 @@ export function AgentEstimationStudio({
               </table>
             </div>
 
+            {/* Official Ruled Remarks / कैफियत Block */}
+            <div className="mt-5 border border-[#2b3830] bg-[#fcfbf6] px-3.5 py-2.5 text-xs text-[#18221d] print-avoid-break">
+              <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815]">
+                Remarks / कैफियत:
+              </p>
+              {billRemarks.trim() ? (
+                <p className="mt-1 whitespace-pre-line leading-5 text-[#1f2e26]">
+                  {billRemarks.trim()}
+                </p>
+              ) : (
+                <div className="mt-2 space-y-3 pb-1">
+                  <div className="border-b border-dotted border-[#4a5a51]" />
+                  <div className="border-b border-dotted border-[#4a5a51]" />
+                </div>
+              )}
+            </div>
+
             {/* Stamp & Signatures */}
-            <div className="mt-10 grid grid-cols-3 items-end gap-4 pt-4 text-xs text-[#18221d] print-avoid-break">
+            <div className="mt-9 grid grid-cols-3 items-end gap-4 pt-4 text-xs text-[#18221d] print-avoid-break">
               <div>
                 <div className="w-44 border-b border-dotted border-[#1b2821]" />
                 <p className="mt-1.5 font-bold">Customer&apos;s Signature</p>
