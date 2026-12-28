@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FarmerLearningHub } from "@/components/FarmerLearningHub";
 import {
   ArrowDown, ArrowRight, Check, Droplets, Fan,
-  Leaf, MapPin, Menu, Phone, Sprout, Sun, Wind, X,
+  Leaf, MapPin, Menu, MessageCircle, Phone, Sprout, Sun, Wind, X,
 } from "lucide-react";
 
 const photos = {
@@ -108,9 +108,88 @@ const gallery = [
   [photos.nursery, "Greenhouse nursery plants", "हरितगृहका नर्सरी बिरुवा"],
 ];
 
+const heroSlides = [
+  { src: photos.farmer, alt: ["हरितगृहभित्र बिरुवाको हेरचाह गर्दै किसान", "Grower caring for plants inside a greenhouse"] },
+  { src: photos.hero, alt: ["हरितगृहभित्र बढ्दै गरेका तरकारी", "Vegetables growing inside a plastic greenhouse"] },
+  { src: photos.tunnel, alt: ["हरितगृह टनेलमा बालीका लहर", "Crop rows inside a greenhouse tunnel"] },
+];
+
+function FloatingWhatsApp({ lang }: { lang: "en" | "ne" }) {
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const dragStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const didDrag = useRef(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("aagami-whatsapp-position");
+    if (saved) {
+      try {
+        const value = JSON.parse(saved) as { left: number; top: number };
+        if (Number.isFinite(value.left) && Number.isFinite(value.top)) {
+          setPosition({ left: Math.max(8, Math.min(window.innerWidth - 68, value.left)), top: Math.max(80, Math.min(window.innerHeight - 68, value.top)) });
+          return;
+        }
+      } catch {}
+    }
+    setPosition({ left: window.innerWidth - 76, top: window.innerHeight - 96 });
+  }, []);
+
+  useEffect(() => {
+    const resize = () => setPosition((current) => current ? {
+      left: Math.max(8, Math.min(window.innerWidth - 68, current.left)),
+      top: Math.max(80, Math.min(window.innerHeight - 68, current.top)),
+    } : current);
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+
+  const move = (event: React.PointerEvent<HTMLAnchorElement>) => {
+    const start = dragStart.current;
+    if (!start) return;
+    if (Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y) > 5) didDrag.current = true;
+    if (!didDrag.current) return;
+    setPosition({
+      left: Math.max(8, Math.min(window.innerWidth - 68, start.left + event.clientX - start.x)),
+      top: Math.max(80, Math.min(window.innerHeight - 68, start.top + event.clientY - start.y)),
+    });
+  };
+
+  const finish = () => {
+    dragStart.current = null;
+    if (position) window.localStorage.setItem("aagami-whatsapp-position", JSON.stringify(position));
+  };
+
+  return <a
+    href="https://wa.me/9779851147521"
+    aria-label={lang === "ne" ? "WhatsApp मा आगामीसँग कुरा गर्नुहोस्; तानेर सार्नुहोस्" : "Chat with Aagami on WhatsApp; drag to move"}
+    title={lang === "ne" ? "WhatsApp · तानेर सार्नुहोस्" : "WhatsApp · drag to move"}
+    className="fixed z-[55] grid h-14 w-14 touch-none place-items-center rounded-full bg-[#25d366] text-white shadow-[0_10px_30px_rgba(0,0,0,.22)] transition-shadow hover:shadow-[0_14px_36px_rgba(0,0,0,.3)]"
+    style={position ? { left: position.left, top: position.top } : { right: 20, bottom: 20 }}
+    onPointerDown={(event) => {
+      didDrag.current = false;
+      const rect = event.currentTarget.getBoundingClientRect();
+      dragStart.current = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={move}
+    onPointerUp={finish}
+    onPointerCancel={finish}
+    onClick={(event) => { if (didDrag.current) { event.preventDefault(); didDrag.current = false; } }}
+    onDragStart={(event) => event.preventDefault()}
+  >
+    <MessageCircle size={27} strokeWidth={2.2} />
+    <span className="sr-only">WhatsApp</span>
+  </a>;
+}
+
 export function PublicWebsite() {
   const siteRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setSlideIndex((current) => (current + 1) % heroSlides.length), 5200);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     const site = siteRef.current;
     const progress = progressRef.current;
@@ -189,10 +268,13 @@ export function PublicWebsite() {
             <div className="relative mx-auto w-full max-w-[520px]">
               <div className="absolute -right-4 -top-4 h-36 w-36 rounded-full bg-[#d8a46e]/35 blur-2xl" />
               <div className="relative overflow-hidden rounded-[34px] border-[7px] border-white/80 shadow-[0_30px_80px_rgba(29,58,37,.18)]">
-                <img src={photos.farmer} alt="Grower caring for plants inside a greenhouse" className="h-[420px] w-full object-cover sm:h-[500px]" />
+                <img key={slideIndex} src={heroSlides[slideIndex].src} alt={heroSlides[slideIndex].alt[lang === "ne" ? 0 : 1]} className="aagami-slide-image h-[420px] w-full object-cover sm:h-[500px]" />
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-2xl bg-[#fffdf5]/95 p-4 shadow-lg backdrop-blur">
                   <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718167]">Aagami Agriculture</p><p className="mt-1 text-sm font-semibold">{t.heroCaption}</p></div>
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-[#dce9c7]"><Leaf size={20} /></span>
+                </div>
+                <div className="absolute right-5 top-5 flex gap-2 rounded-full bg-[#fffdf5]/90 p-2 shadow-sm" aria-label={lang === "ne" ? "हरितगृह फोटो स्लाइड" : "Greenhouse photo slides"}>
+                  {heroSlides.map((slide, index) => <button key={slide.src} type="button" onClick={() => setSlideIndex(index)} aria-label={lang === "ne" ? `फोटो ${index + 1}` : `Photo ${index + 1}`} aria-current={slideIndex === index ? "true" : undefined} className={`h-2.5 rounded-full transition-all ${slideIndex === index ? "w-7 bg-[#1d4d34]" : "w-2.5 bg-[#1d4d34]/35"}`} />)}
                 </div>
               </div>
               <span className="absolute -bottom-5 -left-4 rounded-2xl bg-[#d9754b] px-5 py-3 text-xs font-bold text-white shadow-lg sm:-left-8"><Check size={15} className="mr-2 inline" />{t.builtLocal}</span>
@@ -273,6 +355,7 @@ export function PublicWebsite() {
           <p className="border-t border-white/10 pt-5 text-[11px] text-white/45 md:col-span-2">© {new Date().getFullYear()} Aagami Agriculture Suppliers · {t.brandLine}</p>
         </div>
       </footer>
+      <FloatingWhatsApp lang={lang} />
     </div>
   );
 }
