@@ -106,11 +106,11 @@ const products = [
 ];
 
 const gallery = [
-  [photos.hero, "Vegetables growing inside a plastic greenhouse", "प्लास्टिक हरितगृहभित्र बढ्दै गरेका तरकारी"],
-  [photos.tunnel, "Greenhouse tunnel and crop rows", "हरितगृह टनेल र बालीका लहर"],
-  [photos.farmer, "Grower caring for greenhouse plants", "हरितगृहका बिरुवाको हेरचाह गर्दै किसान"],
-  [photos.interior, "Greenhouse growing space", "हरितगृहभित्रको खेती क्षेत्र"],
-  [photos.nursery, "Greenhouse nursery plants", "हरितगृहका नर्सरी बिरुवा"],
+  [photos.hero, "Farmer growing tomatoes inside a greenhouse", "हरितगृहभित्र गोलभेँडा खेती गर्दै किसान"],
+  [companyPhoto("9403/aa-h2.jpg"), "Crops growing with Nepal hills in view", "पहाडी भूभागको पृष्ठभूमिमा हुर्कँदै गरेका बाली"],
+  [photos.tunnel, "Greenhouse with a curved roof and UV film", "घुमाउरो छाना र यूभी प्लास्टिक भएको हरितगृह"],
+  [companyPhoto("9427/aa-r3.jpg"), "Greenhouse frame before the plastic covering", "प्लास्टिक छोप्नुअघिको हरितगृह फ्रेम"],
+  [photos.nursery, "Preparing seedling bags for nursery growing", "नर्सरीका लागि बिरुवा झोला तयार गर्दै"],
 ];
 
 const heroSlides = [
@@ -119,7 +119,7 @@ const heroSlides = [
   { src: companyPhoto("9404/aa-h3.jpg"), alt: ["खेती र किसानको कामको दृश्य", "A scene from farm work"], caption: ["आधुनिक प्रविधिसँग जोडिएको खेती", "Farming connected with practical technology"], motion: "slide" },
   { src: companyPhoto("9405/aa-h4.jpg"), alt: ["हरितगृह र खेतीको दृश्य", "A greenhouse and growing scene"], caption: ["स्थानीय खेतका लागि व्यवहारिक उपाय", "Practical systems for local farms"], motion: "rise" },
   { src: companyPhoto("9426/aa-r2.jpg"), alt: ["घुमाउरो छाना र यूभी प्लास्टिक भएको हरितगृह", "Greenhouse with a curved roof and UV film"], caption: ["मौसमअनुकूल हरितगृह संरचना", "Protected structures for changing weather"], motion: "slide" },
-  { src: companyPhoto("9430/aa-r6.jpg"), alt: ["सेडनेटसहित हरितगृहभित्रको खेती क्षेत्र", "Growing space inside a greenhouse with shade net"], caption: ["टनेलभित्र खेतीका लागि उपयोगी वातावरण", "A useful growing environment inside the tunnel"], motion: "rise" },
+  { src: companyPhoto("9404/aa-h3.jpg"), alt: ["किसान र उत्पादनसँग जोडिएको खेती दृश्य", "A farm scene centered on growers and produce"], caption: ["किसानको मेहनतबाट बढ्ने उत्पादन", "Production grows through farmers work"], motion: "rise" },
   { src: companyPhoto("9425/aa-r1.jpg"), alt: ["बाहिरबाट देखिएको यूभी प्लास्टिक हरितगृह", "UV film greenhouse viewed from outside"], caption: ["खेत र बाली सुहाउँदो संरचना", "A structure suited to the farm and crop"], motion: "slide" },
   { src: companyPhoto("9427/aa-r3.jpg"), alt: ["प्लास्टिक छोप्नुअघिको हरितगृहको फ्रेम", "Greenhouse frame before the plastic covering"], caption: ["सुरुदेखि मिलेको निर्माण योजना", "A well-planned structure from the start"], motion: "rise" },
   { src: companyPhoto("9428/aa-r4.jpg"), alt: ["नर्सरीका लागि बिरुवा झोला तयार गर्दै", "Preparing seedling bags for a nursery"], caption: ["स्वस्थ बिरुवाबाट सुरु हुने उत्पादन", "Better harvests begin with healthy seedlings"], motion: "slide" },
@@ -340,7 +340,7 @@ export function PublicWebsite() {
           <div className="mx-auto max-w-7xl px-5 lg:px-8">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.22em] text-[#d9754b]">{t.projectsLabel}</p><h2 className="mt-4 text-4xl font-semibold tracking-[-.04em] sm:text-5xl">{t.projectsTitle}</h2></div><p className="max-w-md text-sm leading-7 text-[#6f796b]">{t.projectsIntro}</p></div>
             <div className="mt-12 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {gallery.map(([src, en, ne], i) => <figure key={src} className={`public-reveal group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">{lang === "ne" ? "सन्दर्भ फोटो · Unsplash" : "Photo reference · Unsplash"}</span></figcaption></figure>)}
+              {gallery.map(([src, en, ne], i) => <figure key={src} className={`public-reveal group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">{lang === "ne" ? "आगामीको कृषि ग्यालरी" : "Aagami field gallery"}</span></figcaption></figure>)}
             </div>
             <p className="mt-4 text-xs leading-6 text-[#777d70]">{t.galleryNote}</p>
           </div>
