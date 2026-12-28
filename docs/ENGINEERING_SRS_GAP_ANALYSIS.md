@@ -64,11 +64,11 @@ Legend: **Implemented** = the core exists; **Partial** = useful code exists but 
 
 ## 4. Important current-data risk
 
-`prisma/seed.ts` currently seeds company settings for **Himalayan AgroTech & Polyhouse Construction Pvt. Ltd.**, along with example material rates. These are not verified Aagami identity or sourced district/fiscal-year rates.
+At the time of the first SRS review, schema/seed defaults contained another company's identity. The current branch corrects new-install defaults to Aagami Agriculture Suppliers. Existing databases are not overwritten by this change and need owner review. Seed material rates remain example values without government or supplier provenance.
 
 Before any customer-facing estimator/report setup:
 
-- Replace or clearly isolate these as demo fixtures; do not present them as Aagami data.
+- Keep seed material rates explicitly isolated as unverified demo fixtures; do not present them as Aagami market or government rates.
 - Do not run `db:seed` or `db:setup` against a production database until the seed and settings are reviewed.
 - Load Aagami company details and rates only from owner-approved source records.
 - Display missing/unverified rate provenance rather than silently implying that an example rate is official.

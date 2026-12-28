@@ -5,7 +5,8 @@ import type { CalculationInput, MasterCatalog } from "../lib/types";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Seeding Nepal Greenhouse BOQ Master Data...");
+  console.log("Seeding Aagami settings and example greenhouse catalog data (catalog rates are unverified demo values).");
+  // The following sample material rates have no recorded government schedule or supplier quotation. Never treat them as verified Aagami rates.
 
   // 1. Company Settings
   await prisma.companySettings.upsert({
@@ -13,12 +14,12 @@ async function main() {
     update: {},
     create: {
       id: "default",
-      companyName: "Himalayan AgroTech & Polyhouse Construction Pvt. Ltd.",
-      companyTagline: "Precision Protected Cultivation & Smart Greenhouse Engineering",
-      companyAddress: "Satdobato, Lalitpur-15, Bagmati Province, Nepal",
-      companyPhone: "+977-01-5542190 / 98511-44210",
-      companyEmail: "estimates@himalayanagrotech.com.np",
-      companyPanVat: "604829153",
+      companyName: "Aagami Agriculture Suppliers",
+      companyTagline: "Greenhouse, irrigation and growing supplies for Nepal",
+      companyAddress: "Birauta, Pokhara-17, Kaski, Nepal",
+      companyPhone: "061-455304 / +977 61 455304",
+      companyEmail: "info@aagamiagriculture.com.np",
+      companyPanVat: "",
       transportMode: "FLAT",
       transportRateNPR: 15000,
       insuranceMode: "PERCENT",
@@ -38,7 +39,7 @@ async function main() {
   if (existingPipes === 0) {
     await prisma.pipeMaster.createMany({
       data: [
-        // GI Pipes (Hot-Dip Galvanized Iron, Nepal market standard 6m length)
+        // Example GI pipe entries. Confirm every specification and rate against current source documents before external use.
         {
           materialType: "GI Pipe",
           name: 'GI Pipe 2" (60mm OD, B-Class)',

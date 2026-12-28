@@ -75,12 +75,12 @@ model DripMaster {
 
 model CompanySettings {
   id                           String   @id @default("default")
-  companyName                  String   @default("Himalayan AgroTech & Polyhouse Construction Pvt. Ltd.")
-  companyTagline               String   @default("Precision Protected Cultivation & Smart Greenhouse Engineering")
-  companyAddress               String   @default("Satdobato, Lalitpur-15, Bagmati Province, Nepal")
-  companyPhone                 String   @default("+977-01-5542190 / 98511-44210")
-  companyEmail                 String   @default("estimates@himalayanagrotech.com.np")
-  companyPanVat                String   @default("604829153")
+  companyName                  String   @default("Aagami Agriculture Suppliers")
+  companyTagline               String   @default("Greenhouse, irrigation and growing supplies for Nepal")
+  companyAddress               String   @default("Birauta, Pokhara-17, Kaski, Nepal")
+  companyPhone                 String   @default("061-455304 / +977 61 455304")
+  companyEmail                 String   @default("info@aagamiagriculture.com.np")
+  companyPanVat                String   @default("")
   transportMode                String   @default("FLAT") // "FLAT" | "PER_KM" | "PERCENT"
   transportRateNPR             Float    @default(15000)
   insuranceMode                String   @default("PERCENT") // "PERCENT" | "FLAT"

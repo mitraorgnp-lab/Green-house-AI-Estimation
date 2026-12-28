@@ -61,6 +61,8 @@ npm run db:setup
 
 **Caution:** Do not run schema push or seed commands against a production database. Back up data and follow an approved migration/restore plan before changing database providers or schema.
 
+The seed script creates example catalog rates for development. These rates have no verified government or supplier source and must not be used for a customer estimate or official submission.
+
 ## Environment variables
 
 Copy `.env.example` to `.env` for local development and add only your own development credentials. Never commit `.env` or API keys. AI image generation may use `GEMINI_API_KEY` or `OPENAI_API_KEY`; protect these endpoints with authentication, authorization, rate limits and spend controls before production exposure.
