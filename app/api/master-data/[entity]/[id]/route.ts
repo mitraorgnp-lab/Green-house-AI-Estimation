@@ -8,11 +8,14 @@ import {
   polymerMasterSchema,
   sensorMasterSchema,
 } from "@/lib/validation";
+import { requireApiSession } from "@/lib/auth";
 
 export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ entity: string; id: string }> }
-) {
+ ) {
+  const auth = await requireApiSession(req, ["OWNER"]);
+  if (auth.response) return auth.response;
   try {
     const { entity, id } = await context.params;
     const body = await req.json();
@@ -115,9 +118,11 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ entity: string; id: string }> }
 ) {
+  const auth = await requireApiSession(req, ["OWNER"]);
+  if (auth.response) return auth.response;
   try {
     const { entity, id } = await context.params;
 

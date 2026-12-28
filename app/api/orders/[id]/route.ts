@@ -4,11 +4,14 @@ import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-da
 import { prisma } from "@/lib/prisma";
 import type { OverridesMap } from "@/lib/types";
 import { greenhouseOrderSchema } from "@/lib/validation";
+import { requireApiSession } from "@/lib/auth";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiSession(req);
+  if (auth.response) return auth.response;
   try {
     const { id } = await context.params;
     const order = await prisma.greenhouseOrder.findUnique({
@@ -33,6 +36,8 @@ export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiSession(req);
+  if (auth.response) return auth.response;
   try {
     const { id } = await context.params;
     const existing = await prisma.greenhouseOrder.findUnique({ where: { id } });
@@ -232,9 +237,11 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiSession(req, ["OWNER"]);
+  if (auth.response) return auth.response;
   try {
     const { id } = await context.params;
     await prisma.greenhouseOrder.delete({ where: { id } });

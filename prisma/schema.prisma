@@ -213,3 +213,136 @@ model OrderVisual {
   isSelected Boolean         @default(false)
   createdAt  DateTime        @default(now())
 }
+ 
+// AAGAMI Engineering System — versioned pricing and approval records.
+model GovernmentRate {
+  id              String   @id @default(cuid())
+  itemCode        String
+  specification   String
+  unit            String
+  rateNPR         Float
+  district        String
+  fiscalYear      String
+  sourceDocument  String
+  sourceReference String?
+  effectiveDate   DateTime
+  verified        Boolean  @default(false)
+  verifiedBy      String?
+  verifiedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([itemCode, district, fiscalYear, verified])
+  @@index([district, fiscalYear])
+}
+
+model MarketRate {
+  id                 String   @id @default(cuid())
+  itemCode           String
+  specification      String
+  unit               String
+  rateNPR            Float
+  supplierName       String
+  supplierLocation   String
+  quoteDate          DateTime
+  validUntil         DateTime?
+  vatIncluded        Boolean  @default(false)
+  transportIncluded  Boolean  @default(false)
+  sourceReference    String?
+  verified           Boolean  @default(false)
+  verifiedBy         String?
+  verifiedAt         DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([itemCode, quoteDate, verified])
+  @@index([supplierName, quoteDate])
+}
+
+model EngineeringDesignProfile {
+  id                  String   @id @default(cuid())
+  profileCode         String
+  version             String
+  name                String
+  greenhouseType      String
+  description         String?
+  configurationJson   String
+  calculationRulesJson String
+  sourceReferencesJson String
+  status              String   @default("DRAFT") // DRAFT | IN_REVIEW | PUBLISHED | RETIRED
+  createdBy           String
+  reviewedBy          String?
+  reviewedAt          DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([profileCode, version])
+  @@index([greenhouseType, status])
+}
+
+model EngineeringEstimateSnapshot {
+  id                  String   @id @default(cuid())
+  projectId           String
+  revision            Int
+  status              String   @default("CALCULATED") // CALCULATED | UNDER_REVIEW | REVISION_REQUIRED | APPROVED | FINAL_ISSUED
+  district            String
+  fiscalYear          String
+  rateMode            String
+  profileId           String
+  profileVersion      String
+  language            String
+  documentType        String
+  inputsJson          String
+  calculationJson     String
+  boqJson             String
+  pricingSnapshotJson String
+  costSummaryJson     String
+  createdBy           String
+  approvedBy          String?
+  approvedAt          DateTime?
+  issuedAt            DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([projectId, revision])
+  @@index([projectId, status])
+}
+
+model EngineeringReview {
+  id                 String   @id @default(cuid())
+  projectId          String
+  revision           Int
+  reviewerAccount    String
+  decision           String   // APPROVED | REVISION_REQUIRED | REJECTED
+  checklistJson      String
+  comments           String?
+  revisionReference  String
+  reviewedAt         DateTime @default(now())
+
+  @@unique([projectId, revision, reviewerAccount])
+  @@index([projectId, reviewedAt])
+}
+
+model UserAccount {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  role         String
+  passwordHash String
+  active       Boolean  @default(true)
+  devices      AuthorizedDevice[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AuthorizedDevice {
+  deviceId   String   @id
+  userId     String
+  user       UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceName String
+  slot       Int      @unique
+  lastSeenAt DateTime @default(now())
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+  @@index([userId, revokedAt])
+  @@index([revokedAt])
+}

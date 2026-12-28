@@ -9,6 +9,7 @@ import { computeStructuralGeometry } from "@/lib/calculator";
 import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-data";
 import { prisma } from "@/lib/prisma";
 import type { RoofShape } from "@/lib/types";
+import { requireApiSession } from "@/lib/auth";
 
 async function tryGeminiImagen(prompt: string): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -78,6 +79,8 @@ async function tryOpenAiImages(prompt: string): Promise<string | null> {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiSession(req);
+  if (auth.response) return auth.response;
   try {
     const body = await req.json();
     const orderId = String(body.orderId || "").trim();

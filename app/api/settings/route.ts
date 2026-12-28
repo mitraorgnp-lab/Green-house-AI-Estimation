@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { companySettingsSchema } from "@/lib/validation";
+import { requireApiSession } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireApiSession(req);
+  if (auth.response) return auth.response;
   try {
     const settings =
       (await prisma.companySettings.findUnique({ where: { id: "default" } })) ??
@@ -15,6 +18,8 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  const auth = await requireApiSession(req, ["OWNER"]);
+  if (auth.response) return auth.response;
   try {
     const body = await req.json();
     const parsed = companySettingsSchema.safeParse(body);
