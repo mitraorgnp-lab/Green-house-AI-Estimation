@@ -4,6 +4,7 @@ import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-da
 import { prisma } from "@/lib/prisma";
 import type { OverridesMap } from "@/lib/types";
 import { greenhouseOrderSchema } from "@/lib/validation";
+import { requireApiSession } from "@/lib/auth";
 
 export async function GET(
   _req: NextRequest,
