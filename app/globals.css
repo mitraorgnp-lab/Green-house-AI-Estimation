@@ -101,6 +101,9 @@ html {
   to { transform: scale(1.07) translate3d(.35%, -1%, 0); }
 }
 
+
+.aagami-slide-image { animation: aagami-slide-in 700ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes aagami-slide-in { from { opacity: .55; transform: translateX(18px) scale(1.015); } to { opacity: 1; transform: translateX(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .public-scroll-progress { transition: none; }
@@ -124,6 +127,6 @@ html {
 .automation-flow-line::after { content: ""; display: block; width: 14%; height: 1px; background: #c6e6a3; animation: irrigation-flow 3.5s linear infinite; }
 @keyframes irrigation-flow { from { transform: translateX(0); } to { transform: translateX(620%); } }
 @media (prefers-reduced-motion: reduce) {
-  .public-reveal.reveal-ready.is-visible,.automation-flow-line::after,#home .public-hero-drift { animation: none; }
+  .public-reveal.reveal-ready.is-visible,.automation-flow-line::after,#home .public-hero-drift,.aagami-slide-image { animation: none; }
   .public-reveal.reveal-ready { opacity: 1; transform: none; }
 }
