@@ -145,7 +145,7 @@ export function PublicWebsite() {
   const ids = ["about", "services", "products", "projects", "contact"];
 
   return (
-    <div ref={siteRef} className="relative left-1/2 -ml-[50vw] -mt-6 -mb-6 w-screen min-h-screen bg-[#f8f7f1] text-[#173b2b]">
+    <div ref={siteRef} className="relative left-1/2 -translate-x-1/2 -mt-6 -mb-6 w-full min-h-screen bg-[#f8f7f1] text-[#173b2b]">
       <div ref={progressRef} aria-hidden="true" className="public-scroll-progress pointer-events-none fixed left-0 top-0 z-[60] h-[3px] w-full origin-left scale-x-0 bg-[#d9754b]" />
       <div className="bg-[#163f2d] px-5 py-2 text-center text-xs font-medium tracking-wide text-white/90 sm:text-sm">
         <span>Birauta, Pokhara-17, Kaski</span><span className="mx-3 text-[#a8c58c]">•</span>
