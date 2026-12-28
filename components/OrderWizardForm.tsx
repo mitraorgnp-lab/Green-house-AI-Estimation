@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,6 +18,11 @@ import {
   FIELD_ENGINEERING_PROFILES,
   MAX_COLUMN_SPACING_M,
 } from "@/lib/calculator";
+import {
+  createLocalOrderFromForm,
+  loadLocalCatalog,
+  updateLocalOrderFromForm,
+} from "@/lib/local-store";
 import {
   bighaKatthaToSqm,
   formatNPR,
@@ -43,6 +48,7 @@ interface OrderWizardFormProps {
   mode?: "create" | "edit";
   orderId?: string;
   initialValues?: Partial<GreenhouseOrderFormValues>;
+  databaseConnected?: boolean;
 }
 
 const STEPS = [
@@ -105,15 +111,22 @@ function findDefaultPipeId(
 }
 
 export function OrderWizardForm({
-  catalog,
+  catalog: initialCatalog,
   mode = "create",
   orderId,
   initialValues,
+  databaseConnected = true,
 }: OrderWizardFormProps) {
   const router = useRouter();
+  const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
   const [activeStep, setActiveStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (databaseConnected) return;
+    setCatalog(loadLocalCatalog(initialCatalog));
+  }, [databaseConnected, initialCatalog]);
 
   // Land area converter helper
   const [showLandHelper, setShowLandHelper] = useState(false);
@@ -135,7 +148,7 @@ export function OrderWizardForm({
       clientPanNo: initialValues?.clientPanNo ?? "",
       clientPhone: initialValues?.clientPhone ?? "",
       clientAddress: initialValues?.clientAddress ?? "",
-      clientDistrict: initialValues?.clientDistrict ?? "Kavrepalanchok",
+      clientDistrict: initialValues?.clientDistrict ?? "Kaski",
       orderDate: initialValues?.orderDate ?? todayIso,
       validityDays:
         initialValues?.validityDays ?? catalog.settings.defaultQuotationValidityDays,
@@ -337,6 +350,18 @@ export function OrderWizardForm({
     setSubmitting(true);
     setSubmitError(null);
     try {
+      if (!databaseConnected) {
+        const saved =
+          mode === "edit" && orderId
+            ? updateLocalOrderFromForm(orderId, data, catalog)
+            : createLocalOrderFromForm(data, catalog);
+        if (!saved) {
+          throw new Error("Could not locate quotation in local workspace");
+        }
+        router.push(`/orders/${saved.id}`);
+        return;
+      }
+
       const url = mode === "edit" && orderId ? `/api/orders/${orderId}` : "/api/orders";
       const method = mode === "edit" && orderId ? "PUT" : "POST";
 

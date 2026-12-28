@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 import { buildGreenhouseVisualPrompt, type VisualViewType } from "@/lib/ai-visuals";
 import { buildOrderBoqCsv } from "@/lib/csv-export";
+import {
+  addLocalOrderVisual,
+  loadLocalCatalog,
+  patchLocalOrder,
+} from "@/lib/local-store";
 import { formatNPR, sqmToKatthaString, sqmToRopaniAanaString } from "@/lib/nepal-format";
 import type {
   CompanySettingsDTO,
@@ -77,6 +82,7 @@ interface OrderDetailViewProps {
   initialSummary: EstimateSummary;
   initialOverrides: OverridesMap;
   initialVisuals: OrderVisualDTO[];
+  databaseConnected?: boolean;
 }
 
 type OutputTab = "bill" | "blueprint" | "ai-visuals";
@@ -107,6 +113,7 @@ export function OrderDetailView({
   initialSummary,
   initialOverrides,
   initialVisuals,
+  databaseConnected = true,
 }: OrderDetailViewProps) {
   const [order, setOrder] = useState(initialOrder);
   const [activeTab, setActiveTab] = useState<OutputTab>("bill");
@@ -171,6 +178,39 @@ export function OrderDetailView({
   const applyQuickPatch = async (payload: Record<string, unknown>, message: string) => {
     setSavingPatch(true);
     try {
+      if (!databaseConnected) {
+        const updated = patchLocalOrder(
+          order.id,
+          {
+            status: payload.status as "Draft" | "Quoted" | "Approved" | undefined,
+            vatEnabled:
+              typeof payload.vatEnabled === "boolean" ? payload.vatEnabled : undefined,
+            overrides: payload.overrides as OverridesMap | undefined,
+            selectedVisualId:
+              payload.selectedVisualId !== undefined
+                ? (payload.selectedVisualId as string | null)
+                : undefined,
+          },
+          loadLocalCatalog()
+        );
+        if (!updated) throw new Error("Local update failed");
+        setOrder((prev) => ({
+          ...prev,
+          status: updated.status,
+          vatEnabled: updated.vatEnabled,
+          selectedVisualId: updated.selectedVisualId,
+        }));
+        setStructureBoq(updated.structureBoq);
+        setCoveringBoq(updated.coveringBoq);
+        setDripBoq(updated.dripBoq);
+        setSummary(updated.summary);
+        setOverrides(updated.overrides);
+        setDraftOverrides(updated.overrides);
+        setVisuals(updated.visuals);
+        notify(message);
+        return;
+      }
+
       const res = await fetch(`/api/orders/${order.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -281,14 +321,49 @@ export function OrderDetailView({
           orderId: order.id,
           viewType,
           customPrompt: liveAiPrompt,
+          stateless: !databaseConnected,
+          orderSpec: !databaseConnected
+            ? {
+                quoteNumber: order.quoteNumber,
+                clientName: order.clientName,
+                clientDistrict: order.clientDistrict,
+                fieldType: order.fieldType,
+                lengthM: order.lengthM,
+                widthM: order.widthM,
+                areaSqm: order.areaSqm,
+                gutterHeightM: order.gutterHeightM,
+                ridgeHeightM: order.ridgeHeightM,
+                roofShape: order.roofShape,
+                columnSpacingM: geometry.effectiveBaySpacingM,
+                numBaysLength: geometry.numBaysLength,
+                numSpansWidth: geometry.numSpansWidth,
+                pipeMaterialType: order.pipeMaterialType,
+                polymerName: order.polymerName,
+                meshName: order.meshName,
+                includeDrip: order.includeDrip,
+                numDripBeds: geometry.numDripBeds,
+                dripLinesPerBed: order.dripLinesPerBed,
+                viewType,
+              }
+            : undefined,
         }),
       });
       if (!res.ok) throw new Error("Visual generation failed");
       const json = await res.json();
       const newVis: OrderVisualDTO = json.visual;
-      setVisuals((prev) => [newVis, ...prev]);
-      if (newVis.isSelected) {
-        setOrder((prev) => ({ ...prev, selectedVisualId: newVis.id }));
+      if (!databaseConnected) {
+        const updated = addLocalOrderVisual(order.id, newVis, loadLocalCatalog());
+        if (updated) {
+          setVisuals(updated.visuals);
+          setOrder((prev) => ({ ...prev, selectedVisualId: updated.selectedVisualId }));
+        } else {
+          setVisuals((prev) => [newVis, ...prev]);
+        }
+      } else {
+        setVisuals((prev) => [newVis, ...prev]);
+        if (newVis.isSelected) {
+          setOrder((prev) => ({ ...prev, selectedVisualId: newVis.id }));
+        }
       }
       notify(
         json.usedFallback

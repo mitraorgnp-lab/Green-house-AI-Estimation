@@ -90,6 +90,48 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "orderId is required" }, { status: 400 });
     }
 
+    // Support stateless / local browser workspace mode without DB lookup
+    if (body.stateless && body.orderSpec) {
+      const spec: VisualSpecInput = {
+        ...body.orderSpec,
+        viewType,
+      };
+      const prompt = body.customPrompt?.trim()
+        ? String(body.customPrompt).trim()
+        : buildGreenhouseVisualPrompt(spec);
+
+      let imageUrl: string | null = await tryGeminiImagen(prompt);
+      let provider = "architectural-fallback";
+      if (imageUrl) {
+        provider = "gemini-imagen";
+      } else {
+        imageUrl = await tryOpenAiImages(prompt);
+        if (imageUrl) {
+          provider = "openai-images";
+        } else {
+          imageUrl = generateParametricArchitecturalRenderSvg(spec);
+          provider = "architectural-fallback";
+        }
+      }
+
+      return NextResponse.json(
+        {
+          visual: {
+            id: `local-vis-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            orderId,
+            prompt,
+            imageUrl,
+            provider,
+            viewType,
+            isSelected: true,
+            createdAt: new Date().toISOString(),
+          },
+          usedFallback: provider === "architectural-fallback",
+        },
+        { status: 201 }
+      );
+    }
+
     const order = await prisma.greenhouseOrder.findUnique({
       where: { id: orderId },
       include: { visuals: true },

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DEFAULT_AGENT_CATALOG } from "@/lib/default-agent-catalog";
 import { getMasterCatalog } from "@/lib/master-data";
 
 export async function GET() {
@@ -6,10 +7,7 @@ export async function GET() {
     const catalog = await getMasterCatalog();
     return NextResponse.json(catalog);
   } catch (error) {
-    console.error("GET /api/master-data error:", error);
-    return NextResponse.json(
-      { error: "Failed to load master catalog" },
-      { status: 500 }
-    );
+    console.warn("GET /api/master-data falling back to default catalog:", error);
+    return NextResponse.json(DEFAULT_AGENT_CATALOG);
   }
 }

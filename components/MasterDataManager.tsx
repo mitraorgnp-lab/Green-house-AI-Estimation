@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { CheckCircle2, Edit3, Plus, Save, Trash2, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { CheckCircle2, Edit3, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { loadLocalCatalog, resetLocalCatalog, saveLocalCatalog } from "@/lib/local-store";
 import { formatNPR } from "@/lib/nepal-format";
 import type {
   AccessoryMasterDTO,
@@ -25,6 +26,7 @@ type MasterTab =
 
 interface MasterDataManagerProps {
   initialCatalog: MasterCatalog;
+  databaseConnected?: boolean;
 }
 
 const inputCls =
@@ -32,7 +34,10 @@ const inputCls =
 
 const labelCls = "block text-sm font-bold text-[#2c4234] mb-1.5";
 
-export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
+export function MasterDataManager({
+  initialCatalog,
+  databaseConnected = true,
+}: MasterDataManagerProps) {
   const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
   const [activeTab, setActiveTab] = useState<MasterTab>("pipes");
   const [pipeFilter, setPipeFilter] = useState<"ALL" | "GI Pipe" | "MS Pipe">("ALL");
@@ -49,6 +54,13 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
   const [settingsForm, setSettingsForm] = useState<CompanySettingsDTO>(
     initialCatalog.settings
   );
+
+  useEffect(() => {
+    if (databaseConnected) return;
+    const localCat = loadLocalCatalog(initialCatalog);
+    setCatalog(localCat);
+    setSettingsForm(localCat.settings);
+  }, [databaseConnected, initialCatalog]);
 
   const notify = (type: "success" | "error", text: string) => {
     setToast({ type, text });
@@ -152,6 +164,52 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
     if (!modalEntity) return;
     setBusy(true);
     try {
+      if (!databaseConnected) {
+        const numericKeys = new Set([
+          "outerDiameterMm",
+          "thicknessMm",
+          "standardLengthM",
+          "weightPerMeterKg",
+          "rateNPR",
+          "specValue",
+          "thicknessMicron",
+          "rollWidthM",
+          "ratePerSqmNPR",
+          "warrantyYears",
+          "formulaMultiplier",
+        ]);
+        const normalized: Record<string, unknown> = { isActive: true };
+        Object.entries(formState).forEach(([k, v]) => {
+          normalized[k] = numericKeys.has(k) ? Number(v) || 0 : v;
+        });
+        if (modalEntity === "polymers") {
+          normalized.thicknessMicron = Number(normalized.specValue ?? normalized.thicknessMicron ?? 200);
+        }
+        const itemId =
+          editingId || `local-${modalEntity}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const record = { ...normalized, id: itemId };
+
+        const currentList = (catalog[modalEntity] ?? []) as Array<{ id: string }>;
+        const nextList = editingId
+          ? currentList.map((item) => (item.id === editingId ? record : item))
+          : [...currentList, record];
+
+        const nextCatalog: MasterCatalog = {
+          ...catalog,
+          [modalEntity]: nextList,
+        };
+        setCatalog(nextCatalog);
+        saveLocalCatalog(nextCatalog);
+        setModalEntity(null);
+        notify(
+          "success",
+          editingId
+            ? "Rate updated and synced across Estimator & BOQ."
+            : "New item added to catalogue."
+        );
+        return;
+      }
+
       const url = editingId
         ? `/api/master-data/${modalEntity}/${editingId}`
         : `/api/master-data/${modalEntity}`;
@@ -189,6 +247,18 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
     if (!confirm(`Delete "${name}" from Material Master?`)) return;
     setBusy(true);
     try {
+      if (!databaseConnected) {
+        const currentList = (catalog[entity] ?? []) as Array<{ id: string }>;
+        const nextCatalog: MasterCatalog = {
+          ...catalog,
+          [entity]: currentList.filter((item) => item.id !== id),
+        };
+        setCatalog(nextCatalog);
+        saveLocalCatalog(nextCatalog);
+        notify("success", `Removed "${name}".`);
+        return;
+      }
+
       const res = await fetch(`/api/master-data/${entity}/${id}`, {
         method: "DELETE",
       });
@@ -206,6 +276,20 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
     e.preventDefault();
     setBusy(true);
     try {
+      if (!databaseConnected) {
+        const nextCatalog: MasterCatalog = {
+          ...catalog,
+          settings: settingsForm,
+        };
+        setCatalog(nextCatalog);
+        saveLocalCatalog(nextCatalog);
+        notify(
+          "success",
+          "Company profile, Agent defaults, and VAT settings saved."
+        );
+        return;
+      }
+
       const res = await fetch("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -222,6 +306,14 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleResetDefaults = () => {
+    if (!confirm("Reset all browser-saved rates back to Aagami default Nepal rates?")) return;
+    const defaults = resetLocalCatalog();
+    setCatalog(defaults);
+    setSettingsForm(defaults.settings);
+    notify("success", "Restored Aagami default Nepal material rates.");
   };
 
   const tabs: Array<{ id: MasterTab; label: string; count?: number }> = [
@@ -255,17 +347,37 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
           </p>
         </div>
 
-        {activeTab !== "settings" && (
-          <button
-            type="button"
-            onClick={() => openAddModal(activeTab)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white shadow-md shadow-[#153d2b]/10 transition hover:-translate-y-0.5 hover:bg-[#287a50]"
-          >
-            <Plus className="h-4 w-4" />
-            Add Item
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {!databaseConnected && (
+            <button
+              type="button"
+              onClick={handleResetDefaults}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#c7d3c4] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5947] transition hover:bg-[#f1f5ed]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Defaults
+            </button>
+          )}
+          {activeTab !== "settings" && (
+            <button
+              type="button"
+              onClick={() => openAddModal(activeTab)}
+              className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white shadow-md shadow-[#153d2b]/10 transition hover:-translate-y-0.5 hover:bg-[#287a50]"
+            >
+              <Plus className="h-4 w-4" />
+              Add Item
+            </button>
+          )}
+        </div>
       </div>
+
+      {!databaseConnected && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#cfe0cd] bg-[#eff5ec] px-5 py-3 text-sm text-[#244b32]">
+          <span>
+            <strong>Live Nepal Rate Catalogue Active:</strong> All edits, custom prices, and VAT defaults save directly in this browser and apply immediately across <strong>Estimation Agent</strong> and <strong>Full BOQ</strong>.
+          </span>
+        </div>
+      )}
 
       {/* Toast */}
       {toast && (

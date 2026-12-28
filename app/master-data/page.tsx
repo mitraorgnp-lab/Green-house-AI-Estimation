@@ -1,6 +1,6 @@
 import { getMasterCatalog } from "@/lib/master-data";
+import { DEFAULT_AGENT_CATALOG } from "@/lib/default-agent-catalog";
 import { MasterDataManager } from "@/components/MasterDataManager";
-import { PrototypeNotice } from "@/components/PrototypeNotice";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 
 export const dynamic = "force-dynamic";
@@ -8,18 +8,35 @@ export const dynamic = "force-dynamic";
 export default async function MasterDataPage() {
   try {
     const catalog = await getMasterCatalog();
+    const hydratedCatalog = {
+      ...catalog,
+      pipes: catalog.pipes.length > 0 ? catalog.pipes : DEFAULT_AGENT_CATALOG.pipes,
+      polymers:
+        catalog.polymers.length > 0 ? catalog.polymers : DEFAULT_AGENT_CATALOG.polymers,
+      meshes: catalog.meshes.length > 0 ? catalog.meshes : DEFAULT_AGENT_CATALOG.meshes,
+      accessories:
+        catalog.accessories.length > 0
+          ? catalog.accessories
+          : DEFAULT_AGENT_CATALOG.accessories,
+      drips: catalog.drips.length > 0 ? catalog.drips : DEFAULT_AGENT_CATALOG.drips,
+      sensors:
+        catalog.sensors && catalog.sensors.length > 0
+          ? catalog.sensors
+          : DEFAULT_AGENT_CATALOG.sensors,
+    };
     return (
       <WorkspaceShell>
-        <MasterDataManager initialCatalog={catalog} />
+        <MasterDataManager initialCatalog={hydratedCatalog} databaseConnected />
       </WorkspaceShell>
     );
   } catch (error) {
-    console.error("Master data unavailable in prototype:", error);
+    console.warn("Master data running with default local catalog:", error);
     return (
       <WorkspaceShell>
-        <PrototypeNotice title="Material catalogue is not connected yet">
-          GI/MS pipe, greenhouse film, insect net, accessories and irrigation rates will appear here after the database catalogue is configured and verified.
-        </PrototypeNotice>
+        <MasterDataManager
+          initialCatalog={DEFAULT_AGENT_CATALOG}
+          databaseConnected={false}
+        />
       </WorkspaceShell>
     );
   }

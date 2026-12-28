@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -10,6 +10,11 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react";
+import {
+  deleteLocalOrder,
+  loadLocalCatalog,
+  loadLocalOrders,
+} from "@/lib/local-store";
 import { formatNPR, sqmToRopaniAanaString } from "@/lib/nepal-format";
 
 export interface DashboardOrderRow {
@@ -58,6 +63,37 @@ export function OrdersDashboard({
   >("All");
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (databaseAvailable) return;
+    const cat = loadLocalCatalog();
+    const localOrders = loadLocalOrders(cat);
+    setOrders(
+      localOrders.map((o) => ({
+        id: o.id,
+        quoteNumber: o.quoteNumber,
+        status: o.status,
+        clientName: o.clientName,
+        clientPanNo: o.clientPanNo,
+        clientPhone: o.clientPhone,
+        clientAddress: o.clientAddress,
+        clientDistrict: o.clientDistrict,
+        orderDate: o.orderDate,
+        fieldType: o.fieldType,
+        lengthM: o.lengthM,
+        widthM: o.widthM,
+        areaSqm: o.areaSqm,
+        roofShape: o.roofShape,
+        columnSpacingM: o.columnSpacingM,
+        pipeMaterialType: o.pipeMaterialType,
+        includeDrip: o.includeDrip,
+        vatEnabled: o.vatEnabled,
+        grandTotalNPR: o.summary.grandTotalNPR,
+        costPerSqmNPR: o.summary.costPerSqmNPR,
+        visualCount: o.visuals.length,
+      }))
+    );
+  }, [databaseAvailable]);
+
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
     return orders.filter((o) => {
@@ -103,6 +139,11 @@ export function OrdersDashboard({
     }
     setDeletingId(order.id);
     try {
+      if (!databaseAvailable) {
+        deleteLocalOrder(order.id);
+        setOrders((prev) => prev.filter((item) => item.id !== order.id));
+        return;
+      }
       const res = await fetch(`/api/orders/${order.id}`, { method: "DELETE" });
       if (res.ok) {
         setOrders((prev) => prev.filter((item) => item.id !== order.id));
@@ -117,14 +158,9 @@ export function OrdersDashboard({
       {!databaseAvailable && (
         <section
           role="status"
-          className="rounded-[1.5rem] border border-[#e3d2a3] bg-[#fbf6e7] px-6 py-4 text-sm text-[#5b4a24]"
+          className="rounded-2xl border border-[#cfe0cd] bg-[#eff5ec] px-5 py-3.5 text-sm text-[#244b32]"
         >
-          <p className="font-bold text-[#153d2b]">
-            Preview mode — database connection pending
-          </p>
-          <p className="mt-1 leading-6">
-            Customer records, material rates, and quotation saving will become active once the database is connected.
-          </p>
+          <strong>Live Browser Workspace:</strong> Sample Nepal quotations and any new BOQs you create are saved in this browser and ready to edit, export to CSV, or print as official paper bills.
         </section>
       )}
 

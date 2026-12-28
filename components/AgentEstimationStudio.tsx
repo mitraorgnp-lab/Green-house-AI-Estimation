@@ -17,6 +17,7 @@ import {
   type AgentTopShape,
   type SelectedSensorQty,
 } from "@/lib/agent-calculator";
+import { loadLocalCatalog, saveLocalCatalog } from "@/lib/local-store";
 import {
   formatNPR,
   NEPAL_DISTRICTS,
@@ -35,8 +36,6 @@ const inputCls =
   "w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none";
 
 const labelCls = "block text-sm font-bold text-[#2c4234] mb-1.5";
-
-const LOCAL_RATES_KEY = "aagami_agent_admin_rates_v2";
 
 function PanBoxes({ pan }: { pan?: string }) {
   const digits = (pan || "").trim().slice(0, 9).padEnd(9, " ").split("");
@@ -67,24 +66,8 @@ export function AgentEstimationStudio({
 
   useEffect(() => {
     if (databaseConnected) return;
-    try {
-      const saved = localStorage.getItem(LOCAL_RATES_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.settings) {
-          setCatalog((prev) => ({
-            ...prev,
-            polymers: parsed.polymers ?? prev.polymers,
-            meshes: parsed.meshes ?? prev.meshes,
-            sensors: parsed.sensors ?? prev.sensors,
-            settings: { ...prev.settings, ...parsed.settings },
-          }));
-        }
-      }
-    } catch {
-      // ignore invalid storage
-    }
-  }, [databaseConnected]);
+    setCatalog(loadLocalCatalog(initialCatalog));
+  }, [databaseConnected, initialCatalog]);
 
   // Customer & Site Details (Practical for immediate field paper bill)
   const [customerName, setCustomerName] = useState("");
@@ -260,7 +243,7 @@ export function AgentEstimationStudio({
           body: JSON.stringify(catalog.settings),
         });
       } else {
-        localStorage.setItem(LOCAL_RATES_KEY, JSON.stringify(catalog));
+        saveLocalCatalog(catalog);
       }
       setAdminToast("Default admin rates updated.");
       setTimeout(() => setAdminToast(null), 3000);
