@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - aagami/phase-1-foundation
+      - aagami/engineering-estimation-v1
   pull_request:
     branches:
       - aagami/phase-1-foundation

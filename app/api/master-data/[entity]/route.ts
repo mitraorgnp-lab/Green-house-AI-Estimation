@@ -7,11 +7,14 @@ import {
   pipeMasterSchema,
   polymerMasterSchema,
 } from "@/lib/validation";
+import { requireApiSession } from "@/lib/auth";
 
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ entity: string }> }
-) {
+ ) {
+  const auth = await requireApiSession(req, ["OWNER"]);
+  if (auth.response) return auth.response;
   try {
     const { entity } = await context.params;
     const body = await req.json();
