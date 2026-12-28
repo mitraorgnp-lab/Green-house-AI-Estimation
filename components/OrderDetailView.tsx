@@ -369,6 +369,13 @@ export function OrderDetailView({
             <Wrench className="h-3.5 w-3.5" />
             Edit Specs
           </Link>
+          <Link
+            href={`/orders/${order.id}/report`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Engineering Report
+          </Link>
 
           <button
             type="button"
