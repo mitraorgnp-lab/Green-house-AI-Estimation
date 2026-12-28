@@ -29,6 +29,8 @@ const copy = {
     aboutEyebrow: "ROOTED IN NEPAL",
     aboutTitle: "Practical growing systems, built around your farm.",
     about: "Aagami Agriculture Suppliers helps growers plan protected cultivation, select the right materials and bring their growing space to life. From the first conversation to installation, our team works with your site, crop and budget in mind.",
+    aboutReach: "Based in Pokhara, Aagami works across Gandaki Province and throughout Nepal, helping farmers access practical technology that can improve production and productivity. The organization has worked on more than 500 projects and alongside over 1,000 farmers, in collaboration with agricultural communities, farmer groups, agriculture companies and BRC companies. It also helps connect public agencies with farmers. Examples include greenhouse and polyhouse systems, irrigation and other useful farm technologies.",
+    projectsStat: "Projects", farmersStat: "Farmers connected",
     founder: "Nirmal Shrestha · Founder",
     founderStory: "After seven years working in agriculture in Israel, Nirmal returned to Nepal to help farmers choose practical growing systems for local conditions.",
     founderLabel: "A farmer-first approach",
@@ -63,6 +65,8 @@ const copy = {
     aboutEyebrow: "नेपालमै आधारित",
     aboutTitle: "तपाईंको खेत सुहाउँदो खेती प्रणाली।",
     about: "आगामी एग्रीकल्चर सप्लायर्सले संरक्षित खेतीको योजना, उपयुक्त सामग्री छनोट र खेती संरचना जडानमा सहयोग गर्छ। सुरुको छलफलदेखि जडानसम्म, तपाईंको ठाउँ, बाली र बजेटलाई ध्यानमा राखेर काम गर्छौं।",
+    aboutReach: "पोखरामा आधारित आगामी एग्रीकल्चरले गण्डकी प्रदेशसँगै नेपालभर काम गर्छ। किसानलाई व्यावहारिक कृषि प्रविधिमा पहुँच दिएर उत्पादन र उत्पादकत्व बढाउन सहयोग गर्नु यसको उद्देश्य हो। संस्थाले ५०० भन्दा बढी परियोजनामा काम गर्दै १,००० भन्दा बढी किसानसँग जोडिएको छ। कृषि समुदाय, किसान समूह, कृषि कम्पनी र बीरेसी (BRC) कम्पनीहरूसँग सहकार्य गर्नुका साथै राज्य निकाय र किसानबीच समन्वयमा पनि भूमिका खेल्छ। हरितगृह तथा पोलिहाउस, सिँचाइ र अन्य उपयोगी कृषि प्रविधि यसका कामका उदाहरण हुन्।",
+    projectsStat: "परियोजना", farmersStat: "जोडिएका किसान",
     founder: "निर्मल श्रेष्ठ · संस्थापक",
     founderStory: "इजरायलको कृषिमा सात वर्ष काम गरेपछि निर्मल नेपाल फर्किएर स्थानीय अवस्थालाई सुहाउने व्यावहारिक खेती प्रणाली छनोट गर्न किसानलाई सहयोग गर्दैछन्।",
     founderLabel: "किसानलाई केन्द्रमा राख्ने सोच",
@@ -293,6 +297,8 @@ export function PublicWebsite() {
             <p className="text-xs font-bold uppercase tracking-[.22em] text-[#d9754b]">{t.aboutEyebrow}</p>
             <h2 className="mt-5 text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-5xl">{t.aboutTitle}</h2>
             <p className="mt-6 text-base leading-8 text-[#617061]">{t.about}</p>
+            <p className="mt-4 text-sm leading-7 text-[#617061]">{t.aboutReach}</p>
+            <div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-2xl border border-[#173b2b]/10 bg-white/75 p-4"><strong className="block text-2xl font-semibold text-[#1d4d34]">500+</strong><span className="mt-1 block text-xs font-medium text-[#687569]">{t.projectsStat}</span></div><div className="rounded-2xl border border-[#173b2b]/10 bg-white/75 p-4"><strong className="block text-2xl font-semibold text-[#1d4d34]">1,000+</strong><span className="mt-1 block text-xs font-medium text-[#687569]">{t.farmersStat}</span></div></div>
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               {t.aboutPoints.map((x) => <p key={x} className="flex items-center gap-3 text-sm font-semibold"><span className="grid h-7 w-7 place-items-center rounded-full bg-[#dce9c7] text-[#28583c]"><Check size={14} /></span>{x}</p>)}
             </div>
