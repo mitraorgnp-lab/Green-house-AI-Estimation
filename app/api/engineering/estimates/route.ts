@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     if (!profile || profile.status !== "PUBLISHED") return NextResponse.json({ error: "A published, Engineer-reviewed design profile is required." }, { status: 422 });
     const lines = Array.isArray(body.quantityLines) ? body.quantityLines : [];
     if (!lines.length) return NextResponse.json({ error: "At least one BOQ quantity line is required." }, { status: 400 });
-    const codes = [...new Set(lines.map((line: { itemCode?: string }) => String(line.itemCode ?? "")))];
+    const codes: string[] = [...new Set<string>(lines.map((line: Record<string, unknown>) => String(line.itemCode ?? "")))];
     const [government, market] = await Promise.all([
       prisma.governmentRate.findMany({ where: { itemCode: { in: codes }, district: String(body.district), fiscalYear: String(body.fiscalYear), verified: true } }),
       prisma.marketRate.findMany({ where: { itemCode: { in: codes }, verified: true, OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] }, orderBy: { quoteDate: "desc" } }),

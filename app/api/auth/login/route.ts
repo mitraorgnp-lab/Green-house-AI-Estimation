@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
     } else {
       await prisma.authorizedDevice.update({ where: { deviceId }, data: { deviceName, lastSeenAt: new Date() } });
     }
+    if (!deviceId) throw new Error("Device enrollment did not return a device identifier.");
     const token = createSessionToken({ sub: account.id, username: account.username, role: account.role as "OWNER" | "ENGINEER", deviceId, exp: Math.floor(Date.now() / 1000) + 43200 });
     const response = NextResponse.json({ success: true, account: { username: account.username, role: account.role } });
     const secure = process.env.NODE_ENV === "production";
