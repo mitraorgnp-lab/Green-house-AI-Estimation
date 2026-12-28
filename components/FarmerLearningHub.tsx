@@ -15,11 +15,11 @@ type Item = {
 };
 
 const photo = {
-  film: "https://visitemywebsite.com/uploads/vcards/gallery/9425/aa-r1.jpg",
-  net: "https://visitemywebsite.com/uploads/vcards/gallery/9430/aa-r6.jpg",
-  drip: "https://visitemywebsite.com/uploads/vcards/gallery/9429/aa-r5.jpg",
-  nursery: "https://visitemywebsite.com/uploads/vcards/gallery/9428/aa-r4.jpg",
-  fogger: "https://visitemywebsite.com/uploads/vcards/gallery/9420/aa-pgh.jpg",
+  film: "https://images.unsplash.com/photo-1794645698982-d745155afb88?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
+  net: "https://images.unsplash.com/photo-1768435581673-d6e443af9ed6?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
+  drip: "https://images.unsplash.com/photo-1761839257946-4616bcfafec7?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
+  nursery: "https://images.unsplash.com/photo-1781371002846-cf105a5c678b?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
+  fogger: "https://images.unsplash.com/photo-1793622325445-29c75b25248e?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
 };
 
 const items: Item[] = [
@@ -133,7 +133,7 @@ export function FarmerLearningHub({ lang }: { lang: Lang }) {
     <section className="public-reveal px-5 py-16 sm:py-20">
       <div className="mx-auto grid max-w-7xl overflow-hidden rounded-[32px] bg-[#dce9c7] md:grid-cols-[.9fr_1.1fr]">
         <div className="flex flex-col justify-center p-7 sm:p-10 lg:p-14"><p className="aagami-kicker text-xs font-bold uppercase tracking-[.2em] text-[#a64f31]">{text.noteEyebrow}</p><h2 className="mt-4 text-3xl font-semibold leading-tight tracking-[-.035em] sm:text-4xl">{text.noteTitle}</h2><p className="mt-4 max-w-xl text-sm leading-7 text-[#536b55]">{text.noteBody}</p><a href="#contact" className="mt-7 inline-flex w-fit items-center gap-2 rounded-full bg-[#1b4b32] px-5 py-3 text-sm font-semibold text-white">{text.noteCta}<ArrowRight size={16}/></a></div>
-        <div className="relative min-h-[250px] overflow-hidden"><img src="https://images.unsplash.com/photo-1754976645463-df5faa0a385a?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1800" alt={n === 0 ? "फर्पिङ, नेपालको पहाडी खेत" : "Terraced farm in Pharping, Nepal"} className="absolute inset-0 h-full w-full object-cover" loading="lazy"/><div className="absolute inset-0 bg-gradient-to-r from-[#183f2d]/5 via-transparent to-[#183f2d]/25"/><a href="https://unsplash.com/photos/lush-green-rice-terraces-on-a-hillside-xYVnQ5xdWVE" target="_blank" rel="noreferrer" className="absolute bottom-3 right-4 rounded-full bg-[#102b1e]/75 px-3 py-1.5 text-[10px] text-white">{n === 0 ? "फर्पिङ, नेपाल · Sushanta Rokka / Unsplash" : "Pharping, Nepal · Sushanta Rokka / Unsplash"}</a></div>
+        <div className="relative min-h-[250px] overflow-hidden"><img src={photo.fogger} alt={n === 0 ? "हरितगृहभित्र बढ्दै गरेका तरकारी" : "Vegetables growing inside a plastic greenhouse"} className="absolute inset-0 h-full w-full object-cover" loading="lazy"/><div className="absolute inset-0 bg-gradient-to-r from-[#183f2d]/5 via-transparent to-[#183f2d]/25"/><a href="https://unsplash.com/photos/greenhouse-with-rows-of-vegetable-plants-nBfNk71Nkg4" target="_blank" rel="noreferrer" className="absolute bottom-3 right-4 rounded-full bg-[#102b1e]/75 px-3 py-1.5 text-[10px] text-white">{n === 0 ? "ग्रीनहाउस फोटो · Love Kellerman Taylor / Unsplash" : "Greenhouse photo · Love Kellerman Taylor / Unsplash"}</a></div>
       </div>
     </section>
 
