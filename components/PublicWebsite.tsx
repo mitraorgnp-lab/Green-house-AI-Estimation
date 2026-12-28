@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
 import { FarmerLearningHub } from "@/components/FarmerLearningHub";
 import {
@@ -142,7 +142,7 @@ function FloatingWhatsApp({ lang }: { lang: "en" | "ne" }) {
     return () => window.removeEventListener("resize", resize);
   }, []);
 
-  const move = (event: React.PointerEvent<HTMLAnchorElement>) => {
+  const move = (event: ReactPointerEvent<HTMLAnchorElement>) => {
     const start = dragStart.current;
     if (!start) return;
     if (Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y) > 5) didDrag.current = true;
