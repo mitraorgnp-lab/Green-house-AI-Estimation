@@ -298,3 +298,26 @@ model EngineeringReview {
   @@unique([projectId, revision, reviewerAccount])
   @@index([projectId, reviewedAt])
 }
+
+model UserAccount {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  role         String
+  passwordHash String
+  active       Boolean  @default(true)
+  devices      AuthorizedDevice[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AuthorizedDevice {
+  deviceId   String   @id
+  userId     String
+  user       UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceName String
+  lastSeenAt DateTime @default(now())
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+  @@index([userId, revokedAt])
+  @@index([revokedAt])
+}
