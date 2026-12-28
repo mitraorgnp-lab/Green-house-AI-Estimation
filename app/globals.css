@@ -104,6 +104,10 @@ html {
 
 .aagami-slide-image { animation: aagami-slide-in 700ms cubic-bezier(.2,.7,.2,1) both; }
 @keyframes aagami-slide-in { from { opacity: .55; transform: translateX(18px) scale(1.015); } to { opacity: 1; transform: translateX(0) scale(1); } }
+.aagami-slide-rise { animation-name: aagami-slide-rise; }
+.aagami-slide-zoom { animation-name: aagami-slide-zoom; }
+@keyframes aagami-slide-rise { from { opacity: .55; transform: translateY(22px) scale(1.02); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes aagami-slide-zoom { from { opacity: .5; transform: scale(1.07); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .public-scroll-progress { transition: none; }
