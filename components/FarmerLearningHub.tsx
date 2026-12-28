@@ -11,6 +11,8 @@ type Item = {
   summary: [string, string];
   details: [string[], string[]];
   image?: string;
+  imageCredit?: string;
+  imageCreditUrl?: string;
   icon: "film" | "net" | "drip" | "filter" | "fogger" | "sensor" | "pump";
 };
 
@@ -36,11 +38,11 @@ const items: Item[] = [
     ["कहाँ प्रयोग हुन्छ: छानिएको प्रकारका किरालाई रोक्न मिल्ने खुला भागमा।","फाइदा: बाली संरक्षणका अरू उपायसँगै किरालाई भौतिक रूपमा छेक्न सक्छ।","सीमा: मसिनो जालीले हावापास घटाउन सक्छ; जालीले मात्र किरा-मुक्त बालीको ग्यारेन्टी गर्दैन।","छनोटअघि: जालीको प्वाल लक्षित किरा, बाली र हावापाससँग मिलाउनुहोस्।","UV उपचार, सामग्री, सिलाइको बल र लिखित वारेन्टी पुष्टि गर्नुहोस्।"],
     ["Use: suitable openings where selected insects need to be excluded.","Benefit: can support physical pest exclusion alongside other crop-care practices.","Limit: fine mesh can reduce airflow; netting alone cannot guarantee pest-free crops.","Check: mesh opening against target pest, crop and ventilation needs.","Confirm UV treatment, material, seam strength and written warranty."]
   ]},
-  { id:"drip", category:"irrigation", icon:"drip", image:photo.drip, imageCredit:"Shixart1985 / Wikimedia Commons", imageCreditUrl:"https://commons.wikimedia.org/wiki/File:Drip_irrigation_system_installed_in_a_garden_for_efficient_water_management_during_summer.jpg", name:["थोपा पाइप र जोड्ने सामान","Drip line and fittings"], summary:["बालीको जरानजिक पानी पुर्‍याउने मिलाइएको पाइप प्रणाली।","A planned layout to deliver water close to crop roots."], details:[
+  { id:"drip", category:"irrigation", icon:"drip", image:photo.drip, imageCredit:"Nenad Stojković · CC BY 2.0", imageCreditUrl:"https://commons.wikimedia.org/wiki/File:Drip_irrigation_system_installed_in_a_garden_for_efficient_water_management_during_summer.jpg", name:["थोपा पाइप र जोड्ने सामान","Drip line and fittings"], summary:["बालीको जरानजिक पानी पुर्‍याउने मिलाइएको पाइप प्रणाली।","A planned layout to deliver water close to crop roots."], details:[
     ["कहाँ प्रयोग हुन्छ: मुख्य पाइप, सहायक पाइप र थोपा पाइपमार्फत बालीसम्म पानी पुर्‍याउन।","फाइदा: लक्षित ठाउँमा सिँचाइ र नियमित तालिका मिलाउन सजिलो हुन्छ।","सीमा: थोपा प्वाल थुनिन सक्छ; ढलान, दबाब र पानीको गुणस्तरले पानी बराबर पुग्ने कुरामा असर गर्छ।","छनोटअघि: प्वालको दूरी/बहाव, पाइप व्यास, दबाब, ढलान र फिल्टर मिलाउनुहोस्।","सामग्रीको ग्रेड, घाममा रहने अवस्था, भण्डारण र फेर्न मिल्ने भागबारे सोध्नुहोस्।"],
     ["Use: deliver water through mainlines, sub-mains and laterals to the crop.","Benefit: makes targeted watering and repeatable schedules easier to manage.","Limit: emitters can clog; slope, pressure and water quality affect uniformity.","Check: emitter spacing/flow, line diameter, pressure, slope and filter compatibility.","Ask about material grade, UV exposure, storage and replacement parts."]
   ]},
-  { id:"filter", category:"irrigation", icon:"filter", image:photo.filter, imageCredit:"Suresh Ezhuvanthala / Wikimedia Commons", imageCreditUrl:"https://commons.wikimedia.org/wiki/File:Fertigation.jpg", name:["सिँचाइ फिल्टर र फर्टिगेसन","Irrigation filter and fertigation"], summary:["पानी सफा गर्ने र घुलनशील पोषण पुर्‍याउने विकल्प।","Filtration and nutrient-delivery options for irrigation."], details:[
+  { id:"filter", category:"irrigation", icon:"filter", image:photo.filter, imageCredit:"Suresh Ezhuvanthala · CC BY-SA 4.0", imageCreditUrl:"https://commons.wikimedia.org/wiki/File:Fertigation.jpg", name:["सिँचाइ फिल्टर र फर्टिगेसन","Irrigation filter and fertigation"], summary:["पानी सफा गर्ने र घुलनशील पोषण पुर्‍याउने विकल्प।","Filtration and nutrient-delivery options for irrigation."], details:[
     ["कहाँ प्रयोग हुन्छ: थोपा प्रणालीमा कण घटाउन र मिल्ने सेटअपमा पानीसँग पोषण दिन।","फाइदा: ठीक आकार र सफाइ हुँदा थोपा पाइप चलाउन सहयोग गर्छ।","सीमा: फिल्टरले पानीका सबै समस्या हटाउँदैन; नियमित सफाइ र सही मात्रा चाहिन्छ।","छनोटअघि: पानीको स्रोत, फिल्टरको प्रकार/माप, बहाव र पोषण मिसाउने विधि जाँच्नुहोस्।","फिल्टर जाली, डिस्क, सिल र मर्मतका भाग फेर्न मिल्छन् कि सोध्नुहोस्।"],
     ["Use: reduce particles in drip systems and deliver soluble nutrients in compatible setups.","Benefit: correctly sized and cleaned filters support drip operation.","Limit: filtration does not fix every water issue; cleaning and correct dosing matter.","Check: water source, filter type/rating, flow and nutrient-mixing method.","Ask which screens, discs, seals and service parts can be replaced."]
   ]},
