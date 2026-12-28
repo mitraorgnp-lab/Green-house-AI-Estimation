@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDown, ArrowRight, Check, Droplets, Fan,
@@ -28,6 +28,9 @@ const copy = {
     aboutEyebrow: "ROOTED IN NEPAL",
     aboutTitle: "Practical growing systems, built around your farm.",
     about: "Aagami Agriculture Suppliers helps growers plan protected cultivation, select the right materials and bring their growing space to life. From the first conversation to installation, our team works with your site, crop and budget in mind.",
+    founder: "Nirmal Shrestha · Founder",
+    founderStory: "After seven years working in agriculture in Israel, Nirmal returned to Nepal to help farmers choose practical growing systems for local conditions.",
+    founderLabel: "A farmer-first approach",
     learn: "Meet Aagami",
     servicesLabel: "WHAT WE DO",
     servicesTitle: "From an open field to a ready-to-grow space.",
@@ -58,6 +61,9 @@ const copy = {
     aboutEyebrow: "नेपालमै आधारित",
     aboutTitle: "तपाईंको खेत सुहाउँदो खेती प्रणाली।",
     about: "आगामी एग्रीकल्चर सप्लायर्सले संरक्षित खेतीको योजना, उपयुक्त सामग्री छनोट र खेती संरचना जडानमा सहयोग गर्छ। सुरुको छलफलदेखि जडानसम्म, तपाईंको ठाउँ, बाली र बजेटलाई ध्यानमा राखेर काम गर्छौं।",
+    founder: "निर्मल श्रेष्ठ · संस्थापक",
+    founderStory: "इजरायलको कृषिमा सात वर्ष काम गरेपछि निर्मल नेपाल फर्किएर स्थानीय अवस्थालाई सुहाउने व्यावहारिक खेती प्रणाली छनोट गर्न किसानलाई सहयोग गर्दैछन्।",
+    founderLabel: "किसानलाई केन्द्रमा राख्ने सोच",
     learn: "आगामीबारे",
     servicesLabel: "हाम्रा सेवाहरू",
     servicesTitle: "खुला खेतदेखि खेतीका लागि तयार संरचनासम्म।",
@@ -102,13 +108,45 @@ const gallery = [
 ];
 
 export function PublicWebsite() {
+  const siteRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const site = siteRef.current;
+    const progress = progressRef.current;
+    if (!site || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const targets = site.querySelectorAll<HTMLElement>(".public-reveal");
+    targets.forEach((target) => target.classList.add("reveal-ready"));
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    targets.forEach((target) => observer.observe(target));
+    const updateProgress = () => {
+      if (!progress) return;
+      const available = document.documentElement.scrollHeight - window.innerHeight;
+      progress.style.transform = `scaleX(${available > 0 ? Math.min(1, window.scrollY / available) : 0})`;
+    };
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
+  }, []);
   const [lang, setLang] = useState<"en" | "ne">("en");
   const [menuOpen, setMenuOpen] = useState(false);
   const t = copy[lang];
   const ids = ["about", "services", "products", "projects", "contact"];
 
   return (
-    <div className="relative left-1/2 -ml-[50vw] -mt-6 -mb-6 w-screen min-h-screen bg-[#f8f7f1] text-[#173b2b]">
+    <div ref={siteRef} className="relative left-1/2 -ml-[50vw] -mt-6 -mb-6 w-screen min-h-screen bg-[#f8f7f1] text-[#173b2b]">
+      <div ref={progressRef} aria-hidden="true" className="public-scroll-progress pointer-events-none fixed left-0 top-0 z-[60] h-[3px] w-full origin-left scale-x-0 bg-[#d9754b]" />
       <div className="bg-[#163f2d] px-5 py-2 text-center text-xs font-medium tracking-wide text-white/90 sm:text-sm">
         <span>Birauta, Pokhara-17, Kaski</span><span className="mx-3 text-[#a8c58c]">•</span>
         <a href="tel:+97761455304" className="hover:text-[#c6e6a3]">061-455304</a>
@@ -133,8 +171,8 @@ export function PublicWebsite() {
       </header>
 
       <main>
-        <section id="home" className="relative isolate overflow-hidden bg-[#e9eddf]">
-          <div className="absolute inset-0 -z-10"><img src={photos.hero} alt="" className="h-full w-full object-cover object-center opacity-[.22]" /><div className="absolute inset-0 bg-gradient-to-r from-[#e9eddf] via-[#e9eddf]/95 to-[#e9eddf]/40" /></div>
+        <section id="home" className="public-reveal relative isolate overflow-hidden bg-[#e9eddf]">
+          <div className="absolute inset-0 -z-10"><img src={photos.hero} alt="" className="public-hero-drift h-full w-full object-cover object-center opacity-[.34]" /><div className="absolute inset-0 bg-gradient-to-r from-[#e9eddf] via-[#e9eddf]/85 to-[#e9eddf]/25" /></div>
           <div className="mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-[1.02fr_.98fr] lg:px-8 lg:py-20">
             <div className="max-w-2xl">
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#28583c]/15 bg-white/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#376244]"><Sun size={15} />{t.eyebrow}</div>
@@ -161,7 +199,7 @@ export function PublicWebsite() {
           <a href="#about" className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#5e745f] md:flex">Scroll to explore <ArrowDown size={13} /></a>
         </section>
 
-        <section id="about" className="mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-[.8fr_1.2fr] md:items-center lg:px-8 lg:py-32">
+        <section id="about" className="public-reveal mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-[.8fr_1.2fr] md:items-center lg:px-8 lg:py-32">
           <div className="relative">
             <div className="absolute -left-5 -top-5 h-24 w-24 rounded-full border border-[#d9754b]/35" />
             <img src={photos.nursery} alt="Nursery growing setup" className="relative h-[390px] w-full rounded-[30px] object-cover shadow-xl" />
@@ -174,18 +212,23 @@ export function PublicWebsite() {
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               {["Greenhouse planning", "Materials & installation", "Irrigation setup", "Farm-side guidance"].map((x) => <p key={x} className="flex items-center gap-3 text-sm font-semibold"><span className="grid h-7 w-7 place-items-center rounded-full bg-[#dce9c7] text-[#28583c]"><Check size={14} /></span>{x}</p>)}
             </div>
-            <a href="#contact" className="mt-8 inline-flex items-center gap-2 text-sm font-bold text-[#28583c]">{t.learn}<ArrowRight size={16} /></a>
+            <div className="mt-8 rounded-[24px] border border-[#28583c]/10 bg-[#e9eddf]/75 p-5 sm:p-6">
+              <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#d9754b]">{t.founderLabel}</p>
+              <h3 className="mt-2 text-lg font-semibold">{t.founder}</h3>
+              <p className="mt-2 text-sm leading-7 text-[#617061]">{t.founderStory}</p>
+            </div>
+            <a href="#contact" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#28583c]">{t.learn}<ArrowRight size={16} /></a>
           </div>
         </section>
 
-        <section id="services" className="bg-[#183f2d] py-24 text-white lg:py-28">
+        <section id="services" className="public-reveal bg-[#183f2d] py-24 text-white lg:py-28">
           <div className="mx-auto max-w-7xl px-5 lg:px-8">
             <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
               <div><p className="text-xs font-bold uppercase tracking-[.22em] text-[#c2d99c]">{t.servicesLabel}</p><h2 className="mt-4 max-w-2xl text-4xl font-semibold tracking-[-.04em] sm:text-5xl">{t.servicesTitle}</h2></div>
               <p className="max-w-md text-sm leading-7 text-white/65">{t.servicesIntro}</p>
             </div>
             <div className="mt-12 grid gap-5 md:grid-cols-3">
-              {services.map((service, index) => { const Icon = service.icon; return <article key={service.title} className="group overflow-hidden rounded-[26px] bg-[#224d37]">
+              {services.map((service, index) => { const Icon = service.icon; return <article key={service.title} className="public-reveal group overflow-hidden rounded-[26px] bg-[#224d37]">
                 <div className="relative h-56 overflow-hidden"><img src={service.image} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><span className="absolute left-4 top-4 grid h-11 w-11 place-items-center rounded-2xl bg-[#f7f4e9] text-[#214d34]"><Icon size={20} /></span></div>
                 <div className="p-6"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#bbd395]">0{index + 1} · {lang === "ne" ? service.ne : service.title}</p><h3 className="mt-3 text-xl font-semibold">{lang === "ne" ? service.ne : service.title}</h3><p className="mt-3 min-h-[72px] text-sm leading-6 text-white/65">{lang === "ne" ? service.textNe : service.text}</p><a href="#contact" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#d3e6b3]">Discuss this service <ArrowRight size={15} /></a></div>
               </article>; })}
@@ -193,25 +236,25 @@ export function PublicWebsite() {
           </div>
         </section>
 
-        <section id="products" className="mx-auto max-w-7xl px-5 py-24 lg:px-8 lg:py-28">
+        <section id="products" className="public-reveal mx-auto max-w-7xl px-5 py-24 lg:px-8 lg:py-28">
           <div className="mx-auto max-w-2xl text-center"><p className="text-xs font-bold uppercase tracking-[.22em] text-[#d9754b]">{t.productsLabel}</p><h2 className="mt-4 text-4xl font-semibold tracking-[-.04em] sm:text-5xl">{t.productsTitle}</h2></div>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {products.map(([en, ne, desc], i) => <article key={en} className="rounded-[25px] border border-[#173b2b]/10 bg-white p-6 transition hover:-translate-y-1 hover:shadow-lg"><div className="mb-8 flex items-center justify-between"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9eddf] text-[#28583c]">{[<Sprout key="s" />, <Droplets key="d" />, <Wind key="w" />, <Leaf key="l" />][i]}</span><span className="text-xs font-bold text-[#a3af9c]">0{i + 1}</span></div><h3 className="text-lg font-semibold">{lang === "ne" ? ne : en}</h3><p className="mt-3 text-sm leading-6 text-[#748073]">{desc}</p></article>)}
+            {products.map(([en, ne, desc], i) => <article key={en} className="public-reveal rounded-[25px] border border-[#173b2b]/10 bg-white p-6 transition hover:-translate-y-1 hover:shadow-lg"><div className="mb-8 flex items-center justify-between"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9eddf] text-[#28583c]">{[<Sprout key="s" />, <Droplets key="d" />, <Wind key="w" />, <Leaf key="l" />][i]}</span><span className="text-xs font-bold text-[#a3af9c]">0{i + 1}</span></div><h3 className="text-lg font-semibold">{lang === "ne" ? ne : en}</h3><p className="mt-3 text-sm leading-6 text-[#748073]">{desc}</p></article>)}
           </div>
           <div className="mt-10 flex justify-center"><a href="#contact" className="inline-flex items-center gap-2 rounded-full border border-[#173b2b]/15 px-6 py-3 text-sm font-bold">{t.quote}<ArrowRight size={16} /></a></div>
         </section>
 
-        <section id="projects" className="bg-[#eeeadd] py-24 lg:py-28">
+        <section id="projects" className="public-reveal bg-[#eeeadd] py-24 lg:py-28">
           <div className="mx-auto max-w-7xl px-5 lg:px-8">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.22em] text-[#d9754b]">{t.projectsLabel}</p><h2 className="mt-4 text-4xl font-semibold tracking-[-.04em] sm:text-5xl">{t.projectsTitle}</h2></div><p className="max-w-md text-sm leading-7 text-[#6f796b]">{t.projectsIntro}</p></div>
             <div className="mt-12 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {gallery.map(([src, en, ne], i) => <figure key={src} className={`group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">Reference image · Aagami Agriculture</span></figcaption></figure>)}
+              {gallery.map(([src, en, ne], i) => <figure key={src} className={`public-reveal group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">Reference image · Aagami Agriculture</span></figcaption></figure>)}
             </div>
             <p className="mt-4 text-xs text-[#777d70]">Some images on the original company site are illustrative. Gallery visuals are shown as references.</p>
           </div>
         </section>
 
-        <section id="contact" className="mx-auto max-w-7xl px-5 py-24 lg:px-8 lg:py-28">
+        <section id="contact" className="public-reveal mx-auto max-w-7xl px-5 py-24 lg:px-8 lg:py-28">
           <div className="relative overflow-hidden rounded-[34px] bg-[#dce9c7] px-7 py-12 sm:px-12 lg:px-16 lg:py-16">
             <div className="absolute -right-20 -top-24 h-80 w-80 rounded-full border-[40px] border-white/20" /><div className="absolute -bottom-28 right-48 h-64 w-64 rounded-full bg-[#d9754b]/10" />
             <div className="relative grid gap-10 md:grid-cols-[1.1fr_.9fr] md:items-center">
@@ -227,7 +270,7 @@ export function PublicWebsite() {
         </section>
       </main>
 
-      <footer className="bg-[#153a29] text-white">
+      <footer className="public-reveal bg-[#153a29] text-white">
         <div className="mx-auto grid max-w-7xl gap-9 px-5 py-12 md:grid-cols-[1fr_auto] md:items-center lg:px-8">
           <div><a href="#home" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10"><Sprout size={20} /></span><span><strong className="block text-sm">AAGAMI AGRICULTURE SUPPLIERS</strong><span className="text-xs text-white/55">Pokhara, Nepal</span></span></a><p className="mt-4 text-sm text-white/65">{t.footer}</p></div>
           <div className="flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-white/70"><a href="#about">About</a><a href="#services">Services</a><a href="#projects">Projects</a><a href="#contact">Contact</a><Link href="/login">{t.workspace}</Link></div>

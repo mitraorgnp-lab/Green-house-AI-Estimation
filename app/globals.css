@@ -69,3 +69,46 @@
     page-break-inside: avoid;
   }
 }
+
+/* Public landing page: calm scroll cues and accessible reveal motion. */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+
+.public-scroll-progress {
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+
+.public-reveal.reveal-ready {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 650ms ease, transform 650ms cubic-bezier(.2,.7,.2,1);
+}
+
+.public-reveal.reveal-ready.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#home .public-hero-drift {
+  animation: field-drift 24s ease-in-out infinite alternate;
+}
+
+@keyframes field-drift {
+  from { transform: scale(1.015) translate3d(-.35%, 0, 0); }
+  to { transform: scale(1.07) translate3d(.35%, -1%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .public-scroll-progress { transition: none; }
+  .public-reveal.reveal-ready,
+  .public-reveal.reveal-ready.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  #home .public-hero-drift { animation: none; }
+}
