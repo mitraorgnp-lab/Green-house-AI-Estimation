@@ -28,9 +28,9 @@ interface MasterDataManagerProps {
 }
 
 const inputCls =
-  "w-full rounded-xl border border-[#d2dccf] bg-[#fcfbf7] px-3.5 py-2.5 text-sm text-[#153d2b] placeholder:text-[#8d9a8e] transition focus:border-[#398052] focus:bg-white focus:outline-none";
+  "w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none";
 
-const labelCls = "block text-xs font-bold text-[#3f5547] mb-1.5";
+const labelCls = "block text-sm font-bold text-[#2c4234] mb-1.5";
 
 export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
   const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
@@ -809,6 +809,24 @@ export function MasterDataManager({ initialCatalog }: MasterDataManagerProps) {
                 value={settingsForm.companyEmail}
                 onChange={(e) =>
                   setSettingsForm({ ...settingsForm, companyEmail: e.target.value })
+                }
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>Opening Hours (Printed on Paper Bill)</label>
+              <input
+                type="text"
+                value={
+                  settingsForm.companyOpeningHours ??
+                  "Sunday to Friday, 7 am to 8 pm · Closed on Saturday"
+                }
+                onChange={(e) =>
+                  setSettingsForm({
+                    ...settingsForm,
+                    companyOpeningHours: e.target.value,
+                  })
                 }
                 className={inputCls}
               />

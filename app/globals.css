@@ -12,18 +12,27 @@
     --aagami-forest-hover: #287a50;
     --aagami-green: #398052;
     --aagami-mint: #d7edc9;
-    --aagami-ink: #20352a;
-    --aagami-muted: #617263;
+    --aagami-ink: #1b2e24;
+    --aagami-muted: #526356;
   }
 
+  /* Larger, comfortable human-readable base scale */
   html {
+    font-size: 17px;
     background-color: #f6f4ec;
-    color: #20352a;
+    color: #1b2e24;
+  }
+
+  @media (max-width: 640px) {
+    html {
+      font-size: 16px;
+    }
   }
 
   body {
     background-color: #f6f4ec;
-    color: #20352a;
+    color: #1b2e24;
+    line-height: 1.55;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -35,23 +44,49 @@
   select,
   textarea {
     color: #153d2b;
+    font-size: 1rem;
   }
+}
+
+/* Physical Bond-Paper Bill Aesthetic */
+.paper-bill-sheet {
+  background-color: #fffef9;
+  background-image: radial-gradient(rgba(21, 61, 43, 0.025) 1px, transparent 0);
+  background-size: 18px 18px;
+  color: #18221d;
+  border: 1px solid #cbc5b3;
+  box-shadow:
+    0 18px 42px -12px rgba(20, 32, 24, 0.14),
+    0 3px 10px -2px rgba(20, 32, 24, 0.07);
+}
+
+.paper-bill-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.paper-bill-table th,
+.paper-bill-table td {
+  border: 1px solid #2b3830;
 }
 
 /* Official A4 Print & PDF Export Stylesheet */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm 10mm 12mm 10mm;
+    margin: 9mm 10mm 11mm 10mm;
   }
 
-  html,
+  html {
+    font-size: 13px !important;
+    background: #ffffff !important;
+  }
+
   body {
     background: #ffffff !important;
-    color: #153d2b !important;
+    color: #111815 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
-    font-size: 11px !important;
   }
 
   .no-print {
@@ -70,6 +105,14 @@
     max-width: 100% !important;
     width: 100% !important;
     background: #ffffff !important;
+  }
+
+  .paper-bill-sheet {
+    background: #ffffff !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
 
   .print-avoid-break {

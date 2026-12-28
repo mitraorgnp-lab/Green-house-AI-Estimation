@@ -91,11 +91,12 @@ model SensorMaster {
 
 model CompanySettings {
   id                           String   @id @default("default")
-  companyName                  String   @default("AAGAMI AGRICULTURE")
-  companyTagline               String   @default("Greenhouse & Protected Cultivation Infrastructure")
-  companyAddress               String   @default("Nepal")
-  companyPhone                 String   @default("9851147521")
-  companyEmail                 String   @default("aagamiagriculture@gmail.com")
+  companyName                  String   @default("Aagami Agriculture Suppliers")
+  companyTagline               String   @default("Greenhouse, Polyhouse & Protected Cultivation Infrastructure")
+  companyAddress               String   @default("Birauta, Pokhara-17, Kaski, Nepal")
+  companyPhone                 String   @default("061-455304")
+  companyEmail                 String   @default("info@aagamiagriculture.com.np")
+  companyOpeningHours          String   @default("Sunday to Friday, 7 am to 8 pm · Closed on Saturday")
   companyPanVat                String   @default("")
   transportMode                String   @default("FLAT") // "FLAT" | "PER_KM" | "PERCENT"
   transportRateNPR             Float    @default(15000)

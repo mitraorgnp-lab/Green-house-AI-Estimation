@@ -17,7 +17,6 @@ import {
   RotateCcw,
   Save,
   Sparkles,
-  Sprout,
   Wrench,
 } from "lucide-react";
 import { buildGreenhouseVisualPrompt, type VisualViewType } from "@/lib/ai-visuals";
@@ -82,6 +81,22 @@ interface OrderDetailViewProps {
 
 type OutputTab = "bill" | "blueprint" | "ai-visuals";
 
+function PanDigitBoxes({ pan }: { pan?: string | null }) {
+  const digits = (pan || "").trim().slice(0, 9).padEnd(9, " ").split("");
+  return (
+    <span className="inline-flex items-center">
+      {digits.map((ch, idx) => (
+        <span
+          key={idx}
+          className="inline-flex h-6 w-5 items-center justify-center border border-[#1b2821] -ml-[1px] first:ml-0 bg-white font-mono text-xs font-bold text-[#111815]"
+        >
+          {ch.trim()}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function OrderDetailView({
   order: initialOrder,
   settings,
@@ -109,7 +124,7 @@ export function OrderDetailView({
   const [viewType, setViewType] = useState<VisualViewType>("exterior-cutaway");
   const [generatingVisual, setGeneratingVisual] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [embedVisualInPrint, setEmbedVisualInPrint] = useState(true);
+  const [embedVisualInPrint, setEmbedVisualInPrint] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = (msg: string) => {
@@ -213,7 +228,7 @@ export function OrderDetailView({
   const handleSaveOverrides = async () => {
     await applyQuickPatch(
       { overrides: draftOverrides },
-      "Manual overrides saved and totals recalculated."
+      "Manual overrides saved and bill totals recalculated."
     );
     setEditOverridesMode(false);
   };
@@ -221,7 +236,7 @@ export function OrderDetailView({
   const handleResetOverrides = async () => {
     await applyQuickPatch(
       { overrides: {} },
-      "All overrides cleared back to formula defaults."
+      "All overrides cleared back to standard rates."
     );
     setEditOverridesMode(false);
   };
@@ -277,7 +292,7 @@ export function OrderDetailView({
       }
       notify(
         json.usedFallback
-          ? "Generated parametric 3D concept illustration (add GEMINI_API_KEY or OPENAI_API_KEY for photorealistic renders)."
+          ? "Generated parametric concept illustration."
           : `Generated visual via ${newVis.provider}.`
       );
     } catch {
@@ -297,21 +312,28 @@ export function OrderDetailView({
     });
   }, [order.orderDate, order.validityDays]);
 
+  const openingHours =
+    settings.companyOpeningHours ||
+    "Sunday to Friday, 7 am to 8 pm · Closed on Saturday";
+
+  // Running serial number across the unified paper ledger
+  let serialNo = 0;
+
   return (
     <div className="space-y-6">
-      {/* Calm Floating Toolbar (Hidden in Print) */}
-      <div className="no-print flex flex-col justify-between gap-4 rounded-[1.5rem] border border-[#e0e7dc] bg-white/85 px-5 py-4 shadow-sm lg:flex-row lg:items-center">
+      {/* Floating Control Toolbar (Hidden in Print) */}
+      <div className="no-print flex flex-col justify-between gap-4 rounded-[1.5rem] border border-[#e0e7dc] bg-white/90 px-6 py-4 shadow-sm lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/workspace"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#dce4d8] bg-[#f6f4ec] px-3.5 py-2 text-xs font-bold text-[#244b32] transition hover:bg-[#e4eddd]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#dce4d8] bg-[#f6f4ec] px-4 py-2 text-sm font-bold text-[#244b32] transition hover:bg-[#e4eddd]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             Orders
           </Link>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-extrabold text-[#153d2b]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-mono text-base font-extrabold text-[#153d2b]">
                 {order.quoteNumber}
               </span>
               <select
@@ -323,13 +345,13 @@ export function OrderDetailView({
                     `Status changed to ${e.target.value}.`
                   )
                 }
-                className="rounded-full border border-[#d2dccf] bg-[#f1f5ed] px-3 py-1 text-xs font-bold text-[#153d2b]"
+                className="rounded-full border border-[#d2dccf] bg-[#f1f5ed] px-3.5 py-1 text-sm font-bold text-[#153d2b]"
               >
                 <option value="Draft">Draft</option>
                 <option value="Quoted">Quoted</option>
                 <option value="Approved">Approved</option>
               </select>
-              <label className="inline-flex items-center gap-1.5 rounded-full border border-[#d2dccf] bg-[#f8f7f1] px-3 py-1 text-xs font-bold text-[#244b32] cursor-pointer">
+              <label className="inline-flex items-center gap-2 rounded-full border border-[#d2dccf] bg-[#f8f7f1] px-3.5 py-1 text-sm font-bold text-[#244b32] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={order.vatEnabled}
@@ -342,24 +364,24 @@ export function OrderDetailView({
                         : "VAT set to Exempt."
                     )
                   }
-                  className="h-3.5 w-3.5 rounded accent-[#153d2b]"
+                  className="h-4 w-4 rounded accent-[#153d2b]"
                 />
                 13% VAT
               </label>
             </div>
-            <p className="mt-0.5 text-xs text-[#68766a]">
+            <p className="mt-0.5 text-sm text-[#617263]">
               {order.clientName} · {order.clientDistrict} · {order.lengthM}m ×{" "}
               {order.widthM}m ({order.areaSqm} m²)
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href={`/orders/${order.id}/edit`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-white px-3.5 py-2 text-xs font-bold text-[#244b32] transition hover:bg-[#f1f5ed]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-white px-4 py-2 text-sm font-bold text-[#244b32] transition hover:bg-[#f1f5ed]"
           >
-            <Wrench className="h-3.5 w-3.5" />
+            <Wrench className="h-4 w-4" />
             Edit Specs
           </Link>
 
@@ -370,39 +392,38 @@ export function OrderDetailView({
               setDraftOverrides(overrides);
               setEditOverridesMode((m) => !m);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition ${
               editOverridesMode
                 ? "bg-[#926018] text-white"
                 : "border border-[#cbd9c9] bg-white text-[#244b32] hover:bg-[#f1f5ed]"
             }`}
           >
-            <Edit3 className="h-3.5 w-3.5" />
+            <Edit3 className="h-4 w-4" />
             {editOverridesMode ? "Editing Rates" : "Override Rates"}
           </button>
 
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f1f5ed] px-3.5 py-2 text-xs font-bold text-[#153d2b] transition hover:bg-[#e4eddd]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f1f5ed] px-4 py-2 text-sm font-bold text-[#153d2b] transition hover:bg-[#e4eddd]"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-4 w-4" />
             CSV
           </button>
 
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#287a50]"
+            className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#287a50]"
           >
-            <Printer className="h-3.5 w-3.5" />
-            Print / PDF
+            <Printer className="h-4 w-4" />
+            Print Paper Bill
           </button>
         </div>
       </div>
 
-      {/* Toast */}
       {toast && (
-        <div className="no-print flex items-center gap-2 rounded-2xl border border-[#c0d5bc] bg-[#e4eddd] px-4 py-3 text-xs font-bold text-[#153d2b]">
+        <div className="no-print flex items-center gap-2 rounded-2xl border border-[#c0d5bc] bg-[#e4eddd] px-5 py-3 text-sm font-bold text-[#153d2b]">
           <CheckCircle2 className="h-4 w-4 text-[#287a50] shrink-0" />
           <span>{toast}</span>
         </div>
@@ -410,19 +431,19 @@ export function OrderDetailView({
 
       {/* Output Tab Bar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-[#dce4d8] bg-white/80 p-1">
+        <div className="inline-flex rounded-full border border-[#dce4d8] bg-white/85 p-1">
           {(
             [
-              { id: "bill", label: "Official Bill & BOQ" },
+              { id: "bill", label: "Paper Bill (Quotation)" },
               { id: "blueprint", label: "Structural Blueprints" },
-              { id: "ai-visuals", label: `Concept Visuals (${visuals.length})` },
+              { id: "ai-visuals", label: `Prompts & Visuals (${visuals.length})` },
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+              className={`rounded-full px-5 py-2 text-sm font-bold transition ${
                 activeTab === t.id
                   ? "bg-[#153d2b] text-white"
                   : "text-[#506557] hover:text-[#153d2b]"
@@ -434,23 +455,23 @@ export function OrderDetailView({
         </div>
 
         {selectedVisual && activeTab === "bill" && (
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#506557] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-sm font-semibold text-[#506557] cursor-pointer">
             <input
               type="checkbox"
               checked={embedVisualInPrint}
               onChange={(e) => setEmbedVisualInPrint(e.target.checked)}
               className="h-4 w-4 rounded accent-[#153d2b]"
             />
-            Include pinned visual on quotation header
+            Attach visual above bill table
           </label>
         )}
       </div>
 
-      {/* Override Mode Banner */}
+      {/* Override Mode Save Banner */}
       {editOverridesMode && activeTab === "bill" && (
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3d2a3] bg-[#fbf6e7] px-5 py-3.5">
-          <p className="text-xs text-[#5b4a24]">
-            <strong>Manual Override Mode:</strong> Adjust any quantity or unit rate directly in the tables below, then save to recalculate totals.
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3d2a3] bg-[#fbf6e7] px-5 py-4">
+          <p className="text-sm text-[#5b4a24]">
+            <strong>Manual Override Mode:</strong> Edit any quantity or rate directly on the paper bill below, then click Save.
           </p>
           <div className="flex items-center gap-2">
             {summary.overriddenCount > 0 && (
@@ -458,7 +479,7 @@ export function OrderDetailView({
                 type="button"
                 disabled={savingPatch}
                 onClick={handleResetOverrides}
-                className="inline-flex items-center gap-1 rounded-full border border-[#d6be80] bg-white px-3.5 py-1.5 text-xs font-bold text-[#5b4a24]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#d6be80] bg-white px-4 py-1.5 text-sm font-bold text-[#5b4a24]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset Auto
@@ -467,7 +488,7 @@ export function OrderDetailView({
             <button
               type="button"
               onClick={() => setEditOverridesMode(false)}
-              className="rounded-full border border-[#cbd9c9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#506557]"
+              className="rounded-full border border-[#cbd9c9] bg-white px-4 py-1.5 text-sm font-bold text-[#506557]"
             >
               Cancel
             </button>
@@ -475,9 +496,9 @@ export function OrderDetailView({
               type="button"
               disabled={savingPatch}
               onClick={handleSaveOverrides}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#287a50]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-5 py-1.5 text-sm font-bold text-white hover:bg-[#287a50]"
             >
-              <Save className="h-3.5 w-3.5" />
+              <Save className="h-4 w-4" />
               {savingPatch ? "Saving..." : "Save Overrides"}
             </button>
           </div>
@@ -485,614 +506,526 @@ export function OrderDetailView({
       )}
 
       {/* ================================================================= */}
-      {/* TAB 1: OFFICIAL A4 BILL / DETAILED ESTIMATE */}
+      {/* TAB 1: AUTHENTIC NEPALI PHYSICAL PAPER BILL */}
       {/* ================================================================= */}
       <div
         className={`${
           activeTab === "bill" ? "block" : "hidden print:block"
-        } mx-auto max-w-[960px] rounded-[1.75rem] border border-[#dce4d8] bg-white p-6 shadow-xl shadow-[#153d2b]/[0.04] sm:p-11 print-container`}
+        } mx-auto max-w-[880px] paper-bill-sheet p-3 sm:p-5 print-container`}
       >
-        {/* Letterhead */}
-        <div className="flex flex-col justify-between gap-5 border-b-2 border-[#153d2b] pb-6 sm:flex-row sm:items-start">
-          <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#153d2b] text-[#d7edc9]">
-              <Sprout className="h-6 w-6" />
+        {/* Classic Double-Frame Paper Border */}
+        <div className="border-2 border-[#1b2821] p-1">
+          <div className="border border-[#1b2821] p-5 sm:p-8">
+            {/* Top Utility Row: Tel + PAN/VAT Boxes */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#2c3a32]">
+              <div>Tel: {settings.companyPhone}</div>
+              <div className="rounded border border-[#1b2821] px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#111815]">
+                Quotation / Estimate Bill
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold">PAN/VAT:</span>
+                <PanDigitBoxes pan={settings.companyPanVat} />
+              </div>
             </div>
-            <div>
-              <h1 className="text-lg font-extrabold tracking-tight text-[#153d2b] sm:text-xl">
+
+            {/* Traditional Centered Nepali Supplier Letterhead */}
+            <div className="mt-4 border-b-4 border-double border-[#1b2821] pb-4 text-center">
+              <h1 className="font-serif text-2xl font-black uppercase tracking-[0.06em] text-[#111815] sm:text-3xl">
                 {settings.companyName}
               </h1>
-              <p className="text-xs font-semibold text-[#398052]">
-                {settings.companyTagline}
+              <p className="mt-1 text-sm font-bold text-[#1f2e26]">
+                {settings.companyAddress}
               </p>
-              <p className="mt-1.5 text-xs text-[#617263]">{settings.companyAddress}</p>
-              <p className="text-xs text-[#617263]">
-                Tel: {settings.companyPhone} · {settings.companyEmail}
+              <p className="mt-0.5 text-xs font-medium text-[#37473e]">
+                Phone: <strong>{settings.companyPhone}</strong> &nbsp;|&nbsp; Email:{" "}
+                <strong>{settings.companyEmail}</strong>
               </p>
-              <p className="mt-0.5 font-mono text-xs font-bold text-[#20352a]">
-                PAN / VAT No.: {settings.companyPanVat}
-              </p>
-            </div>
-          </div>
-
-          <div className="sm:text-right shrink-0">
-            <span className="inline-block rounded-full bg-[#153d2b] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#d7edc9]">
-              Detailed Estimate &amp; Quotation
-            </span>
-            <div className="mt-3 space-y-1 text-xs text-[#506557]">
-              <p>
-                Quote No.{" "}
-                <strong className="font-mono text-[#153d2b]">{order.quoteNumber}</strong>
-              </p>
-              <p>
-                Date{" "}
-                <strong className="text-[#153d2b]">
-                  {new Date(order.orderDate).toLocaleDateString("en-NP", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </strong>
-              </p>
-              <p>
-                Valid Until <strong className="text-[#153d2b]">{validUntilDate}</strong>
+              <p className="mt-0.5 text-xs text-[#4a5a51]">
+                Opening Hours: {openingHours}
               </p>
             </div>
-          </div>
-        </div>
 
-        {/* Pinned Visual Banner */}
-        {selectedVisual && embedVisualInPrint && (
-          <div className="mt-6 overflow-hidden rounded-2xl border border-[#dce4d8] bg-[#f6f4ec] print-avoid-break">
-            <img
-              src={selectedVisual.imageUrl}
-              alt={`Greenhouse concept for ${order.clientName}`}
-              className="max-h-64 w-full object-cover"
-            />
-            <div className="flex items-center justify-between bg-[#153d2b] px-4 py-2 text-[11px] text-[#d7edc9]">
-              <span>
-                Proposed Greenhouse Concept ({order.lengthM}m × {order.widthM}m ·{" "}
-                {order.roofShape === "V" ? "V-Shape Gable" : "Curved Arch"} ·{" "}
-                {order.pipeMaterialType})
-              </span>
-              <span className="font-mono text-[#a9cba5]">
-                {selectedVisual.provider === "architectural-fallback"
-                  ? "Parametric Concept"
-                  : selectedVisual.provider}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Client & Technical Spec Cards */}
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 print-avoid-break">
-          <div className="rounded-2xl border border-[#e0e7dc] bg-[#f8f7f1] p-5 text-xs space-y-1.5">
-            <h2 className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c] mb-2">
-              Prepared For
-            </h2>
-            <p className="text-sm font-extrabold text-[#153d2b]">{order.clientName}</p>
-            <p className="text-[#506557]">
-              {order.clientAddress}, {order.clientDistrict}, Nepal
-            </p>
-            <p className="text-[#506557]">Phone: {order.clientPhone}</p>
-            <p className="font-mono text-[#20352a]">
-              PAN No.: <strong>{order.clientPanNo || "Individual / N/A"}</strong>
-            </p>
-            <p className="text-[#506557]">
-              Site Type: <strong className="text-[#153d2b]">{order.fieldType}</strong>
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#dce4d8] bg-[#f1f5ed] p-5 text-xs space-y-1.5">
-            <h2 className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c] mb-2">
-              Greenhouse Specification
-            </h2>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[#506557]">
-              <p>
-                Size:{" "}
-                <strong className="text-[#153d2b]">
-                  {order.lengthM}m × {order.widthM}m
-                </strong>
-              </p>
-              <p>
-                Area:{" "}
-                <strong className="text-[#153d2b]">
-                  {order.areaSqm} m² ({geometry.areaSqft.toFixed(0)} ft²)
-                </strong>
-              </p>
-              <p>
-                Roof:{" "}
-                <strong className="text-[#153d2b]">
-                  {order.roofShape === "V" ? "V-Shape Gable" : "Curved Arch"}
-                </strong>
-              </p>
-              <p>
-                Height:{" "}
-                <strong className="text-[#153d2b]">
-                  {order.gutterHeightM}m / {order.ridgeHeightM}m
-                </strong>
-              </p>
-              <p>
-                Steel: <strong className="text-[#153d2b]">{order.pipeMaterialType}</strong>
-              </p>
-              <p>
-                Spacing:{" "}
-                <strong className="text-[#153d2b]">
-                  {geometry.effectiveBaySpacingM}m ({geometry.totalColumns} cols)
-                </strong>
-              </p>
-              <p className="col-span-2">
-                Roof Film: <strong className="text-[#153d2b]">{order.polymerName}</strong>
-              </p>
-              <p className="col-span-2">
-                Mesh: <strong className="text-[#153d2b]">{order.meshName}</strong> · Drip:{" "}
-                <strong className="text-[#153d2b]">
-                  {order.includeDrip
-                    ? `${geometry.numDripBeds} beds × ${order.dripLinesPerBed} lines`
-                    : "Not included"}
-                </strong>
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* SECTION 1: STRUCTURE BOQ */}
-        <div className="mt-7">
-          <div className="mb-2.5 flex items-baseline justify-between">
-            <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#153d2b]">
-              01 · Structure BOQ ({order.pipeMaterialType} · {geometry.numBaysLength} Bays)
-            </h3>
-            <span className="text-[11px] font-semibold text-[#68766a] tabular-nums">
-              {summary.totalStandardPipesPcs} pipes · {summary.totalSteelWeightKg} kg
-            </span>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-[#dce4d8]">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#153d2b] text-[#e4eddd] text-[11px]">
-                <tr>
-                  <th className="px-3 py-2.5 w-8">#</th>
-                  <th className="px-3 py-2.5">Component</th>
-                  <th className="px-3 py-2.5">Pipe Spec</th>
-                  <th className="px-3 py-2.5 text-right">Qty (m)</th>
-                  <th className="px-3 py-2.5 text-right">6m Pcs</th>
-                  <th className="px-3 py-2.5 text-right">Wt (kg)</th>
-                  <th className="px-3 py-2.5 text-right">Rate (NPR)</th>
-                  <th className="px-3 py-2.5 text-right">Amount (NPR)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e8ede4]">
-                {structureBoq.map((row, idx) => {
-                  const qtyInUnit =
-                    row.unit === "pcs"
-                      ? row.pieces6m
-                      : row.unit === "meter"
-                        ? row.qtyMeters
-                        : row.estimatedWeightKg;
-                  return (
-                    <tr
-                      key={row.id}
-                      className={row.isOverridden ? "bg-[#fbf6e7]" : "bg-white"}
-                    >
-                      <td className="px-3 py-2.5 text-[#718073]">{idx + 1}</td>
-                      <td className="px-3 py-2.5">
-                        <div className="font-bold text-[#153d2b] flex items-center gap-1.5">
-                          <span>{row.item}</span>
-                          {row.isOverridden && (
-                            <span className="rounded-full bg-[#f3d99a] px-2 py-0.5 text-[10px] font-bold text-[#5b4a24]">
-                              Edited
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-[#718073]">{row.formulaNote}</div>
-                      </td>
-                      <td className="px-3 py-2.5 text-[#506557]">{row.pipeSpec}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[#506557]">
-                        {row.qtyMeters.toFixed(1)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums font-bold text-[#153d2b]">
-                        {editOverridesMode && row.unit === "pcs" ? (
-                          <input
-                            type="number"
-                            className="w-16 rounded-lg border border-[#c6a355] bg-white px-2 py-0.5 text-right text-xs"
-                            defaultValue={draftOverrides[row.id]?.qty ?? qtyInUnit}
-                            onChange={(e) =>
-                              handleOverrideField(row.id, "qty", e.target.value)
-                            }
-                          />
-                        ) : (
-                          row.pieces6m
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[#506557]">
-                        {row.estimatedWeightKg.toFixed(1)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[#506557] whitespace-nowrap">
-                        {editOverridesMode ? (
-                          <input
-                            type="number"
-                            className="w-20 rounded-lg border border-[#c6a355] bg-white px-2 py-0.5 text-right text-xs"
-                            defaultValue={draftOverrides[row.id]?.rateNPR ?? row.rateNPR}
-                            onChange={(e) =>
-                              handleOverrideField(row.id, "rateNPR", e.target.value)
-                            }
-                          />
-                        ) : (
-                          `${formatNPR(row.rateNPR, { decimals: 0, prefix: "" })}/${row.unit}`
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-extrabold tabular-nums text-[#153d2b] whitespace-nowrap">
-                        {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
-                      </td>
-                    </tr>
-                  );
-                })}
-                <tr className="bg-[#f1f5ed] font-extrabold text-[#153d2b]">
-                  <td colSpan={4} className="px-3 py-2.5 text-right">
-                    Structure BOQ Subtotal
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">
-                    {summary.totalStandardPipesPcs} pcs
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">
-                    {summary.totalSteelWeightKg} kg
-                  </td>
-                  <td />
-                  <td className="px-3 py-2.5 text-right tabular-nums text-[#287a50]">
-                    {formatNPR(summary.structureSubtotalNPR)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* SECTION 2: COVERING & ACCESSORIES BOQ */}
-        <div className="mt-7">
-          <h3 className="mb-2.5 text-xs font-extrabold uppercase tracking-[0.14em] text-[#153d2b]">
-            02 · Covering Cladding &amp; Accessories BOQ
-          </h3>
-          <div className="overflow-x-auto rounded-2xl border border-[#dce4d8]">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#153d2b] text-[#e4eddd] text-[11px]">
-                <tr>
-                  <th className="px-3 py-2.5 w-8">#</th>
-                  <th className="px-3 py-2.5">Item &amp; Specification</th>
-                  <th className="px-3 py-2.5 text-center">Unit</th>
-                  <th className="px-3 py-2.5 text-right">Qty</th>
-                  <th className="px-3 py-2.5 text-right">Rate (NPR)</th>
-                  <th className="px-3 py-2.5 text-right">Amount (NPR)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e8ede4]">
-                {coveringBoq.map((row, idx) => (
-                  <tr
-                    key={row.id}
-                    className={row.isOverridden ? "bg-[#fbf6e7]" : "bg-white"}
-                  >
-                    <td className="px-3 py-2.5 text-[#718073]">{idx + 1}</td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-bold text-[#153d2b] flex items-center gap-1.5">
-                        <span>{row.item}</span>
-                        {row.isOverridden && (
-                          <span className="rounded-full bg-[#f3d99a] px-2 py-0.5 text-[10px] font-bold text-[#5b4a24]">
-                            Edited
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-[#718073]">
-                        {row.specification} · {row.formulaNote}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5 text-center text-[#506557]">{row.unit}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums font-bold text-[#153d2b]">
-                      {editOverridesMode ? (
-                        <input
-                          type="number"
-                          step="any"
-                          className="w-20 rounded-lg border border-[#c6a355] bg-white px-2 py-0.5 text-right text-xs"
-                          defaultValue={draftOverrides[row.id]?.qty ?? row.qty}
-                          onChange={(e) =>
-                            handleOverrideField(row.id, "qty", e.target.value)
-                          }
-                        />
-                      ) : (
-                        row.qty
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-[#506557]">
-                      {editOverridesMode ? (
-                        <input
-                          type="number"
-                          step="any"
-                          className="w-20 rounded-lg border border-[#c6a355] bg-white px-2 py-0.5 text-right text-xs"
-                          defaultValue={draftOverrides[row.id]?.rateNPR ?? row.rateNPR}
-                          onChange={(e) =>
-                            handleOverrideField(row.id, "rateNPR", e.target.value)
-                          }
-                        />
-                      ) : (
-                        formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-extrabold tabular-nums text-[#153d2b] whitespace-nowrap">
-                      {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
-                    </td>
-                  </tr>
-                ))}
-                <tr className="bg-[#f1f5ed] font-extrabold text-[#153d2b]">
-                  <td colSpan={5} className="px-3 py-2.5 text-right">
-                    Covering &amp; Accessories Subtotal
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-[#287a50]">
-                    {formatNPR(summary.coveringSubtotalNPR)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* SECTION 3: DRIP IRRIGATION BOQ */}
-        {dripBoq.length > 0 && (
-          <div className="mt-7">
-            <div className="mb-2.5 flex items-baseline justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#153d2b]">
-                03 · Drip Irrigation &amp; Fertigation BOQ
-              </h3>
-              <span className="text-[11px] font-semibold text-[#68766a]">
-                {geometry.numDripBeds} Beds (@ {order.bedSpacingM}m) ×{" "}
-                {order.dripLinesPerBed} lines = {geometry.totalDripLines} laterals
-              </span>
-            </div>
-
-            <div className="overflow-x-auto rounded-2xl border border-[#dce4d8]">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#244b32] text-[#e4eddd] text-[11px]">
-                  <tr>
-                    <th className="px-3 py-2.5 w-8">#</th>
-                    <th className="px-3 py-2.5">Drip Component</th>
-                    <th className="px-3 py-2.5 text-center">Unit</th>
-                    <th className="px-3 py-2.5 text-right">Qty</th>
-                    <th className="px-3 py-2.5 text-right">Rate (NPR)</th>
-                    <th className="px-3 py-2.5 text-right">Amount (NPR)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#e8ede4]">
-                  {dripBoq.map((row, idx) => (
-                    <tr
-                      key={row.id}
-                      className={row.isOverridden ? "bg-[#fbf6e7]" : "bg-white"}
-                    >
-                      <td className="px-3 py-2.5 text-[#718073]">{idx + 1}</td>
-                      <td className="px-3 py-2.5">
-                        <div className="font-bold text-[#153d2b] flex items-center gap-1.5">
-                          <span>{row.item}</span>
-                          {row.isOverridden && (
-                            <span className="rounded-full bg-[#f3d99a] px-2 py-0.5 text-[10px] font-bold text-[#5b4a24]">
-                              Edited
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-[#718073]">
-                          {row.specification} · {row.formulaNote}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 text-center text-[#506557]">
-                        {row.unit}
-                      </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums font-bold text-[#153d2b]">
-                        {editOverridesMode ? (
-                          <input
-                            type="number"
-                            step="any"
-                            className="w-20 rounded-lg border border-[#c6a355] bg-white px-2 py-0.5 text-right text-xs"
-                            defaultValue={draftOverrides[row.id]?.qty ?? row.qty}
-                            onChange={(e) =>
-                              handleOverrideField(row.id, "qty", e.target.value)
-                            }
-                          />
-                        ) : (
-                          row.qty
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[#506557]">
-                        {editOverridesMode ? (
-                          <input
-                            type="number"
-                            step="any"
-                            className="w-20 rounded-lg border border-[#c6a355] bg-white px-2 py-0.5 text-right text-xs"
-                            defaultValue={draftOverrides[row.id]?.rateNPR ?? row.rateNPR}
-                            onChange={(e) =>
-                              handleOverrideField(row.id, "rateNPR", e.target.value)
-                            }
-                          />
-                        ) : (
-                          formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-extrabold tabular-nums text-[#153d2b] whitespace-nowrap">
-                        {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="bg-[#f1f5ed] font-extrabold text-[#153d2b]">
-                    <td colSpan={5} className="px-3 py-2.5 text-right">
-                      Drip Irrigation Subtotal
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-[#287a50]">
-                      {formatNPR(summary.dripSubtotalNPR)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* FINANCIAL SUMMARY & TERMS */}
-        <div className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-12 print-avoid-break">
-          <div className="sm:col-span-6 space-y-3.5">
-            <div className="rounded-2xl border border-[#dce4d8] bg-[#f1f5ed] p-4">
-              <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#6c8b6c]">
-                Amount in Words
-              </div>
-              <p className="mt-1.5 text-xs font-extrabold leading-5 text-[#153d2b]">
-                {summary.amountInWords}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[#dce4d8] pt-2.5 text-[11px] text-[#506557]">
-                <span>
-                  Per m²:{" "}
-                  <strong className="text-[#153d2b]">
-                    {formatNPR(summary.costPerSqmNPR)}
-                  </strong>
-                </span>
-                <span>
-                  Per ft²:{" "}
-                  <strong className="text-[#153d2b]">
-                    {formatNPR(summary.costPerSqftNPR)}
-                  </strong>
-                </span>
-                <span>
-                  Land:{" "}
-                  <strong className="text-[#153d2b]">
-                    {sqmToRopaniAanaString(order.areaSqm)} (
-                    {sqmToKatthaString(order.areaSqm)})
-                  </strong>
+            {/* Bill No & Date Strip */}
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-4 text-sm">
+              <div className="flex items-baseline gap-2">
+                <span className="font-bold text-[#111815]">Bill / Quote No.:</span>
+                <span className="border-b border-dotted border-[#4a5a51] px-2 font-mono font-extrabold text-[#153d2b]">
+                  {order.quoteNumber}
                 </span>
               </div>
-            </div>
-
-            {order.notes && (
-              <div className="rounded-2xl border border-[#e0e7dc] bg-[#f8f7f1] p-4 text-xs text-[#506557]">
-                <div className="font-extrabold text-[#153d2b] mb-1">
-                  Project Notes &amp; Conditions
+              <div className="flex flex-wrap items-baseline gap-5">
+                <div>
+                  <span className="font-bold text-[#111815]">Date: </span>
+                  <span className="border-b border-dotted border-[#4a5a51] px-2 font-semibold">
+                    {new Date(order.orderDate).toLocaleDateString("en-GB", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
                 </div>
-                <p className="whitespace-pre-line leading-5">{order.notes}</p>
+                <div>
+                  <span className="font-bold text-[#111815]">Valid Until: </span>
+                  <span className="border-b border-dotted border-[#4a5a51] px-2 font-semibold">
+                    {validUntilDate}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Ruled Customer Details Block (Like Physical Printed Bill Pad) */}
+            <div className="mt-4 space-y-2.5 text-sm">
+              <div className="flex items-baseline gap-2">
+                <span className="shrink-0 font-bold text-[#111815]">
+                  M/s (Customer / Farm):
+                </span>
+                <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 font-bold text-[#111815]">
+                  {order.clientName}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                <div className="flex items-baseline gap-2 sm:col-span-7">
+                  <span className="shrink-0 font-bold text-[#111815]">Address:</span>
+                  <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 text-[#1f2e26]">
+                    {order.clientAddress}, {order.clientDistrict}, Nepal
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2 sm:col-span-5">
+                  <span className="shrink-0 font-bold text-[#111815]">Phone:</span>
+                  <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 font-mono text-[#1f2e26]">
+                    {order.clientPhone}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-[#111815]">Buyer&apos;s PAN:</span>
+                  <PanDigitBoxes pan={order.clientPanNo} />
+                </div>
+                <div className="text-xs font-semibold text-[#2c3a32]">
+                  Site Context: <strong>{order.fieldType}</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Technical Spec Box */}
+            <div className="mt-4 border border-[#2b3830] bg-[#f7f5ec] px-3.5 py-2 text-xs text-[#18221d]">
+              <strong>Greenhouse Specification:</strong> Size{" "}
+              <strong>
+                {order.lengthM}m × {order.widthM}m ({order.areaSqm} sq.m /{" "}
+                {geometry.areaSqft.toFixed(0)} sq.ft)
+              </strong>{" "}
+              &nbsp;|&nbsp; Top:{" "}
+              <strong>{order.roofShape === "V" ? "Inverse-V Gable" : "Curved Arch"}</strong>{" "}
+              (Gutter {order.gutterHeightM}m, Ridge {order.ridgeHeightM}m) &nbsp;|&nbsp;
+              Frame: <strong>{order.pipeMaterialType}</strong> ({geometry.totalColumns}{" "}
+              pillars @ {geometry.effectiveBaySpacingM}m) &nbsp;|&nbsp; Cover:{" "}
+              <strong>{order.polymerName}</strong>
+            </div>
+
+            {/* Optional Attached Visual */}
+            {selectedVisual && embedVisualInPrint && (
+              <div className="mt-4 border border-[#2b3830] p-2 print-avoid-break">
+                <img
+                  src={selectedVisual.imageUrl}
+                  alt={`Greenhouse visual for ${order.clientName}`}
+                  className="max-h-56 w-full object-cover"
+                />
               </div>
             )}
 
-            <div className="text-[10.5px] text-[#68766a] space-y-1 leading-relaxed">
-              <p>· Column bay spacing conforms strictly to ≤ 3.0m structural rule.</p>
-              <p>· Payment terms: 50% advance, 40% upon material delivery, 10% on handover.</p>
-              <p>· Manufacturer warranty applies to UV polymer film &amp; galvanized framing.</p>
-            </div>
-          </div>
+            {/* ============================================================= */}
+            {/* CLASSIC RULED LEDGER TABLE */}
+            {/* ============================================================= */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="paper-bill-table text-xs sm:text-[13px]">
+                <thead>
+                  <tr className="bg-[#eae7da] text-[#111815] font-bold">
+                    <th className="px-2 py-2 text-center w-10">S.N.</th>
+                    <th className="px-3 py-2 text-left">
+                      Particulars / Material &amp; Work Description
+                    </th>
+                    <th className="px-2 py-2 text-center w-16">Unit</th>
+                    <th className="px-2.5 py-2 text-right w-20">Qty</th>
+                    <th className="px-2.5 py-2 text-right w-28">Rate (Rs.)</th>
+                    <th className="px-3 py-2 text-right w-32">Amount (Rs.)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {/* Section A Header */}
+                  <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
+                    <td colSpan={6} className="px-3 py-1.5">
+                      A. Structure Steel Pipes ({order.pipeMaterialType} ·{" "}
+                      {summary.totalStandardPipesPcs} pcs / {summary.totalSteelWeightKg} kg)
+                    </td>
+                  </tr>
+                  {structureBoq.map((row) => {
+                    serialNo += 1;
+                    const qtyInUnit =
+                      row.unit === "pcs"
+                        ? row.pieces6m
+                        : row.unit === "meter"
+                          ? row.qtyMeters
+                          : row.estimatedWeightKg;
+                    return (
+                      <tr
+                        key={row.id}
+                        className={row.isOverridden ? "bg-[#fff8e1]" : ""}
+                      >
+                        <td className="px-2 py-1.5 text-center tabular-nums">
+                          {serialNo}
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <div className="font-semibold text-[#111815]">
+                            {row.item}
+                            {row.isOverridden ? " *" : ""}
+                          </div>
+                          <div className="text-[11px] text-[#4a5a51]">
+                            {row.pipeSpec} — {row.qtyMeters.toFixed(1)}m ({row.estimatedWeightKg.toFixed(1)} kg)
+                          </div>
+                        </td>
+                        <td className="px-2 py-1.5 text-center">{row.unit}</td>
+                        <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">
+                          {editOverridesMode ? (
+                            <input
+                              type="number"
+                              step="any"
+                              className="w-16 border border-[#8a6820] bg-white px-1.5 py-0.5 text-right text-xs"
+                              defaultValue={draftOverrides[row.id]?.qty ?? qtyInUnit}
+                              onChange={(e) =>
+                                handleOverrideField(row.id, "qty", e.target.value)
+                              }
+                            />
+                          ) : (
+                            qtyInUnit
+                          )}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-right tabular-nums">
+                          {editOverridesMode ? (
+                            <input
+                              type="number"
+                              step="any"
+                              className="w-20 border border-[#8a6820] bg-white px-1.5 py-0.5 text-right text-xs"
+                              defaultValue={draftOverrides[row.id]?.rateNPR ?? row.rateNPR}
+                              onChange={(e) =>
+                                handleOverrideField(row.id, "rateNPR", e.target.value)
+                              }
+                            />
+                          ) : (
+                            formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                          {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
+                        </td>
+                      </tr>
+                    );
+                  })}
 
-          <div className="sm:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-[#cbd9c9]">
-              <table className="w-full text-xs">
-                <tbody className="divide-y divide-[#e5ebe0]">
-                  <tr>
-                    <td className="px-3.5 py-2.5 text-[#506557]">1. Structure BOQ</td>
-                    <td className="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#153d2b]">
-                      {formatNPR(summary.structureSubtotalNPR)}
+                  {/* Section B Header */}
+                  <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
+                    <td colSpan={6} className="px-3 py-1.5">
+                      B. Polymer Cladding, Sidewall Jali, Hardware &amp; Footing Concrete
+                    </td>
+                  </tr>
+                  {coveringBoq.map((row) => {
+                    serialNo += 1;
+                    return (
+                      <tr
+                        key={row.id}
+                        className={row.isOverridden ? "bg-[#fff8e1]" : ""}
+                      >
+                        <td className="px-2 py-1.5 text-center tabular-nums">
+                          {serialNo}
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <div className="font-semibold text-[#111815]">
+                            {row.item}
+                            {row.isOverridden ? " *" : ""}
+                          </div>
+                          <div className="text-[11px] text-[#4a5a51]">
+                            {row.specification}
+                          </div>
+                        </td>
+                        <td className="px-2 py-1.5 text-center">{row.unit}</td>
+                        <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">
+                          {editOverridesMode ? (
+                            <input
+                              type="number"
+                              step="any"
+                              className="w-16 border border-[#8a6820] bg-white px-1.5 py-0.5 text-right text-xs"
+                              defaultValue={draftOverrides[row.id]?.qty ?? row.qty}
+                              onChange={(e) =>
+                                handleOverrideField(row.id, "qty", e.target.value)
+                              }
+                            />
+                          ) : (
+                            row.qty
+                          )}
+                        </td>
+                        <td className="px-2.5 py-1.5 text-right tabular-nums">
+                          {editOverridesMode ? (
+                            <input
+                              type="number"
+                              step="any"
+                              className="w-20 border border-[#8a6820] bg-white px-1.5 py-0.5 text-right text-xs"
+                              defaultValue={draftOverrides[row.id]?.rateNPR ?? row.rateNPR}
+                              onChange={(e) =>
+                                handleOverrideField(row.id, "rateNPR", e.target.value)
+                              }
+                            />
+                          ) : (
+                            formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                          {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
+                        </td>
+                      </tr>
+                    );
+                  })}
+
+                  {/* Section C: Drip Irrigation */}
+                  {dripBoq.length > 0 && (
+                    <>
+                      <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
+                        <td colSpan={6} className="px-3 py-1.5">
+                          C. Drip Irrigation &amp; Fertigation ({geometry.numDripBeds} Beds ×{" "}
+                          {order.dripLinesPerBed} Laterals)
+                        </td>
+                      </tr>
+                      {dripBoq.map((row) => {
+                        serialNo += 1;
+                        return (
+                          <tr
+                            key={row.id}
+                            className={row.isOverridden ? "bg-[#fff8e1]" : ""}
+                          >
+                            <td className="px-2 py-1.5 text-center tabular-nums">
+                              {serialNo}
+                            </td>
+                            <td className="px-3 py-1.5">
+                              <div className="font-semibold text-[#111815]">
+                                {row.item}
+                                {row.isOverridden ? " *" : ""}
+                              </div>
+                              <div className="text-[11px] text-[#4a5a51]">
+                                {row.specification}
+                              </div>
+                            </td>
+                            <td className="px-2 py-1.5 text-center">{row.unit}</td>
+                            <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">
+                              {editOverridesMode ? (
+                                <input
+                                  type="number"
+                                  step="any"
+                                  className="w-16 border border-[#8a6820] bg-white px-1.5 py-0.5 text-right text-xs"
+                                  defaultValue={draftOverrides[row.id]?.qty ?? row.qty}
+                                  onChange={(e) =>
+                                    handleOverrideField(row.id, "qty", e.target.value)
+                                  }
+                                />
+                              ) : (
+                                row.qty
+                              )}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right tabular-nums">
+                              {editOverridesMode ? (
+                                <input
+                                  type="number"
+                                  step="any"
+                                  className="w-20 border border-[#8a6820] bg-white px-1.5 py-0.5 text-right text-xs"
+                                  defaultValue={
+                                    draftOverrides[row.id]?.rateNPR ?? row.rateNPR
+                                  }
+                                  onChange={(e) =>
+                                    handleOverrideField(row.id, "rateNPR", e.target.value)
+                                  }
+                                />
+                              ) : (
+                                formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
+                              )}
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                              {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {/* Section D: Installation, Transport & Insurance */}
+                  <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
+                    <td colSpan={6} className="px-3 py-1.5">
+                      D. Fabrication, Erection &amp; Logistics
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-3.5 py-2.5 text-[#506557]">
-                      2. Covering &amp; Accessories
+                    <td className="px-2 py-1.5 text-center tabular-nums">
+                      {serialNo + 1}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#153d2b]">
-                      {formatNPR(summary.coveringSubtotalNPR)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3.5 py-2.5 text-[#506557]">3. Drip Irrigation</td>
-                    <td className="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#153d2b]">
-                      {formatNPR(summary.dripSubtotalNPR)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3.5 py-2.5 text-[#506557]">
-                      <div>4. Labor &amp; Installation</div>
-                      <div className="text-[10px] text-[#718073]">
+                    <td className="px-3 py-1.5">
+                      <div className="font-semibold text-[#111815]">
+                        Site Fabrication, Erection &amp; Installation
+                      </div>
+                      <div className="text-[11px] text-[#4a5a51]">
                         {summary.laborDescription}
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#153d2b] whitespace-nowrap">
-                      {formatNPR(summary.laborCostNPR)}
+                    <td className="px-2 py-1.5 text-center">job</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">1</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      {formatNPR(summary.laborCostNPR, { decimals: 2, prefix: "" })}
+                    </td>
+                    <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                      {formatNPR(summary.laborCostNPR, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
-                  <tr>
-                    <td className="px-3.5 py-2.5 text-[#506557]">
-                      <div>5a. Transportation</div>
-                      <div className="text-[10px] text-[#718073]">
-                        {summary.transportDescription}
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#153d2b] whitespace-nowrap">
-                      {formatNPR(summary.transportCostNPR)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3.5 py-2.5 text-[#506557]">
-                      <div>5b. Insurance</div>
-                      <div className="text-[10px] text-[#718073]">
-                        {summary.insuranceDescription}
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#153d2b] whitespace-nowrap">
-                      {formatNPR(summary.insuranceCostNPR)}
-                    </td>
-                  </tr>
-                  <tr className="bg-[#f8f7f1] font-bold">
-                    <td className="px-3.5 py-2.5 text-[#153d2b]">Sub-Total</td>
-                    <td className="px-3.5 py-2.5 text-right tabular-nums text-[#153d2b]">
-                      {formatNPR(summary.subTotalNPR)}
-                    </td>
-                  </tr>
-                  {summary.discountAmountNPR > 0 && (
-                    <tr className="text-[#8a6820]">
-                      <td className="px-3.5 py-2.5">{summary.discountDescription}</td>
-                      <td className="px-3.5 py-2.5 text-right font-bold tabular-nums">
-                        -{formatNPR(summary.discountAmountNPR)}
+                  {summary.transportCostNPR > 0 && (
+                    <tr>
+                      <td className="px-2 py-1.5 text-center tabular-nums">
+                        {serialNo + 2}
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <div className="font-semibold text-[#111815]">
+                          Transportation &amp; Site Delivery
+                        </div>
+                        <div className="text-[11px] text-[#4a5a51]">
+                          {summary.transportDescription}
+                        </div>
+                      </td>
+                      <td className="px-2 py-1.5 text-center">trip</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">1</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                        {formatNPR(summary.transportCostNPR, { decimals: 2, prefix: "" })}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                        {formatNPR(summary.transportCostNPR, { decimals: 2, prefix: "" })}
                       </td>
                     </tr>
                   )}
-                  <tr className="bg-[#f8f7f1] font-semibold">
-                    <td className="px-3.5 py-2.5 text-[#153d2b]">Taxable Amount</td>
-                    <td className="px-3.5 py-2.5 text-right tabular-nums text-[#153d2b]">
-                      {formatNPR(summary.taxableAmountNPR)}
+                  {summary.insuranceCostNPR > 0 && (
+                    <tr>
+                      <td className="px-2 py-1.5 text-center tabular-nums">
+                        {serialNo + (summary.transportCostNPR > 0 ? 3 : 2)}
+                      </td>
+                      <td className="px-3 py-1.5">
+                        <div className="font-semibold text-[#111815]">
+                          Transit &amp; Erection Insurance
+                        </div>
+                        <div className="text-[11px] text-[#4a5a51]">
+                          {summary.insuranceDescription}
+                        </div>
+                      </td>
+                      <td className="px-2 py-1.5 text-center">lot</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">1</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                        {formatNPR(summary.insuranceCostNPR, { decimals: 2, prefix: "" })}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                        {formatNPR(summary.insuranceCostNPR, { decimals: 2, prefix: "" })}
+                      </td>
+                    </tr>
+                  )}
+
+                  {/* Attached Bottom Ledger Summary Block */}
+                  <tr>
+                    <td
+                      colSpan={4}
+                      rowSpan={summary.discountAmountNPR > 0 ? 5 : 4}
+                      className="p-3 align-top bg-[#fcfbf6]"
+                    >
+                      <div className="text-xs space-y-2">
+                        <div>
+                          <span className="font-bold uppercase text-[#111815]">
+                            In Words:{" "}
+                          </span>
+                          <span className="border-b border-dotted border-[#4a5a51] font-semibold italic text-[#111815]">
+                            {summary.amountInWords}
+                          </span>
+                        </div>
+                        <div className="pt-1 text-[11.5px] text-[#2c3a32]">
+                          <strong>Unit Rate:</strong> {formatNPR(summary.costPerSqmNPR)}/sq.m
+                          &nbsp;({formatNPR(summary.costPerSqftNPR)}/sq.ft) &nbsp;·&nbsp;{" "}
+                          {sqmToRopaniAanaString(order.areaSqm)} /{" "}
+                          {sqmToKatthaString(order.areaSqm)}
+                        </div>
+                        {order.notes && (
+                          <div className="pt-1 text-[11.5px] text-[#2c3a32]">
+                            <strong>Remarks:</strong> {order.notes}
+                          </div>
+                        )}
+                        <div className="pt-1 text-[11px] text-[#4a5a51] space-y-0.5">
+                          <p>1. Payment: 50% advance, 40% on material delivery, 10% on completion.</p>
+                          <p>2. Goods once fabricated to custom size are non-returnable.</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-2.5 py-1.5 text-right font-bold">Sub-Total</td>
+                    <td className="px-3 py-1.5 text-right font-bold tabular-nums">
+                      {formatNPR(summary.subTotalNPR, { decimals: 2, prefix: "" })}
+                    </td>
+                  </tr>
+                  {summary.discountAmountNPR > 0 && (
+                    <tr>
+                      <td className="px-2.5 py-1.5 text-right font-semibold text-[#7a5415]">
+                        Discount
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-[#7a5415]">
+                        -{formatNPR(summary.discountAmountNPR, { decimals: 2, prefix: "" })}
+                      </td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td className="px-2.5 py-1.5 text-right font-semibold">
+                      Taxable Amount
+                    </td>
+                    <td className="px-3 py-1.5 text-right font-semibold tabular-nums">
+                      {formatNPR(summary.taxableAmountNPR, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-3.5 py-2.5 text-[#506557]">
-                      VAT (
-                      {summary.vatEnabled ? `${summary.vatRatePercent}%` : "Exempt / 0%"}
-                      )
+                    <td className="px-2.5 py-1.5 text-right font-semibold">
+                      VAT ({summary.vatEnabled ? `${summary.vatRatePercent}%` : "0%"})
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-bold tabular-nums text-[#153d2b]">
-                      {formatNPR(summary.vatAmountNPR)}
+                    <td className="px-3 py-1.5 text-right font-semibold tabular-nums">
+                      {formatNPR(summary.vatAmountNPR, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
-                  <tr className="bg-[#153d2b] text-white text-sm font-extrabold">
-                    <td className="px-4 py-3.5">GRAND TOTAL (NPR)</td>
-                    <td className="px-4 py-3.5 text-right tabular-nums text-[#d7edc9] whitespace-nowrap">
-                      {formatNPR(summary.grandTotalNPR)}
+                  <tr className="bg-[#eae7da] text-sm font-black text-[#111815]">
+                    <td className="px-2.5 py-2.5 text-right">GRAND TOTAL (NPR)</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums underline decoration-double">
+                      {formatNPR(summary.grandTotalNPR, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
 
-        {/* Signature Block */}
-        <div className="mt-10 grid grid-cols-2 gap-8 border-t border-[#e0e7dc] pt-8 text-xs print-avoid-break">
-          <div>
-            <div className="h-10 border-b border-dashed border-[#a5b2a3] w-56" />
-            <p className="mt-2 font-extrabold text-[#153d2b]">
-              Authorized Signatory &amp; Stamp
-            </p>
-            <p className="text-[11px] text-[#718073]">{settings.companyName}</p>
-          </div>
-          <div className="text-right flex flex-col items-end">
-            <div className="h-10 border-b border-dashed border-[#a5b2a3] w-56" />
-            <p className="mt-2 font-extrabold text-[#153d2b]">
-              Client Acceptance &amp; Approval
-            </p>
-            <p className="text-[11px] text-[#718073]">{order.clientName}</p>
+            {/* Traditional Paper Bill Stamp & Signature Footer */}
+            <div className="mt-10 grid grid-cols-3 items-end gap-4 pt-4 text-xs text-[#18221d] print-avoid-break">
+              <div>
+                <div className="w-44 border-b border-dotted border-[#1b2821]" />
+                <p className="mt-1.5 font-bold">Customer&apos;s Signature</p>
+              </div>
+
+              <div className="flex justify-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-[#8a948a] text-center text-[9px] font-semibold uppercase leading-tight text-[#718073]">
+                  Official
+                  <br />
+                  Stamp
+                </div>
+              </div>
+
+              <div className="flex flex-col items-end text-right">
+                <div className="w-48 border-b border-dotted border-[#1b2821]" />
+                <p className="mt-1.5 font-bold">For: {settings.companyName}</p>
+                <p className="text-[11px] text-[#4a5a51]">Authorized Signatory</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1127,10 +1060,10 @@ export function OrderDetailView({
                 key={m.label}
                 className="rounded-2xl border border-[#e0e7dc] bg-[#f1f5ed] p-4"
               >
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
+                <div className="text-xs font-bold uppercase tracking-[0.12em] text-[#5c785e]">
                   {m.label}
                 </div>
-                <div className="mt-1.5 text-sm font-extrabold text-[#153d2b]">
+                <div className="mt-1 text-base font-extrabold text-[#153d2b]">
                   {m.val}
                 </div>
               </div>
@@ -1151,25 +1084,25 @@ export function OrderDetailView({
       )}
 
       {/* ================================================================= */}
-      {/* TAB 3: CONCEPT VISUALS STUDIO */}
+      {/* TAB 3: PROMPTS & CONCEPT VISUALS STUDIO */}
       {/* ================================================================= */}
       {activeTab === "ai-visuals" && (
         <div className="no-print grid grid-cols-1 gap-7 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-5 rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-6 shadow-sm space-y-5">
+          <div className="lg:col-span-5 rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm space-y-5">
             <div className="border-b border-[#e5ebe0] pb-4">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
-                Architectural Studio
+              <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#6c8b6c]">
+                Image Prompt Builder
               </span>
-              <h2 className="mt-1 text-lg font-extrabold text-[#153d2b]">
-                Generate Greenhouse Visual
+              <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
+                Copy Prompt or Generate Visual
               </h2>
-              <p className="mt-1 text-xs text-[#68766a]">
-                Prompt and render stay synced to this quotation&apos;s exact specs.
+              <p className="mt-1 text-sm text-[#617263]">
+                Tailored to this client&apos;s exact greenhouse specs in {order.clientDistrict}.
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#3f5547] mb-2">
+              <label className="block text-sm font-bold text-[#3f5547] mb-2">
                 Camera View
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -1184,7 +1117,7 @@ export function OrderDetailView({
                     key={v.id}
                     type="button"
                     onClick={() => setViewType(v.id)}
-                    className={`rounded-full border px-3 py-2 text-xs font-bold transition ${
+                    className={`rounded-full border px-3 py-2 text-sm font-bold transition ${
                       viewType === v.id
                         ? "border-[#153d2b] bg-[#153d2b] text-white"
                         : "border-[#dce4d8] bg-[#fcfbf7] text-[#506557] hover:bg-[#f1f5ed]"
@@ -1198,8 +1131,8 @@ export function OrderDetailView({
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-bold text-[#3f5547]">
-                  Architectural Prompt
+                <label className="text-sm font-bold text-[#3f5547]">
+                  Ready-to-Use Prompt
                 </label>
                 <button
                   type="button"
@@ -1208,20 +1141,20 @@ export function OrderDetailView({
                     setCopiedPrompt(true);
                     setTimeout(() => setCopiedPrompt(false), 2000);
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#287a50] hover:underline"
+                  className="inline-flex items-center gap-1 text-sm font-bold text-[#287a50] hover:underline"
                 >
                   {copiedPrompt ? (
                     <>
-                      <Check className="h-3.5 w-3.5" /> Copied
+                      <Check className="h-4 w-4" /> Copied
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" /> Copy
+                      <Copy className="h-4 w-4" /> Copy Prompt
                     </>
                   )}
                 </button>
               </div>
-              <div className="rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 text-xs leading-6 text-[#506557]">
+              <div className="rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 text-sm leading-6 text-[#37473e]">
                 {liveAiPrompt}
               </div>
             </div>
@@ -1233,33 +1166,31 @@ export function OrderDetailView({
               className="flex w-full items-center justify-center gap-2 rounded-full bg-[#153d2b] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-[#153d2b]/10 transition hover:bg-[#287a50] disabled:opacity-60"
             >
               <Sparkles className="h-4 w-4" />
-              {generatingVisual
-                ? "Generating Concept..."
-                : "Generate Greenhouse Visual"}
+              {generatingVisual ? "Generating..." : "Generate Concept Visual"}
             </button>
 
             <div className="flex items-start gap-2.5 rounded-2xl bg-[#f1f5ed] p-4 text-xs leading-5 text-[#506557] border border-[#dce4d8]">
               <Info className="h-4 w-4 shrink-0 text-[#398052] mt-0.5" />
               <div>
-                Set <code className="font-mono font-bold text-[#153d2b]">GEMINI_API_KEY</code> or{" "}
+                Copy the prompt above into your image generator, or set{" "}
+                <code className="font-mono font-bold text-[#153d2b]">GEMINI_API_KEY</code> /{" "}
                 <code className="font-mono font-bold text-[#153d2b]">OPENAI_API_KEY</code> in{" "}
-                <code className="font-mono">.env</code> for photorealistic AI renders. Otherwise, an instant parametric architectural concept is created automatically.
+                <code className="font-mono">.env</code>.
               </div>
             </div>
           </div>
 
           <div className="lg:col-span-7 space-y-5">
             {visuals.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-[1.75rem] border border-dashed border-[#c4d2c0] bg-white/75 px-6 py-20 text-center">
+              <div className="flex flex-col items-center justify-center rounded-[1.75rem] border border-dashed border-[#c4d2c0] bg-white/80 px-6 py-20 text-center">
                 <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eaf1e6] text-[#398052]">
                   <ImageIcon className="h-6 w-6" />
                 </span>
-                <h3 className="mt-5 text-base font-extrabold text-[#153d2b]">
-                  No concept visuals yet
+                <h3 className="mt-5 text-lg font-extrabold text-[#153d2b]">
+                  No visuals attached yet
                 </h3>
-                <p className="mt-2 max-w-md text-xs leading-6 text-[#68766a]">
-                  Generate an architectural concept matched to {order.lengthM}m ×{" "}
-                  {order.widthM}m ({order.roofShape === "V" ? "V-Shape" : "Curved Arch"}) and pin it directly onto the client&apos;s printed quotation.
+                <p className="mt-2 max-w-md text-sm leading-6 text-[#617263]">
+                  Copy the prompt on the left or generate a concept visual to attach to this quotation.
                 </p>
               </div>
             ) : (
@@ -1284,21 +1215,16 @@ export function OrderDetailView({
                     <div className="flex flex-wrap items-center justify-between gap-3 p-5">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-[#f1f5ed] px-3 py-0.5 text-[11px] font-bold text-[#244b32]">
+                          <span className="rounded-full bg-[#f1f5ed] px-3 py-0.5 text-xs font-bold text-[#244b32]">
                             {vis.viewType}
                           </span>
-                          <span className="text-[11px] font-semibold text-[#68766a]">
-                            {vis.provider === "architectural-fallback"
-                              ? "Parametric Isometric"
-                              : vis.provider}
-                          </span>
                           {isPinned && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#153d2b] px-3 py-0.5 text-[11px] font-bold text-[#d7edc9]">
-                              <Pin className="h-3 w-3" /> Pinned to Bill
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#153d2b] px-3 py-0.5 text-xs font-bold text-[#d7edc9]">
+                              <Pin className="h-3 w-3" /> Selected
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#718073] line-clamp-2 max-w-xl">
+                        <p className="text-xs text-[#617263] line-clamp-2 max-w-xl">
                           {vis.prompt}
                         </p>
                       </div>
@@ -1311,13 +1237,13 @@ export function OrderDetailView({
                             onClick={() =>
                               applyQuickPatch(
                                 { selectedVisualId: vis.id },
-                                "Visual pinned to quotation header."
+                                "Visual selected for quotation."
                               )
                             }
                             className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-4 py-2 text-xs font-bold text-white hover:bg-[#287a50]"
                           >
                             <Pin className="h-3.5 w-3.5" />
-                            Pin to Bill
+                            Select
                           </button>
                         )}
                         <a

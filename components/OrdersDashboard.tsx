@@ -270,8 +270,8 @@ export function OrdersDashboard({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+            <table className="w-full text-left text-[15px]">
+              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-xs font-bold uppercase tracking-[0.12em] text-[#5c7061]">
                 <tr>
                   <th className="px-6 py-4">Quotation</th>
                   <th className="px-6 py-4">Client</th>

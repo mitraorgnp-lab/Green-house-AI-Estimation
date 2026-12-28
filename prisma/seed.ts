@@ -7,18 +7,26 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("Seeding Nepal Greenhouse BOQ Master Data...");
 
-  // 1. Company Settings
+  // 1. Company Settings — Real Aagami Agriculture Suppliers (Pokhara) details
   await prisma.companySettings.upsert({
     where: { id: "default" },
-    update: {},
+    update: {
+      companyName: "Aagami Agriculture Suppliers",
+      companyTagline: "Greenhouse, Polyhouse & Protected Cultivation Infrastructure",
+      companyAddress: "Birauta, Pokhara-17, Kaski, Nepal",
+      companyPhone: "061-455304",
+      companyEmail: "info@aagamiagriculture.com.np",
+      companyOpeningHours: "Sunday to Friday, 7 am to 8 pm · Closed on Saturday",
+    },
     create: {
       id: "default",
-      companyName: "Himalayan AgroTech & Polyhouse Construction Pvt. Ltd.",
-      companyTagline: "Precision Protected Cultivation & Smart Greenhouse Engineering",
-      companyAddress: "Satdobato, Lalitpur-15, Bagmati Province, Nepal",
-      companyPhone: "+977-01-5542190 / 98511-44210",
-      companyEmail: "estimates@himalayanagrotech.com.np",
-      companyPanVat: "604829153",
+      companyName: "Aagami Agriculture Suppliers",
+      companyTagline: "Greenhouse, Polyhouse & Protected Cultivation Infrastructure",
+      companyAddress: "Birauta, Pokhara-17, Kaski, Nepal",
+      companyPhone: "061-455304",
+      companyEmail: "info@aagamiagriculture.com.np",
+      companyOpeningHours: "Sunday to Friday, 7 am to 8 pm · Closed on Saturday",
+      companyPanVat: "",
       transportMode: "FLAT",
       transportRateNPR: 15000,
       insuranceMode: "PERCENT",

@@ -99,6 +99,11 @@ export const companySettingsSchema = z.object({
   companyAddress: z.string().trim().min(2),
   companyPhone: z.string().trim().min(5),
   companyEmail: z.string().trim().email("Valid email required"),
+  companyOpeningHours: z
+    .string()
+    .trim()
+    .optional()
+    .default("Sunday to Friday, 7 am to 8 pm · Closed on Saturday"),
   companyPanVat: panSchema,
   transportMode: z.enum(["FLAT", "PER_KM", "PERCENT"]),
   transportRateNPR: z.coerce.number().nonnegative(),

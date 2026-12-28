@@ -97,6 +97,7 @@ export interface CompanySettingsDTO {
   companyAddress: string;
   companyPhone: string;
   companyEmail: string;
+  companyOpeningHours?: string;
   companyPanVat: string;
   transportMode: string;
   transportRateNPR: number;
