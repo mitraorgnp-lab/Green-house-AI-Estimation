@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { Download } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { Camera, Moon, Sun } from "lucide-react";
 import type { AgentEstimationResult } from "@/lib/agent-calculator";
+import type { PipeMaterialType } from "@/lib/types";
 
 interface AgentGreenhouseVisualProps {
   location: string;
@@ -10,7 +17,7 @@ interface AgentGreenhouseVisualProps {
   widthM: number;
   gutterHeightM: number;
   ridgeHeightM: number;
-  pipeMaterialType: string;
+  pipeMaterialType: PipeMaterialType;
   includeIrrigation: boolean;
   dripLinesPerDam: number;
   includeMotor: boolean;
@@ -18,25 +25,259 @@ interface AgentGreenhouseVisualProps {
   result: AgentEstimationResult;
 }
 
-interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
+type CameraPreset = "cutaway" | "interior" | "front";
+type LightMode = "day" | "dusk";
+
+/* ========================================================================= */
+/* PROCEDURAL PBR TEXTURE GENERATORS (Zero external texture downloads)       */
+/* ========================================================================= */
+
+function createSoilTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#5c432c";
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4500; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const s = 1 + Math.random() * 2.5;
+    const v = Math.random();
+    ctx.fillStyle =
+      v > 0.65 ? "#73553a" : v > 0.3 ? "#4b3522" : "#3a2819";
+    ctx.fillRect(x, y, s, s);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
-interface Vec2 {
-  x: number;
-  y: number;
-  scale: number;
+function createGroundTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#8e7c5b";
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 1 + Math.random() * 3;
+    const v = Math.random();
+    ctx.fillStyle =
+      v > 0.72 ? "#7a8556" : v > 0.4 ? "#9d8b69" : "#786649";
+    ctx.fillRect(x, y, r, r);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
-/**
- * Realistic 3D Perspective Architectural & Structural Renderer (2x HiDPI Canvas).
- * Renders true perspective convergence, cylindrical shaded GI/MS pipes, bolted M15
- * concrete piers, 3D raised earthen crop dams with walkways, 16mm PE drip tubing,
- * PVC manifold, realistic UV film vs woven GSM Seal Polymer, optional Jali mesh,
- * motor/auto-mixture headworks, and sensor probes.
- */
+function createSteelRoughnessTexture(isGI: boolean): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = isGI ? "#4a4a4a" : "#7a7a7a";
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 650; i++) {
+    const x = Math.random() * 128;
+    const y = Math.random() * 128;
+    const g = isGI ? 55 + Math.random() * 45 : 95 + Math.random() * 40;
+    ctx.fillStyle = `rgb(${g},${g},${g})`;
+    ctx.fillRect(x, y, 3, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 12);
+  return tex;
+}
+
+function createPolymerTexture(isSeal: boolean): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = isSeal ? "#ece8d5" : "#eef6f9";
+  ctx.fillRect(0, 0, 256, 256);
+
+  if (isSeal) {
+    // Cross-laminated Silpaulin GSM weave pattern
+    ctx.strokeStyle = "rgba(180,170,145,0.42)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 256; i += 8) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 256);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(256, i);
+      ctx.stroke();
+    }
+  } else {
+    // Subtle translucent UV film tension sheen
+    const grad = ctx.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0, "rgba(255,255,255,0.45)");
+    grad.addColorStop(0.5, "rgba(220,242,250,0.12)");
+    grad.addColorStop(1, "rgba(255,255,255,0.38)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 10);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createJaliTexture(isShade: boolean, isBlackShade: boolean): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d")!;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.strokeStyle = isShade
+    ? isBlackShade
+      ? "rgba(28, 34, 30, 0.85)"
+      : "rgba(32, 118, 66, 0.78)"
+    : "rgba(235, 242, 236, 0.72)";
+  ctx.lineWidth = isShade ? 2.2 : 1.25;
+  const step = isShade ? 6 : 5;
+  for (let i = 0; i < 128; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(128, i);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* ========================================================================= */
+/* CUSTOM GLSL WATER SHADER (Animated ripples, Fresnel & flow)               */
+/* ========================================================================= */
+
+function createWaterShaderMaterial(isDusk: boolean): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uTime: { value: 0 },
+      uDeepColor: {
+        value: new THREE.Color(isDusk ? "#0c2d42" : "#156380"),
+      },
+      uShallowColor: {
+        value: new THREE.Color(isDusk ? "#1d657d" : "#4db3c8"),
+      },
+      uSunDir: {
+        value: new THREE.Vector3(0.55, 0.75, 0.4).normalize(),
+      },
+      uSunColor: {
+        value: new THREE.Color(isDusk ? "#ffb86c" : "#ffffff"),
+      },
+    },
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying float vWave;
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+        float w1 = sin(pos.x * 2.8 + uTime * 2.4) * 0.018;
+        float w2 = cos(pos.z * 3.4 - uTime * 1.9) * 0.014;
+        pos.y += w1 + w2;
+        vWave = w1 + w2;
+        vec4 wp = modelMatrix * vec4(pos, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uDeepColor;
+      uniform vec3 uShallowColor;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying float vWave;
+      void main() {
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float ripple = sin(vWorldPos.x * 9.0 + uTime * 3.2) * cos(vWorldPos.z * 8.0 - uTime * 2.5);
+        vec3 normal = normalize(vec3(ripple * 0.14, 1.0, (vWave * 3.5)));
+        float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.0);
+        vec3 base = mix(uDeepColor, uShallowColor, clamp(0.35 + vWave * 10.0 + fresnel * 0.45, 0.0, 1.0));
+        vec3 halfVec = normalize(uSunDir + viewDir);
+        float spec = pow(max(dot(normal, halfVec), 0.0), 48.0);
+        vec3 col = base + uSunColor * spec * 1.15;
+        gl_FragColor = vec4(col, 0.86);
+      }
+    `,
+  });
+}
+
+/* ========================================================================= */
+/* CUSTOM GLSL MIST / IRRIGATION PARTICLE SHADER                             */
+/* ========================================================================= */
+
+function createMistParticleMaterial(isDusk: boolean): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(isDusk ? "#9fe3ff" : "#e8f8ff") },
+      uSize: { value: isDusk ? 16.0 : 12.0 },
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uSize;
+      attribute float aPhase;
+      attribute float aSpeed;
+      varying float vAlpha;
+      void main() {
+        vec3 p = position;
+        float t = mod(uTime * aSpeed + aPhase, 1.0);
+        p.y -= t * 1.65;
+        p.x += sin(uTime * 1.4 + aPhase * 6.2831) * 0.14;
+        p.z += cos(uTime * 1.1 + aPhase * 6.2831) * 0.14;
+        vAlpha = sin(t * 3.14159) * 0.55;
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = uSize * (8.0 / max(-mvPos.z, 1.0));
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float soft = smoothstep(0.5, 0.05, d);
+        gl_FragColor = vec4(uColor, soft * vAlpha);
+      }
+    `,
+  });
+}
+
+/* ========================================================================= */
+/* MAIN WEBGL PBR 3D COMPONENT                                               */
+/* ========================================================================= */
+
 export function AgentGreenhouseVisual({
   location,
   lengthM,
@@ -50,835 +291,806 @@ export function AgentGreenhouseVisual({
   includeAutoMixture,
   result,
 }: AgentGreenhouseVisualProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const cameraPresetRef = useRef<CameraPreset>("cutaway");
+  const applyPresetFnRef = useRef<((preset: CameraPreset) => void) | null>(null);
+
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>("cutaway");
+  const [lightMode, setLightMode] = useState<LightMode>("day");
+  const [webglError, setWebglError] = useState(false);
+
+  const handlePresetClick = (preset: CameraPreset) => {
+    setCameraPreset(preset);
+    cameraPresetRef.current = preset;
+    applyPresetFnRef.current?.(preset);
+  };
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const container = mountRef.current;
+    if (!container) return;
 
-    const W = 1360;
-    const H = 820;
-    canvas.width = W;
-    canvas.height = H;
-
-    const isGI = pipeMaterialType === "GI Pipe";
-    const isInverseV = result.topShape === "InverseV";
-    const isSealPolymer = result.polymerCategory === "Seal Polymer";
-
-    // Normalize visual model proportions while preserving real bay & dam counts
-    const visBays = Math.min(Math.max(result.numBaysLength, 3), 10);
-    const visSpans = Math.min(Math.max(result.numSpansWidth, 1), 3);
-    const L = Math.min(22, Math.max(10, visBays * 2.2));
-    const B = Math.min(15, Math.max(6.4, visSpans * 6.4));
-    const gH = Math.min(4.2, Math.max(2.4, gutterHeightM));
-    const rH = Math.max(gH + 0.9, Math.min(6.2, ridgeHeightM));
-
-    // True 3D pinhole camera positioned front-right at elevated human/drone tripod eye
-    const target: Vec3 = { x: L * 0.44, y: B * 0.48, z: gH * 0.56 };
-    const dist = Math.max(L * 0.95, B * 1.45, 16.5);
-    const cam: Vec3 = {
-      x: -dist * 0.62,
-      y: B + dist * 0.78,
-      z: gH + dist * 0.36,
-    };
-
-    // Orthonormal camera basis
-    const sub = (a: Vec3, b: Vec3): Vec3 => ({
-      x: a.x - b.x,
-      y: a.y - b.y,
-      z: a.z - b.z,
-    });
-    const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
-    const cross = (a: Vec3, b: Vec3): Vec3 => ({
-      x: a.y * b.z - a.z * b.y,
-      y: a.z * b.x - a.x * b.z,
-      z: a.x * b.y - a.y * b.x,
-    });
-    const norm = (v: Vec3): Vec3 => {
-      const len = Math.hypot(v.x, v.y, v.z) || 1;
-      return { x: v.x / len, y: v.y / len, z: v.z / len };
-    };
-
-    const forward = norm(sub(target, cam));
-    const worldUp: Vec3 = { x: 0, y: 0, z: 1 };
-    const right = norm(cross(forward, worldUp));
-    const up = cross(right, forward);
-    const focal = 1280;
-
-    const project = (p: Vec3): Vec2 => {
-      const rel = sub(p, cam);
-      const cz = Math.max(0.5, dot(rel, forward));
-      const cx = dot(rel, right);
-      const cy = dot(rel, up);
-      return {
-        x: W * 0.51 + (cx / cz) * focal,
-        y: H * 0.52 - (cy / cz) * focal,
-        scale: focal / cz,
-      };
-    };
-
-    const polyPath = (pts: Vec3[]) => {
-      ctx.beginPath();
-      pts.forEach((pt, idx) => {
-        const s = project(pt);
-        if (idx === 0) ctx.moveTo(s.x, s.y);
-        else ctx.lineTo(s.x, s.y);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
       });
-      ctx.closePath();
-    };
-
-    // Cylindrical shaded steel pipe renderer
-    const drawPipe = (a: Vec3, b: Vec3, radiusM: number, alpha = 1) => {
-      const pa = project(a);
-      const pb = project(b);
-      const avgScale = (pa.scale + pb.scale) * 0.5;
-      const pxW = Math.max(2.0, radiusM * 2 * avgScale);
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.lineCap = "round";
-
-      // Outer dark metallic cylinder edge
-      ctx.strokeStyle = isGI ? "#39484d" : "#171f22";
-      ctx.lineWidth = pxW + 1.4;
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.stroke();
-
-      // Core steel body
-      ctx.strokeStyle = isGI ? "#95a7af" : "#3a454b";
-      ctx.lineWidth = pxW;
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.stroke();
-
-      // Off-center brushed specular highlight along tube
-      const dx = pb.x - pa.x;
-      const dy = pb.y - pa.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = (-dy / len) * (pxW * 0.2);
-      const ny = (dx / len) * (pxW * 0.2);
-
-      ctx.strokeStyle = isGI ? "#e4eff4" : "#6c7b83";
-      ctx.lineWidth = Math.max(0.9, pxW * 0.3);
-      ctx.beginPath();
-      ctx.moveTo(pa.x + nx, pa.y + ny);
-      ctx.lineTo(pb.x + nx, pb.y + ny);
-      ctx.stroke();
-
-      ctx.restore();
-    };
-
-    const drawClamp = (pt: Vec3) => {
-      const p = project(pt);
-      const r = Math.max(2.4, 0.045 * p.scale);
-      ctx.fillStyle = isGI ? "#cfdbe0" : "#526068";
-      ctx.strokeStyle = "#263236";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    };
-
-    // =======================================================================
-    // 1. REALISTIC DAYLIGHT SKY, ATMOSPHERIC VALLEY HORIZON & GRADED EARTH
-    // =======================================================================
-    const horizonY = H * 0.37;
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-    skyGrad.addColorStop(0, "#c2d6e3");
-    skyGrad.addColorStop(0.65, "#dde8ec");
-    skyGrad.addColorStop(1, "#eef1ec");
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, W, horizonY + 10);
-
-    // Subtle distant atmospheric hills (desaturated realistic haze)
-    ctx.fillStyle = "#b8c7be";
-    ctx.beginPath();
-    ctx.moveTo(0, horizonY);
-    ctx.bezierCurveTo(W * 0.18, horizonY - 46, W * 0.36, horizonY - 12, W * 0.56, horizonY - 34);
-    ctx.bezierCurveTo(W * 0.76, horizonY - 54, W * 0.9, horizonY - 18, W, horizonY - 28);
-    ctx.lineTo(W, horizonY + 12);
-    ctx.lineTo(0, horizonY + 12);
-    ctx.closePath();
-    ctx.fill();
-
-    // Surrounding field ground plane
-    const groundGrad = ctx.createLinearGradient(0, horizonY, 0, H);
-    groundGrad.addColorStop(0, "#a9b899");
-    groundGrad.addColorStop(0.3, "#b9c2a6");
-    groundGrad.addColorStop(1, "#cfcbb8");
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, horizonY, W, H - horizonY);
-
-    // Graded compacted gravel/earth construction pad
-    const padMargin = 1.1;
-    polyPath([
-      { x: -padMargin, y: -padMargin, z: 0 },
-      { x: L + padMargin, y: -padMargin, z: 0 },
-      { x: L + padMargin, y: B + padMargin, z: 0 },
-      { x: -padMargin, y: B + padMargin, z: 0 },
-    ]);
-    ctx.fillStyle = "#dbd5c6";
-    ctx.fill();
-    ctx.strokeStyle = "#9d9685";
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-
-    // Soft cast shadow of greenhouse on ground pad
-    polyPath([
-      { x: 0.2, y: -0.4, z: 0 },
-      { x: L + 0.5, y: -0.4, z: 0 },
-      { x: L + 0.5, y: B + 0.15, z: 0 },
-      { x: 0.2, y: B + 0.15, z: 0 },
-    ]);
-    ctx.fillStyle = "rgba(32, 42, 34, 0.08)";
-    ctx.fill();
-
-    // =======================================================================
-    // 2. 3D RAISED SOIL DAMS (ड्याङ), 40cm WALKWAYS, DRIP & REALISTIC CROPS
-    // =======================================================================
-    const visDams = Math.min(Math.max(result.numDams, 1), 12);
-    const gapRatio = result.damGapCm / 100 / Math.max(0.4, result.damWidthM);
-    const unitTotal = visDams + (visDams + 1) * gapRatio;
-    const damW = B / unitTotal;
-    const gapW = damW * gapRatio;
-    const damH = 0.22;
-    const damX0 = 0.75;
-    const damX1 = L - 0.65;
-
-    // Draw back-to-front (y ascending toward camera at y > B)
-    for (let d = 0; d < visDams; d++) {
-      const y0 = gapW + d * (damW + gapW);
-      const y1 = y0 + damW;
-      const bevel = Math.min(0.08, damW * 0.12);
-
-      // Ambient contact shadow around dam base
-      polyPath([
-        { x: damX0 - 0.06, y: y0 - 0.06, z: 0.005 },
-        { x: damX1 + 0.06, y: y0 - 0.06, z: 0.005 },
-        { x: damX1 + 0.06, y: y1 + 0.08, z: 0.005 },
-        { x: damX0 - 0.06, y: y1 + 0.08, z: 0.005 },
-      ]);
-      ctx.fillStyle = "rgba(35, 25, 16, 0.18)";
-      ctx.fill();
-
-      // Left/Front-X sloped earthen end face (facing camera at -X)
-      polyPath([
-        { x: damX0, y: y0, z: 0 },
-        { x: damX0, y: y1, z: 0 },
-        { x: damX0 + bevel, y: y1 - bevel, z: damH },
-        { x: damX0 + bevel, y: y0 + bevel, z: damH },
-      ]);
-      ctx.fillStyle = "#5c4532";
-      ctx.fill();
-
-      // Camera-facing +Y sloped earthen side wall
-      polyPath([
-        { x: damX0, y: y1, z: 0 },
-        { x: damX1, y: y1, z: 0 },
-        { x: damX1 - bevel, y: y1 - bevel, z: damH },
-        { x: damX0 + bevel, y: y1 - bevel, z: damH },
-      ]);
-      ctx.fillStyle = "#6c523c";
-      ctx.fill();
-
-      // Top mulched tilled soil bed surface
-      polyPath([
-        { x: damX0 + bevel, y: y0 + bevel, z: damH },
-        { x: damX1 - bevel, y: y0 + bevel, z: damH },
-        { x: damX1 - bevel, y: y1 - bevel, z: damH },
-        { x: damX0 + bevel, y: y1 - bevel, z: damH },
-      ]);
-      ctx.fillStyle = "#483626";
-      ctx.fill();
-      ctx.strokeStyle = "#36271b";
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-
-      // 16mm Black PE Inline Drip Laterals with emitter ticks
-      if (includeIrrigation) {
-        const lines = Math.min(3, Math.max(1, dripLinesPerDam));
-        for (let l = 0; l < lines; l++) {
-          const ly = y0 + bevel + ((l + 1) / (lines + 1)) * (damW - 2 * bevel);
-          const pStart = project({ x: 0.42, y: ly, z: damH + 0.015 });
-          const pEnd = project({ x: damX1 - bevel, y: ly, z: damH + 0.015 });
-          ctx.strokeStyle = "#182228";
-          ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.moveTo(pStart.x, pStart.y);
-          ctx.lineTo(pEnd.x, pEnd.y);
-          ctx.stroke();
-
-          // Emitter collar ticks along lateral
-          ctx.fillStyle = "#38bdf8";
-          for (let ex = damX0 + 0.4; ex < damX1 - 0.3; ex += 0.9) {
-            const ep = project({ x: ex, y: ly, z: damH + 0.02 });
-            ctx.fillRect(ep.x - 1.2, ep.y - 1.2, 2.4, 2.4);
-          }
-        }
-      }
-
-      // Structured leafy crop plants + vertical trellis twine along dam centerline
-      const ym = (y0 + y1) * 0.5;
-      for (let px = damX0 + 0.55; px < damX1 - 0.4; px += 1.05) {
-        const baseP = project({ x: px, y: ym, z: damH });
-        const topWireP = project({ x: px, y: ym, z: gH * 0.88 });
-        const plantTop = project({ x: px, y: ym, z: damH + 0.62 });
-        const s = baseP.scale;
-
-        // Vertical training twine (थाक्रा / trellis string)
-        ctx.strokeStyle = "rgba(215, 210, 190, 0.38)";
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(baseP.x, baseP.y);
-        ctx.lineTo(topWireP.x, topWireP.y);
-        ctx.stroke();
-
-        // Main stem
-        ctx.strokeStyle = "#2b5934";
-        ctx.lineWidth = Math.max(1.4, 0.022 * s);
-        ctx.beginPath();
-        ctx.moveTo(baseP.x, baseP.y);
-        ctx.lineTo(plantTop.x, plantTop.y);
-        ctx.stroke();
-
-        // Multi-tiered realistic leaf clusters (3 heights, angled foliage)
-        const tiers = [0.22, 0.4, 0.56];
-        tiers.forEach((tz, ti) => {
-          const node = project({ x: px, y: ym, z: damH + tz });
-          const lw = Math.max(4.5, (0.14 - ti * 0.02) * node.scale);
-          const lh = lw * 0.46;
-
-          ctx.save();
-          ctx.translate(node.x, node.y);
-          // Left leaf
-          ctx.fillStyle = ti === 2 ? "#4a8c54" : "#2f6b3b";
-          ctx.beginPath();
-          ctx.ellipse(-lw * 0.65, 0, lw, lh, -0.35, 0, Math.PI * 2);
-          ctx.fill();
-          // Right sunlit leaf
-          ctx.fillStyle = ti === 2 ? "#63a669" : "#3f7f4b";
-          ctx.beginPath();
-          ctx.ellipse(lw * 0.65, -1, lw, lh, 0.35, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        });
-      }
+    } catch {
+      setWebglError(true);
+      return;
     }
 
-    // 32mm Grey PVC Sub-main Manifold across front of dams + red ball valve
-    if (includeIrrigation) {
-      drawPipe(
-        { x: 0.42, y: -0.25, z: 0.14 },
-        { x: 0.42, y: B - 0.15, z: 0.14 },
-        0.028
-      );
-      const valveP = project({ x: 0.42, y: B * 0.15, z: 0.19 });
-      ctx.fillStyle = "#c93b2b";
-      ctx.fillRect(valveP.x - 5, valveP.y - 2.5, 10, 5);
-    }
+    setWebglError(false);
+    const width = container.clientWidth || 560;
+    const height = container.clientHeight || 410;
 
-    // =======================================================================
-    // 3. BACK-TO-FRONT STRUCTURAL BAYS, M15 CONCRETE PIERS & CLADDING
-    // =======================================================================
-    const bayStep = L / visBays;
-    const spanStep = B / visSpans;
-    // Leave first bay open as architectural cutaway so interior dams & trusses show clearly
-    const cladStartBay = 1;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = lightMode === "dusk" ? 1.15 : 1.06;
 
-    const getRoofArchPts = (xPos: number, y0: number, y1: number): Vec3[] => {
-      const ym = (y0 + y1) * 0.5;
-      if (isInverseV) {
-        return [
-          { x: xPos, y: y0, z: gH },
-          { x: xPos, y: ym, z: rH },
-          { x: xPos, y: y1, z: gH },
-        ];
-      }
-      const pts: Vec3[] = [];
-      const segs = 18;
-      for (let k = 0; k <= segs; k++) {
-        const t = k / segs;
-        pts.push({
-          x: xPos,
-          y: y0 + (y1 - y0) * t,
-          z: gH + (rH - gH) * Math.sin(Math.PI * t),
-        });
-      }
-      return pts;
-    };
+    container.innerHTML = "";
+    container.appendChild(renderer.domElement);
 
-    const drawM15Pier = (cx: number, cy: number) => {
-      const hw = 0.17; // 34cm pier width
-      const ph = 0.14; // exposed plinth height above grade
-      // Shaded 3D concrete block
-      // Left (-X) face
-      polyPath([
-        { x: cx - hw, y: cy - hw, z: 0 },
-        { x: cx - hw, y: cy + hw, z: 0 },
-        { x: cx - hw, y: cy + hw, z: ph },
-        { x: cx - hw, y: cy - hw, z: ph },
-      ]);
-      ctx.fillStyle = "#a3a29a";
-      ctx.fill();
+    const isDusk = lightMode === "dusk";
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(isDusk ? "#132230" : "#cfe3ef");
+    scene.fog = new THREE.FogExp2(isDusk ? "#132230" : "#d8e7ef", isDusk ? 0.015 : 0.011);
 
-      // Front (+Y) face
-      polyPath([
-        { x: cx - hw, y: cy + hw, z: 0 },
-        { x: cx + hw, y: cy + hw, z: 0 },
-        { x: cx + hw, y: cy + hw, z: ph },
-        { x: cx - hw, y: cy + hw, z: ph },
-      ]);
-      ctx.fillStyle = "#b9b8b0";
-      ctx.fill();
+    // Clamp practical visualization dimensions so huge inputs stay readable & fast
+    const L = Math.max(6, Math.min(48, lengthM || 24));
+    const W = Math.max(4, Math.min(24, widthM || 8));
+    const H = Math.max(2.0, Math.min(5.0, gutterHeightM || 3.0));
+    const R = Math.max(H + 0.6, Math.min(H + 3.0, ridgeHeightM || H + 1.5));
+    const rise = R - H;
+    const halfW = W / 2;
+    const halfL = L / 2;
+    const numBays = Math.max(2, Math.min(18, result.numBaysLength));
+    const bayStep = L / numBays;
+    const isInverseV = result.topShape === "InverseV";
+    const isGI = pipeMaterialType === "GI Pipe";
+    const isSeal =
+      result.polymerCategory === "Seal Polymer" ||
+      result.polymerSpecLabel.toUpperCase().includes("GSM");
+    const isShadeJali = result.jaliName.toLowerCase().includes("shade");
+    const isBlackShade = result.jaliName.toLowerCase().includes("black");
 
-      // Sunlit Top face
-      polyPath([
-        { x: cx - hw, y: cy - hw, z: ph },
-        { x: cx + hw, y: cy - hw, z: ph },
-        { x: cx + hw, y: cy + hw, z: ph },
-        { x: cx - hw, y: cy + hw, z: ph },
-      ]);
-      ctx.fillStyle = "#d9d8d0";
-      ctx.fill();
-      ctx.strokeStyle = "#7a7972";
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
+    // Camera & OrbitControls
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.2, 220);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.minDistance = 4;
+    controls.maxDistance = Math.max(42, L * 2.2);
 
-      // Steel Baseplate Flange
-      const bp = 0.09;
-      polyPath([
-        { x: cx - bp, y: cy - bp, z: ph + 0.008 },
-        { x: cx + bp, y: cy - bp, z: ph + 0.008 },
-        { x: cx + bp, y: cy + bp, z: ph + 0.008 },
-        { x: cx - bp, y: cy + bp, z: ph + 0.008 },
-      ]);
-      ctx.fillStyle = isGI ? "#7f929b" : "#2f393e";
-      ctx.fill();
-    };
-
-    // Far Sidewall Jali (y = 0) drawn BEFORE interior steel so pipes sit cleanly in front
-    if (result.hasJali) {
-      const isShade = result.jaliCategory === "Shade Net";
-      const isBlack = result.jaliName.toLowerCase().includes("black");
-      polyPath([
-        { x: cladStartBay * bayStep, y: 0, z: 0.45 },
-        { x: L, y: 0, z: 0.45 },
-        { x: L, y: 0, z: gH },
-        { x: cladStartBay * bayStep, y: 0, z: gH },
-      ]);
-      ctx.fillStyle = isShade
-        ? isBlack
-          ? "rgba(28, 36, 34, 0.45)"
-          : "rgba(44, 112, 68, 0.30)"
-        : "rgba(242, 247, 245, 0.34)";
-      ctx.fill();
-    }
-
-    // Render steel frames from back (x = L) to front (x = 0)
-    for (let i = visBays; i >= 0; i--) {
-      const xPos = i * bayStep;
-
-      // Longitudinal purlin segments & diagonal bracing for bay [i -> i+1]
-      if (i < visBays) {
-        const xNext = (i + 1) * bayStep;
-        for (let s = 0; s <= visSpans; s++) {
-          const yCol = s * spanStep;
-          drawPipe({ x: xPos, y: yCol, z: gH }, { x: xNext, y: yCol, z: gH }, 0.022);
-        }
-        for (let s = 0; s < visSpans; s++) {
-          const y0 = s * spanStep;
-          const y1 = (s + 1) * spanStep;
-          const ym = (y0 + y1) * 0.5;
-          // Ridge purlin
-          drawPipe({ x: xPos, y: ym, z: rH }, { x: xNext, y: ym, z: rH }, 0.022);
-          // Mid-slope purlins (left & right)
-          const midZ = isInverseV ? (gH + rH) * 0.5 : gH + (rH - gH) * 0.707;
-          drawPipe(
-            { x: xPos, y: (y0 + ym) * 0.5, z: midZ },
-            { x: xNext, y: (y0 + ym) * 0.5, z: midZ },
-            0.017
-          );
-          drawPipe(
-            { x: xPos, y: (ym + y1) * 0.5, z: midZ },
-            { x: xNext, y: (ym + y1) * 0.5, z: midZ },
-            0.017
-          );
-        }
-
-        // Corner diagonal wind bracing tubes
-        if (i === 0 || i === visBays - 1) {
-          drawPipe(
-            { x: xPos, y: B, z: 0.16 },
-            { x: xNext, y: B, z: gH },
-            0.016
-          );
-        }
-      }
-
-      // Columns & M15 Concrete Piers across width
-      for (let s = 0; s <= visSpans; s++) {
-        const yCol = s * spanStep;
-        drawM15Pier(xPos, yCol);
-        drawPipe({ x: xPos, y: yCol, z: 0.14 }, { x: xPos, y: yCol, z: gH }, 0.032);
-      }
-
-      // Roof Arch Hoop or Inverse-V Truss across each span
-      for (let s = 0; s < visSpans; s++) {
-        const y0 = s * spanStep;
-        const y1 = (s + 1) * spanStep;
-        const ym = (y0 + y1) * 0.5;
-        const archPts = getRoofArchPts(xPos, y0, y1);
-
-        for (let k = 0; k < archPts.length - 1; k++) {
-          drawPipe(archPts[k], archPts[k + 1], 0.026);
-        }
-
-        // Horizontal crop-support tie chord & vertical king post
-        drawPipe({ x: xPos, y: y0, z: gH }, { x: xPos, y: y1, z: gH }, 0.02);
-        drawPipe({ x: xPos, y: ym, z: gH }, { x: xPos, y: ym, z: rH }, 0.018);
-
-        if (isInverseV) {
-          // Pratt diagonal web struts on V-truss
-          drawPipe(
-            { x: xPos, y: ym, z: gH },
-            { x: xPos, y: (y0 + ym) * 0.5, z: (gH + rH) * 0.5 },
-            0.016
-          );
-          drawPipe(
-            { x: xPos, y: ym, z: gH },
-            { x: xPos, y: (ym + y1) * 0.5, z: (gH + rH) * 0.5 },
-            0.016
-          );
-        } else {
-          // Diagonal haunch knee braces on curved arch
-          drawPipe(
-            { x: xPos, y: y0, z: gH - 0.55 },
-            { x: xPos, y: y0 + spanStep * 0.14, z: gH + (rH - gH) * 0.42 },
-            0.015
-          );
-          drawPipe(
-            { x: xPos, y: y1, z: gH - 0.55 },
-            { x: xPos, y: y1 - spanStep * 0.14, z: gH + (rH - gH) * 0.42 },
-            0.015
-          );
-        }
-
-        drawClamp({ x: xPos, y: y0, z: gH });
-        drawClamp({ x: xPos, y: ym, z: rH });
-        drawClamp({ x: xPos, y: y1, z: gH });
-      }
-    }
-
-    // Front gable framed entry door (on x = 0, centered in nearest span)
-    const dSpanY0 = (visSpans - 1) * spanStep;
-    const doorY1 = dSpanY0 + spanStep * 0.36;
-    const doorY2 = dSpanY0 + spanStep * 0.64;
-    const doorH = Math.min(gH - 0.25, 2.25);
-    drawPipe({ x: 0, y: doorY1, z: 0.05 }, { x: 0, y: doorY1, z: gH }, 0.024);
-    drawPipe({ x: 0, y: doorY2, z: 0.05 }, { x: 0, y: doorY2, z: gH }, 0.024);
-    drawPipe({ x: 0, y: doorY1, z: doorH }, { x: 0, y: doorY2, z: doorH }, 0.024);
-
-    // =======================================================================
-    // 4. REALISTIC ROOF POLYMER FILM (UV MICRON vs WOVEN SEAL GSM) & JALI
-    // =======================================================================
-    const xClad0 = cladStartBay * bayStep;
-
-    for (let s = 0; s < visSpans; s++) {
-      const y0 = s * spanStep;
-      const y1 = (s + 1) * spanStep;
-
-      if (isInverseV) {
-        const ym = (y0 + y1) * 0.5;
-        // Back slope (y0..ym)
-        polyPath([
-          { x: xClad0, y: y0, z: gH + 0.03 },
-          { x: L, y: y0, z: gH + 0.03 },
-          { x: L, y: ym, z: rH + 0.03 },
-          { x: xClad0, y: ym, z: rH + 0.03 },
-        ]);
-        ctx.fillStyle = isSealPolymer
-          ? "rgba(232, 234, 224, 0.78)"
-          : "rgba(225, 240, 246, 0.44)";
-        ctx.fill();
-
-        // Camera-facing sunlit slope (ym..y1)
-        polyPath([
-          { x: xClad0, y: ym, z: rH + 0.03 },
-          { x: L, y: ym, z: rH + 0.03 },
-          { x: L, y: y1, z: gH + 0.03 },
-          { x: xClad0, y: y1, z: gH + 0.03 },
-        ]);
-        const pTop = project({ x: L * 0.5, y: ym, z: rH });
-        const pBot = project({ x: L * 0.5, y: y1, z: gH });
-        const filmGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
-        if (isSealPolymer) {
-          filmGrad.addColorStop(0, "rgba(248, 247, 238, 0.86)");
-          filmGrad.addColorStop(0.5, "rgba(222, 228, 214, 0.80)");
-          filmGrad.addColorStop(1, "rgba(202, 212, 196, 0.84)");
-        } else {
-          filmGrad.addColorStop(0, "rgba(255, 255, 255, 0.66)");
-          filmGrad.addColorStop(0.35, "rgba(232, 245, 250, 0.34)");
-          filmGrad.addColorStop(0.75, "rgba(255, 255, 255, 0.52)");
-          filmGrad.addColorStop(1, "rgba(206, 228, 236, 0.45)");
-        }
-        ctx.fillStyle = filmGrad;
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255,255,255,0.75)";
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
+    const applyCameraPreset = (preset: CameraPreset) => {
+      const diag = Math.max(L, W);
+      if (preset === "interior") {
+        camera.position.set(0.4, Math.min(H * 0.72, 2.2), halfL + 2.8);
+        controls.target.set(0, 1.15, -halfL * 0.25);
+      } else if (preset === "front") {
+        camera.position.set(0, R * 0.85, halfL + Math.max(10, W * 1.35));
+        controls.target.set(0, R * 0.5, 0);
       } else {
-        // Curved arch shaded strip-by-strip for realistic cylindrical specular sky reflection!
-        const strips = 16;
-        for (let k = 0; k < strips; k++) {
-          const t0 = k / strips;
-          const t1 = (k + 1) / strips;
-          const ya = y0 + (y1 - y0) * t0;
-          const yb = y0 + (y1 - y0) * t1;
-          const za = gH + 0.03 + (rH - gH) * Math.sin(Math.PI * t0);
-          const zb = gH + 0.03 + (rH - gH) * Math.sin(Math.PI * t1);
-
-          polyPath([
-            { x: xClad0, y: ya, z: za },
-            { x: L, y: ya, z: za },
-            { x: L, y: yb, z: zb },
-            { x: xClad0, y: yb, z: zb },
-          ]);
-
-          // Natural sky reflection peak around t = 0.62 facing sun/camera
-          const spec = Math.exp(-Math.pow((t0 - 0.62) / 0.16, 2));
-          if (isSealPolymer) {
-            const lum = Math.round(212 + spec * 36);
-            ctx.fillStyle = `rgba(${lum}, ${lum + 3}, ${lum - 6}, 0.80)`;
-          } else {
-            const alpha = 0.26 + spec * 0.42;
-            ctx.fillStyle = `rgba(246, 252, 255, ${alpha.toFixed(3)})`;
-          }
-          ctx.fill();
-        }
+        camera.position.set(
+          halfW + diag * 0.62,
+          R + diag * 0.28,
+          halfL + diag * 0.55
+        );
+        controls.target.set(0, H * 0.52, 0);
       }
+      controls.update();
+    };
+    applyPresetFnRef.current = applyCameraPreset;
+    applyCameraPreset(cameraPresetRef.current);
 
-      // Woven cross-scrim lines for Seal Polymer (GSM) vs tension rib lines for UV Film
-      ctx.save();
-      ctx.strokeStyle = isSealPolymer
-        ? "rgba(120, 134, 118, 0.28)"
-        : "rgba(255, 255, 255, 0.42)";
-      ctx.lineWidth = isSealPolymer ? 0.8 : 1.1;
-      for (let bx = cladStartBay; bx <= visBays; bx++) {
-        const rx = bx * bayStep;
-        const pts = getRoofArchPts(rx, y0, y1);
-        ctx.beginPath();
-        pts.forEach((pt, idx) => {
-          const sp = project({ x: pt.x, y: pt.y, z: pt.z + 0.032 });
-          if (idx === 0) ctx.moveTo(sp.x, sp.y);
-          else ctx.lineTo(sp.x, sp.y);
-        });
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    // =====================================================================
+    // LIGHTING + 2048x2048 SOFT SHADOW MAPPING
+    // =====================================================================
+    const hemiLight = new THREE.HemisphereLight(
+      isDusk ? "#4c6b94" : "#e3f2ff",
+      isDusk ? "#2a241c" : "#6c6348",
+      isDusk ? 0.55 : 0.95
+    );
+    scene.add(hemiLight);
 
-    // Aluminum C-Profile + Wiggle-Wire Locking Channel along near gutter (y = B)
-    drawPipe({ x: xClad0, y: B + 0.03, z: gH }, { x: L, y: B + 0.03, z: gH }, 0.018);
+    const sunLight = new THREE.DirectionalLight(
+      isDusk ? "#ff9f5a" : "#fff7e8",
+      isDusk ? 1.15 : 2.35
+    );
+    sunLight.position.set(halfW + 14, R + 18, halfL + 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    const shadowBound = Math.max(L, W) * 0.85 + 6;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 90;
+    sunLight.shadow.camera.left = -shadowBound;
+    sunLight.shadow.camera.right = shadowBound;
+    sunLight.shadow.camera.top = shadowBound;
+    sunLight.shadow.camera.bottom = -shadowBound;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
 
-    // Near Sidewall Jali / Mesh + Bottom 50cm Splash Apron (y = B)
-    if (result.hasJali) {
-      const apronH = 0.5;
-      // Bottom UV Silpaulin apron skirt
-      polyPath([
-        { x: xClad0, y: B + 0.02, z: 0.14 },
-        { x: L, y: B + 0.02, z: 0.14 },
-        { x: L, y: B + 0.02, z: apronH },
-        { x: xClad0, y: B + 0.02, z: apronH },
-      ]);
-      ctx.fillStyle = "rgba(235, 236, 228, 0.88)";
-      ctx.fill();
-      ctx.strokeStyle = "#8a948a";
-      ctx.lineWidth = 1;
-      ctx.stroke();
+    // Subtle cool sky rim light from opposite side
+    const rimLight = new THREE.DirectionalLight(
+      isDusk ? "#4670a8" : "#b8dcff",
+      isDusk ? 0.45 : 0.55
+    );
+    rimLight.position.set(-halfW - 12, R + 8, -halfL - 10);
+    scene.add(rimLight);
 
-      // Sidewall Jali Mesh panel
-      const isShade = result.jaliCategory === "Shade Net";
-      const isBlack = result.jaliName.toLowerCase().includes("black");
-      polyPath([
-        { x: xClad0, y: B + 0.02, z: apronH },
-        { x: L, y: B + 0.02, z: apronH },
-        { x: L, y: B + 0.02, z: gH },
-        { x: xClad0, y: B + 0.02, z: gH },
-      ]);
-      ctx.fillStyle = isShade
-        ? isBlack
-          ? "rgba(24, 30, 28, 0.58)"
-          : "rgba(38, 118, 66, 0.42)"
-        : "rgba(248, 252, 250, 0.46)";
-      ctx.fill();
+    // =====================================================================
+    // PROCEDURAL TEXTURES & PBR MATERIALS
+    // =====================================================================
+    const disposables: Array<{ dispose: () => void }> = [];
+    const track = <T extends { dispose: () => void }>(obj: T): T => {
+      disposables.push(obj);
+      return obj;
+    };
 
-      // Realistic fine mesh screen grid lines in perspective
-      ctx.strokeStyle = isShade
-        ? "rgba(20, 50, 30, 0.22)"
-        : "rgba(180, 196, 190, 0.38)";
-      ctx.lineWidth = 0.65;
-      for (let mz = apronH + 0.22; mz < gH; mz += 0.24) {
-        const p1 = project({ x: xClad0, y: B + 0.02, z: mz });
-        const p2 = project({ x: L, y: B + 0.02, z: mz });
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
-      }
-      for (let mx = xClad0; mx <= L; mx += 0.35) {
-        const p1 = project({ x: mx, y: B + 0.02, z: apronH });
-        const p2 = project({ x: mx, y: B + 0.02, z: gH });
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
-      }
+    const groundTex = track(createGroundTexture());
+    const soilTex = track(createSoilTexture());
+    const steelRoughTex = track(createSteelRoughnessTexture(isGI));
+    const polyTex = track(createPolymerTexture(isSeal));
+    const jaliTex = track(createJaliTexture(isShadeJali, isBlackShade));
 
-      // Roll-up curtain crank bar at mid-height
-      drawPipe(
-        { x: xClad0, y: B + 0.04, z: apronH + 0.12 },
-        { x: L + 0.15, y: B + 0.04, z: apronH + 0.12 },
-        0.014
-      );
-    }
+    const groundMat = track(
+      new THREE.MeshStandardMaterial({
+        map: groundTex,
+        roughness: 0.94,
+        metalness: 0.0,
+      })
+    );
 
-    // =======================================================================
-    // 5. MOTOR PUMP, AUTO-MIXTURE DOSING TANK & SUSPENDED SENSOR PROBES
-    // =======================================================================
-    if (includeMotor || includeAutoMixture) {
-      // Concrete equipment pad near front entrance
-      polyPath([
-        { x: -0.95, y: -0.9, z: 0.02 },
-        { x: 0.15, y: -0.9, z: 0.02 },
-        { x: 0.15, y: 0.55, z: 0.02 },
-        { x: -0.95, y: 0.55, z: 0.02 },
-      ]);
-      ctx.fillStyle = "#c8c6bc";
-      ctx.fill();
-      ctx.strokeStyle = "#7c7a70";
-      ctx.lineWidth = 1;
-      ctx.stroke();
+    const steelMat = track(
+      new THREE.MeshStandardMaterial({
+        color: isGI ? "#cfd8dc" : "#56636c",
+        metalness: isGI ? 0.86 : 0.56,
+        roughness: isGI ? 0.26 : 0.46,
+        roughnessMap: steelRoughTex,
+      })
+    );
 
-      if (includeMotor) {
-        const mp = project({ x: -0.45, y: 0.15, z: 0.25 });
-        const r = Math.max(8, 0.16 * mp.scale);
-        ctx.fillStyle = "#1d4e6b";
-        ctx.strokeStyle = "#0f2c3d";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(mp.x - r, mp.y - r * 0.65, r * 2, r * 1.3, 4);
-        ctx.fill();
-        ctx.stroke();
-        drawPipe({ x: -0.35, y: 0.15, z: 0.22 }, { x: 0.42, y: 0.15, z: 0.14 }, 0.02);
-      }
+    const concreteMat = track(
+      new THREE.MeshStandardMaterial({
+        color: "#b7b4a6",
+        roughness: 0.9,
+        metalness: 0.04,
+      })
+    );
 
-      if (includeAutoMixture) {
-        // Cylindrical blue dosing drum
-        const tpBot = project({ x: -0.5, y: -0.45, z: 0.05 });
-        const tpTop = project({ x: -0.5, y: -0.45, z: 0.95 });
-        const tr = Math.max(10, 0.24 * tpBot.scale);
-        const th = Math.abs(tpBot.y - tpTop.y);
-        const tankGrad = ctx.createLinearGradient(tpTop.x - tr, 0, tpTop.x + tr, 0);
-        tankGrad.addColorStop(0, "#1d5b87");
-        tankGrad.addColorStop(0.4, "#3b8bc4");
-        tankGrad.addColorStop(1, "#164363");
-        ctx.fillStyle = tankGrad;
-        ctx.beginPath();
-        ctx.roundRect(tpTop.x - tr, tpTop.y, tr * 2, th, 6);
-        ctx.fill();
-        ctx.strokeStyle = "#0f314a";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      }
-    }
+    const soilMat = track(
+      new THREE.MeshStandardMaterial({
+        map: soilTex,
+        roughness: 0.92,
+        metalness: 0.02,
+      })
+    );
 
-    // Mounted Sensor Housings inside first bay
-    result.sensorLines.slice(0, 5).forEach((sensor, idx) => {
-      const isSoil = sensor.category === "Soil";
-      const sx = 0.8 + idx * 0.55;
-      const sy = B * (0.28 + (idx % 2) * 0.36);
-      const sz = isSoil ? 0.38 : gH - 0.22;
+    const polymerMat = track(
+      new THREE.MeshPhysicalMaterial({
+        map: polyTex,
+        color: isSeal ? "#f4f0dc" : "#eef8fc",
+        transparent: true,
+        opacity: isSeal ? 0.46 : 0.34,
+        roughness: isSeal ? 0.38 : 0.14,
+        metalness: 0.02,
+        clearcoat: isSeal ? 0.35 : 1.0,
+        clearcoatRoughness: isSeal ? 0.4 : 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
 
-      if (!isSoil) {
-        // Suspension cable from chord
-        const topP = project({ x: sx, y: sy, z: gH });
-        const boxP = project({ x: sx, y: sy, z: sz });
-        ctx.strokeStyle = "#334155";
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(topP.x, topP.y);
-        ctx.lineTo(boxP.x, boxP.y);
-        ctx.stroke();
-      }
+    const apronMat = track(
+      new THREE.MeshStandardMaterial({
+        color: "#eceee9",
+        roughness: 0.55,
+        metalness: 0.04,
+        side: THREE.DoubleSide,
+      })
+    );
 
-      const sp = project({ x: sx, y: sy, z: sz });
-      // White radiation shield cylinder
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#153d2b";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(sp.x - 6, sp.y - 8, 12, 16, 3);
-      ctx.fill();
-      ctx.stroke();
+    const jaliMat = track(
+      new THREE.MeshStandardMaterial({
+        map: jaliTex,
+        transparent: true,
+        opacity: isShadeJali ? 0.78 : 0.62,
+        roughness: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
 
-      // Tiny LED status dot
-      ctx.fillStyle = "#22c55e";
-      ctx.beginPath();
-      ctx.arc(sp.x, sp.y - 2, 2, 0, Math.PI * 2);
-      ctx.fill();
+    // =====================================================================
+    // ENVIRONMENT: TERRAIN, DISTANT NEPAL HILLS & WATER DRAINAGE CHANNEL
+    // =====================================================================
+    const groundGeo = track(new THREE.PlaneGeometry(160, 160));
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Interior compacted earth floor pad
+    const floorGeo = track(new THREE.BoxGeometry(W + 0.6, 0.06, L + 0.6));
+    const floorMat = track(
+      new THREE.MeshStandardMaterial({ color: "#a08b69", roughness: 0.95 })
+    );
+    const floorPad = new THREE.Mesh(floorGeo, floorMat);
+    floorPad.position.set(0, 0.02, 0);
+    floorPad.receiveShadow = true;
+    scene.add(floorPad);
+
+    // Distant Pokhara hillside silhouettes
+    const hillMat = track(
+      new THREE.MeshStandardMaterial({
+        color: isDusk ? "#1b303a" : "#5e7d63",
+        roughness: 0.96,
+      })
+    );
+    const hillPositions: Array<[number, number, number, number]> = [
+      [-32, -48, 28, 12],
+      [6, -54, 34, 15],
+      [42, -45, 26, 10],
+      [-46, -20, 22, 9],
+    ];
+    hillPositions.forEach(([hx, hz, hr, hh]) => {
+      const hGeo = track(new THREE.ConeGeometry(hr, hh, 7));
+      const hMesh = new THREE.Mesh(hGeo, hillMat);
+      hMesh.position.set(hx, hh / 2 - 0.5, hz);
+      scene.add(hMesh);
     });
 
-    // =======================================================================
-    // 6. CLEAN ARCHITECTURAL DIMENSION LEADERS ON GROUND PAD
-    // =======================================================================
-    const drawDimLine = (a: Vec3, b: Vec3, label: string) => {
-      const pa = project(a);
-      const pb = project(b);
-      ctx.save();
-      ctx.strokeStyle = "#153d2b";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.stroke();
+    // =====================================================================
+    // CUSTOM GLSL WATER SHADER: IRRIGATION SUPPLY CHANNEL / TANK SURFACE
+    // =====================================================================
+    const waterMat = track(createWaterShaderMaterial(isDusk));
+    const waterTroughX = -halfW - 1.35;
+    // Concrete canal walls alongside greenhouse
+    const canalWallGeo = track(new THREE.BoxGeometry(0.95, 0.24, L + 1.2));
+    const canalBase = new THREE.Mesh(canalWallGeo, concreteMat);
+    canalBase.position.set(waterTroughX, 0.08, 0);
+    canalBase.receiveShadow = true;
+    scene.add(canalBase);
 
-      const mx = (pa.x + pb.x) * 0.5;
-      const my = (pa.y + pb.y) * 0.5;
-      ctx.font = "700 18px system-ui, -apple-system, sans-serif";
-      const tw = ctx.measureText(label).width;
-      ctx.fillStyle = "rgba(255, 254, 249, 0.92)";
-      ctx.strokeStyle = "#153d2b";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(mx - tw * 0.5 - 10, my - 14, tw + 20, 28, 14);
-      ctx.fill();
-      ctx.stroke();
+    const waterGeo = track(new THREE.PlaneGeometry(0.72, L + 0.9, 12, 48));
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.set(waterTroughX, 0.21, 0);
+    scene.add(waterMesh);
 
-      ctx.fillStyle = "#153d2b";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, mx, my + 1);
-      ctx.restore();
+    // =====================================================================
+    // GPU INSTANCED M15 CONCRETE PIERS + STEEL COLUMNS
+    // =====================================================================
+    const pierGeo = track(new THREE.BoxGeometry(0.36, 0.34, 0.36));
+    const colGeo = track(new THREE.CylinderGeometry(0.055, 0.055, H, 10));
+    const colLines = numBays + 1;
+    const totalPierCols = colLines * 2;
+
+    const pierInst = new THREE.InstancedMesh(pierGeo, concreteMat, totalPierCols);
+    pierInst.castShadow = true;
+    pierInst.receiveShadow = true;
+
+    const colInst = new THREE.InstancedMesh(colGeo, steelMat, totalPierCols);
+    colInst.castShadow = true;
+    colInst.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    let idx = 0;
+    for (let i = 0; i <= numBays; i++) {
+      const z = -halfL + i * bayStep;
+      for (const side of [-1, 1]) {
+        const x = side * halfW;
+        dummy.position.set(x, 0.17, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pierInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(x, H / 2, z);
+        dummy.updateMatrix();
+        colInst.setMatrixAt(idx, dummy.matrix);
+        idx++;
+      }
+    }
+    pierInst.instanceMatrix.needsUpdate = true;
+    colInst.instanceMatrix.needsUpdate = true;
+    scene.add(pierInst, colInst);
+
+    // =====================================================================
+    // PROCEDURAL ROOF ARCHES / INVERSE-V TRUSSES & PURLINS
+    // =====================================================================
+    const getRoofY = (x: number): number => {
+      const u = Math.min(1, Math.abs(x) / halfW);
+      if (isInverseV) {
+        return R - u * rise;
+      }
+      // Smooth parabolic/elliptical arch profile
+      return H + rise * Math.sqrt(Math.max(0, 1 - u * u * 0.94));
     };
 
-    drawDimLine(
-      { x: 0, y: B + 0.72, z: 0 },
-      { x: L, y: B + 0.72, z: 0 },
-      `L = ${lengthM}m (${result.numBaysLength} bays @ ${result.effectiveBaySpacingM}m)`
+    const roofProfileSamples = isInverseV ? 2 : 18;
+    const buildRibGeometry = (): THREE.BufferGeometry => {
+      if (isInverseV) {
+        const pts = [
+          new THREE.Vector3(-halfW, H, 0),
+          new THREE.Vector3(0, R, 0),
+          new THREE.Vector3(halfW, H, 0),
+        ];
+        const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.02);
+        return track(new THREE.TubeGeometry(curve, 16, 0.046, 8, false));
+      }
+      const pts: THREE.Vector3[] = [];
+      for (let s = 0; s <= roofProfileSamples; s++) {
+        const t = s / roofProfileSamples;
+        const x = -halfW + t * W;
+        pts.push(new THREE.Vector3(x, getRoofY(x), 0));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      return track(new THREE.TubeGeometry(curve, 24, 0.046, 8, false));
+    };
+
+    const ribGeo = buildRibGeometry();
+    const tieBeamGeo = track(new THREE.CylinderGeometry(0.03, 0.03, W, 8));
+    tieBeamGeo.rotateZ(Math.PI / 2);
+    const kingPostGeo = track(new THREE.CylinderGeometry(0.026, 0.026, rise, 8));
+
+    for (let i = 0; i <= numBays; i++) {
+      const z = -halfL + i * bayStep;
+      const rib = new THREE.Mesh(ribGeo, steelMat);
+      rib.position.z = z;
+      rib.castShadow = true;
+      scene.add(rib);
+
+      // Horizontal tie chord & king post on Inverse-V or every 2nd bay on Curve
+      if (isInverseV || i % 2 === 0) {
+        const tie = new THREE.Mesh(tieBeamGeo, steelMat);
+        tie.position.set(0, H + 0.02, z);
+        tie.castShadow = true;
+        scene.add(tie);
+
+        const kp = new THREE.Mesh(kingPostGeo, steelMat);
+        kp.position.set(0, H + rise / 2, z);
+        kp.castShadow = true;
+        scene.add(kp);
+      }
+    }
+
+    // Longitudinal Purlins (Ridge, 2 Mid-Roof, 2 Gutter Rails)
+    const purlinGeo = track(new THREE.CylinderGeometry(0.032, 0.032, L, 8));
+    purlinGeo.rotateX(Math.PI / 2);
+    const purlinXs = [-halfW, -halfW * 0.5, 0, halfW * 0.5, halfW];
+    purlinXs.forEach((px) => {
+      const pMesh = new THREE.Mesh(purlinGeo, steelMat);
+      pMesh.position.set(px, getRoofY(px), 0);
+      pMesh.castShadow = true;
+      scene.add(pMesh);
+    });
+
+    // Front Entry Door Frame & Open Hinged Double Doors
+    const doorW = Math.min(2.6, W * 0.34);
+    const doorH = Math.min(2.35, H - 0.25);
+    const doorPostGeo = track(new THREE.CylinderGeometry(0.04, 0.04, doorH, 8));
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(doorPostGeo, steelMat);
+      post.position.set(side * (doorW / 2), doorH / 2, halfL);
+      post.castShadow = true;
+      scene.add(post);
+
+      // Swung-open door leaf with mesh panel
+      const leafW = doorW / 2;
+      const leafGroup = new THREE.Group();
+      leafGroup.position.set(side * (doorW / 2), doorH / 2, halfL);
+      leafGroup.rotation.y = side === -1 ? -Math.PI * 0.62 : Math.PI * 0.62;
+
+      const leafFrame = new THREE.Mesh(
+        track(new THREE.BoxGeometry(leafW, doorH, 0.05)),
+        track(
+          new THREE.MeshStandardMaterial({
+            color: "#d4ddd5",
+            transparent: true,
+            opacity: 0.42,
+            roughness: 0.5,
+          })
+        )
+      );
+      leafFrame.position.x = -side * (leafW / 2);
+      leafGroup.add(leafFrame);
+      scene.add(leafGroup);
+    }
+
+    // =====================================================================
+    // PROCEDURAL ROOF POLYMER SKIN (Cutaway front bay so interior is visible)
+    // =====================================================================
+    const coverStartZ = -halfL;
+    const coverEndZ = halfL - bayStep * 0.72; // Cutaway front 72% of 1st bay
+    const coverLen = Math.max(2, coverEndZ - coverStartZ);
+    const segsX = isInverseV ? 2 : 24;
+    const roofSkinGeo = track(new THREE.PlaneGeometry(W, coverLen, segsX, 1));
+    const posAttr = roofSkinGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const px = posAttr.getX(i);
+      const py = posAttr.getY(i);
+      const worldZ = (coverStartZ + coverEndZ) / 2 - py;
+      posAttr.setXYZ(i, px, getRoofY(px) + 0.055, worldZ);
+    }
+    roofSkinGeo.computeVertexNormals();
+    const roofSkin = new THREE.Mesh(roofSkinGeo, polymerMat);
+    scene.add(roofSkin);
+
+    // Sidewall Bottom Apron (0.7m) + Optional Jali (Insect Net / Shade Net)
+    const apronH = Math.min(0.75, H * 0.3);
+    const apronGeo = track(new THREE.PlaneGeometry(L, apronH));
+    for (const side of [-1, 1]) {
+      const apron = new THREE.Mesh(apronGeo, apronMat);
+      apron.position.set(side * (halfW + 0.03), apronH / 2 + 0.04, 0);
+      apron.rotation.y = side === 1 ? Math.PI / 2 : -Math.PI / 2;
+      apron.receiveShadow = true;
+      scene.add(apron);
+
+      if (result.hasJali) {
+        const netH = Math.max(0.5, H - apronH - 0.05);
+        const netGeo = track(new THREE.PlaneGeometry(coverLen, netH));
+        const net = new THREE.Mesh(netGeo, jaliMat);
+        net.position.set(
+          side * (halfW + 0.035),
+          apronH + netH / 2 + 0.04,
+          (coverStartZ + coverEndZ) / 2
+        );
+        net.rotation.y = side === 1 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(net);
+      }
+    }
+
+    // =====================================================================
+    // RAISED DAMS (ड्याङ) + GPU-INSTANCED CROPS, TOMATOES, STAKES & DRIP
+    // =====================================================================
+    const numDams = Math.max(1, Math.min(12, result.numDams));
+    const damW = Math.max(0.45, Math.min(2.0, result.damWidthM));
+    const gapM = Math.max(0.2, Math.min(1.2, (result.damGapCm || 40) / 100));
+    const totalSpan = numDams * damW + (numDams - 1) * gapM;
+    const fitScale = totalSpan > W - 0.7 ? (W - 0.7) / totalSpan : 1;
+    const effDamW = damW * fitScale;
+    const effGapM = gapM * fitScale;
+    const effTotal = numDams * effDamW + (numDams - 1) * effGapM;
+    const startX = -effTotal / 2 + effDamW / 2;
+    const damLen = Math.max(3, L - 1.6);
+
+    const damGeo = track(new THREE.BoxGeometry(effDamW, 0.28, damLen));
+    const dripPipeMat = track(
+      new THREE.MeshStandardMaterial({ color: "#1c2226", roughness: 0.42, metalness: 0.1 })
     );
-    drawDimLine(
-      { x: -0.68, y: 0, z: 0 },
-      { x: -0.68, y: B, z: 0 },
-      `W = ${widthM}m (${result.numDams} dams)`
+    const submainMat = track(
+      new THREE.MeshStandardMaterial({ color: "#687a86", roughness: 0.4, metalness: 0.2 })
     );
+    const valveMat = track(
+      new THREE.MeshStandardMaterial({ color: "#d63b2f", roughness: 0.35 })
+    );
+
+    const damXs: number[] = [];
+    for (let d = 0; d < numDams; d++) {
+      const dx = startX + d * (effDamW + effGapM);
+      damXs.push(dx);
+
+      const damMesh = new THREE.Mesh(damGeo, soilMat);
+      damMesh.position.set(dx, 0.16, 0);
+      damMesh.castShadow = true;
+      damMesh.receiveShadow = true;
+      scene.add(damMesh);
+
+      if (includeIrrigation) {
+        const lines = Math.max(1, Math.min(3, dripLinesPerDam));
+        const latGeo = track(new THREE.CylinderGeometry(0.014, 0.014, damLen + 0.3, 6));
+        latGeo.rotateX(Math.PI / 2);
+        for (let l = 0; l < lines; l++) {
+          const offset =
+            lines === 1 ? 0 : -effDamW * 0.28 + (l / (lines - 1)) * (effDamW * 0.56);
+          const lat = new THREE.Mesh(latGeo, dripPipeMat);
+          lat.position.set(dx + offset, 0.31, 0.12);
+          scene.add(lat);
+        }
+        // Individual red shut-off valve at front of dam
+        const valve = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.09, 0.05, 0.04)),
+          valveMat
+        );
+        valve.position.set(dx, 0.34, damLen / 2 + 0.35);
+        scene.add(valve);
+      }
+    }
+
+    // Front PVC Sub-Main Drip Header Pipe
+    if (includeIrrigation) {
+      const headerGeo = track(
+        new THREE.CylinderGeometry(0.045, 0.045, effTotal + 0.9, 10)
+      );
+      headerGeo.rotateZ(Math.PI / 2);
+      const header = new THREE.Mesh(headerGeo, submainMat);
+      header.position.set(0, 0.24, damLen / 2 + 0.35);
+      header.castShadow = true;
+      scene.add(header);
+    }
+
+    // GPU InstancedMesh: Lush Tomato Plants, Red Fruits & Bamboo Stakes
+    const plantsPerDam = Math.max(4, Math.min(18, Math.floor(damLen / 1.15)));
+    const totalPlants = numDams * plantsPerDam;
+
+    const stakeGeo = track(new THREE.CylinderGeometry(0.016, 0.02, 1.45, 6));
+    const stakeMat = track(
+      new THREE.MeshStandardMaterial({ color: "#8c7248", roughness: 0.88 })
+    );
+    const foliageGeo = track(new THREE.DodecahedronGeometry(0.24, 1));
+    const foliageMat = track(
+      new THREE.MeshStandardMaterial({ color: "#2d733c", roughness: 0.78 })
+    );
+    const tomatoGeo = track(new THREE.SphereGeometry(0.048, 8, 8));
+    const tomatoMat = track(
+      new THREE.MeshStandardMaterial({
+        color: "#d93526",
+        roughness: 0.25,
+        metalness: 0.05,
+      })
+    );
+
+    const stakeInst = new THREE.InstancedMesh(stakeGeo, stakeMat, totalPlants);
+    const foliageInst = new THREE.InstancedMesh(foliageGeo, foliageMat, totalPlants * 3);
+    const tomatoInst = new THREE.InstancedMesh(tomatoGeo, tomatoMat, totalPlants * 2);
+
+    stakeInst.castShadow = true;
+    foliageInst.castShadow = true;
+    foliageInst.receiveShadow = true;
+
+    let pIdx = 0;
+    let fIdx = 0;
+    let tIdx = 0;
+    for (let d = 0; d < numDams; d++) {
+      const dx = damXs[d];
+      for (let p = 0; p < plantsPerDam; p++) {
+        const z = -damLen / 2 + 0.55 + (p / Math.max(1, plantsPerDam - 1)) * (damLen - 1.1);
+        const seed = (d * 31 + p * 17) % 19;
+        const jx = ((seed % 5) - 2) * 0.04;
+
+        // Bamboo stake
+        dummy.position.set(dx + jx, 0.98, z);
+        dummy.rotation.set(0, seed * 0.3, (seed % 3 - 1) * 0.03);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        stakeInst.setMatrixAt(pIdx++, dummy.matrix);
+
+        // 3 stacked organic foliage clusters per plant
+        for (let k = 0; k < 3; k++) {
+          const s = 0.78 + ((seed + k * 3) % 5) * 0.1;
+          dummy.position.set(
+            dx + jx + (k - 1) * 0.07,
+            0.55 + k * 0.32,
+            z + ((k % 2) - 0.5) * 0.08
+          );
+          dummy.rotation.set(k * 0.7, seed * 0.5, k * 0.4);
+          dummy.scale.set(s * 1.15, s * 0.95, s * 1.1);
+          dummy.updateMatrix();
+          foliageInst.setMatrixAt(fIdx++, dummy.matrix);
+        }
+
+        // 2 ripe red tomatoes per plant
+        for (let t = 0; t < 2; t++) {
+          dummy.position.set(
+            dx + jx + (t === 0 ? 0.17 : -0.16),
+            0.66 + t * 0.24,
+            z + (t === 0 ? 0.11 : -0.1)
+          );
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          tomatoInst.setMatrixAt(tIdx++, dummy.matrix);
+        }
+      }
+    }
+    stakeInst.instanceMatrix.needsUpdate = true;
+    foliageInst.instanceMatrix.needsUpdate = true;
+    tomatoInst.instanceMatrix.needsUpdate = true;
+    scene.add(stakeInst, foliageInst, tomatoInst);
+
+    // =====================================================================
+    // OPTIONAL MOTOR PUMP, AUTO-MIXTURE FERTIGATION & SENSORS
+    // =====================================================================
+    const headworksX = -halfW + 0.75;
+    const headworksZ = halfL - 0.75;
+
+    if (includeMotor) {
+      const motorPlinth = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.65, 0.24, 0.45)),
+        concreteMat
+      );
+      motorPlinth.position.set(headworksX, 0.12, headworksZ);
+      motorPlinth.castShadow = true;
+      scene.add(motorPlinth);
+
+      const motorMat = track(
+        new THREE.MeshStandardMaterial({
+          color: "#145ea8",
+          metalness: 0.65,
+          roughness: 0.3,
+        })
+      );
+      const motorBody = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 16)),
+        motorMat
+      );
+      motorBody.rotation.z = Math.PI / 2;
+      motorBody.position.set(headworksX, 0.4, headworksZ);
+      motorBody.castShadow = true;
+      scene.add(motorBody);
+    }
+
+    if (includeAutoMixture) {
+      const drumMat = track(
+        new THREE.MeshStandardMaterial({
+          color: "#1565c0",
+          roughness: 0.36,
+          metalness: 0.12,
+        })
+      );
+      const drum = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.28, 0.28, 0.82, 20)),
+        drumMat
+      );
+      drum.position.set(headworksX + 0.85, 0.44, headworksZ);
+      drum.castShadow = true;
+      scene.add(drum);
+
+      const lid = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 20)),
+        dripPipeMat
+      );
+      lid.position.set(headworksX + 0.85, 0.86, headworksZ);
+      scene.add(lid);
+    }
+
+    // =====================================================================
+    // EMISSIVE LIGHTING: RIDGE LED GROW-LIGHT BARS & SENSOR STATUS LEDS
+    // =====================================================================
+    const growLightEmissiveMat = track(
+      new THREE.MeshStandardMaterial({
+        color: isDusk ? "#fff0d6" : "#f5f7f4",
+        emissive: new THREE.Color(isDusk ? "#ffcf8c" : "#d8f5e3"),
+        emissiveIntensity: isDusk ? 2.4 : 0.75,
+        roughness: 0.2,
+      })
+    );
+
+    const numLights = Math.max(2, Math.min(6, Math.floor(L / 4.5)));
+    const barGeo = track(new THREE.BoxGeometry(0.14, 0.05, 1.35));
+    for (let i = 0; i < numLights; i++) {
+      const lz = -halfL + ((i + 0.5) / numLights) * L;
+      const bar = new THREE.Mesh(barGeo, growLightEmissiveMat);
+      bar.position.set(0, R - 0.32, lz);
+      scene.add(bar);
+
+      if (isDusk && i % 2 === 0) {
+        const pt = new THREE.PointLight("#ffd699", 4.5, 14, 1.6);
+        pt.position.set(0, R - 0.55, lz);
+        scene.add(pt);
+      }
+    }
+
+    // Emissive Climate Sensor Mast (when sensors selected)
+    let sensorLedMesh: THREE.Mesh | null = null;
+    if (result.sensorLines.length > 0) {
+      const mastX = halfW - 0.55;
+      const mastZ = halfL - 1.1;
+      const shieldMat = track(
+        new THREE.MeshStandardMaterial({ color: "#f4f6f4", roughness: 0.35 })
+      );
+      const shield = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.12, 0.12, 0.28, 12)),
+        shieldMat
+      );
+      shield.position.set(mastX, H * 0.72, mastZ);
+      scene.add(shield);
+
+      const ledMat = track(
+        new THREE.MeshStandardMaterial({
+          color: "#00ff9d",
+          emissive: new THREE.Color("#00ff9d"),
+          emissiveIntensity: isDusk ? 3.4 : 2.1,
+        })
+      );
+      sensorLedMesh = new THREE.Mesh(
+        track(new THREE.SphereGeometry(0.05, 10, 10)),
+        ledMat
+      );
+      sensorLedMesh.position.set(mastX, H * 0.72 + 0.19, mastZ);
+      scene.add(sensorLedMesh);
+    }
+
+    // =====================================================================
+    // GPU PARTICLE SYSTEM: MICRO-FOGGER / IRRIGATION MIST & SUN MOTES
+    // =====================================================================
+    let mistMat: THREE.ShaderMaterial | null = null;
+    if (includeIrrigation || includeMotor) {
+      const particleCount = 320;
+      const positions = new Float32Array(particleCount * 3);
+      const phases = new Float32Array(particleCount);
+      const speeds = new Float32Array(particleCount);
+
+      for (let i = 0; i < particleCount; i++) {
+        positions[i * 3 + 0] = (Math.random() - 0.5) * (W - 1.0);
+        positions[i * 3 + 1] = H * 0.55 + Math.random() * (R - H * 0.45);
+        positions[i * 3 + 2] = (Math.random() - 0.5) * (L - 1.2);
+        phases[i] = Math.random();
+        speeds[i] = 0.18 + Math.random() * 0.25;
+      }
+
+      const pGeo = track(new THREE.BufferGeometry());
+      pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      pGeo.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+      pGeo.setAttribute("aSpeed", new THREE.BufferAttribute(speeds, 1));
+
+      mistMat = track(createMistParticleMaterial(isDusk));
+      const mistPoints = new THREE.Points(pGeo, mistMat);
+      scene.add(mistPoints);
+    }
+
+    // =====================================================================
+    // POST-PROCESSING PIPELINE: UNREAL BLOOM PASS + OUTPUT PASS
+    // =====================================================================
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(width, height),
+      isDusk ? 0.62 : 0.24,
+      0.42,
+      isDusk ? 0.72 : 0.88
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // Resize Observer
+    const resizeObserver = new ResizeObserver(() => {
+      if (!container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+    });
+    resizeObserver.observe(container);
+
+    // Animation Loop
+    const clock = new THREE.Clock();
+    let rafId = 0;
+    const animate = () => {
+      rafId = window.requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      waterMat.uniforms.uTime.value = elapsed;
+      if (mistMat) {
+        mistMat.uniforms.uTime.value = elapsed;
+      }
+      if (sensorLedMesh) {
+        const mat = sensorLedMesh.material as THREE.MeshStandardMaterial;
+        mat.emissiveIntensity =
+          (isDusk ? 2.8 : 1.6) + Math.sin(elapsed * 3.5) * 0.8;
+      }
+      controls.update();
+      composer.render();
+    };
+    animate();
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      controls.dispose();
+      composer.dispose();
+      disposables.forEach((d) => d.dispose());
+      renderer.dispose();
+    };
   }, [
-    location,
     lengthM,
     widthM,
     gutterHeightM,
@@ -888,73 +1100,125 @@ export function AgentGreenhouseVisual({
     dripLinesPerDam,
     includeMotor,
     includeAutoMixture,
-    result,
+    result.topShape,
+    result.numBaysLength,
+    result.numDams,
+    result.damWidthM,
+    result.damGapCm,
+    result.polymerCategory,
+    result.polymerSpecLabel,
+    result.hasJali,
+    result.jaliName,
+    result.sensorLines.length,
+    lightMode,
   ]);
 
-  const handleDownloadPng = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const url = canvas.toDataURL("image/png");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `aagami-greenhouse-${location.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${lengthM}x${widthM}m.png`;
-    a.click();
-  };
-
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {/* Top Practical Controls Bar: Camera Views + Daylight/Dusk Bloom Mode */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-            3D Structural &amp; Field Model · Cutaway Bay 1
-          </p>
-          <h3 className="text-base font-extrabold text-[#153d2b]">
-            {lengthM}m × {widthM}m ({result.areaSqm} m²) ·{" "}
-            {result.topShape === "InverseV" ? "Inverse-V Truss" : "Curved Arch"}
-          </h3>
+        <div className="inline-flex items-center gap-1 rounded-full border border-[#dce4d8] bg-[#f8f7f1] p-1">
+          {(
+            [
+              { id: "cutaway", label: "3/4 Cutaway" },
+              { id: "interior", label: "Inside Dams" },
+              { id: "front", label: "Front Profile" },
+            ] as const
+          ).map((btn) => (
+            <button
+              key={btn.id}
+              type="button"
+              onClick={() => handlePresetClick(btn.id)}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                cameraPreset === btn.id
+                  ? "bg-[#153d2b] text-white"
+                  : "text-[#4a5c4e] hover:text-[#153d2b]"
+              }`}
+            >
+              <Camera className="h-3 w-3" />
+              {btn.label}
+            </button>
+          ))}
         </div>
+
         <button
           type="button"
-          onClick={handleDownloadPng}
-          className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#c4d2c0] bg-[#f6f4ec] px-3.5 py-1.5 text-xs font-bold text-[#153d2b] transition hover:bg-[#e4eddd]"
+          onClick={() => setLightMode((m) => (m === "day" ? "dusk" : "day"))}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#c7d3c4] bg-white px-3 py-1.5 text-[11px] font-bold text-[#153d2b] transition hover:bg-[#eaf1e6]"
         >
-          <Download className="h-3.5 w-3.5" />
-          Save PNG
+          {lightMode === "day" ? (
+            <>
+              <Moon className="h-3.5 w-3.5 text-[#355c3d]" />
+              Dusk Grow-Lights
+            </>
+          ) : (
+            <>
+              <Sun className="h-3.5 w-3.5 text-[#d9754b]" />
+              Daylight Sun
+            </>
+          )}
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-[#cfd9cb] bg-[#eae6d9]">
-        <canvas
-          ref={canvasRef}
-          className="block h-auto w-full"
-          aria-label={`3D structural greenhouse render for ${location}`}
-        />
+      {/* Live WebGL PBR Viewport */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#cbd9c9] bg-[#162721] shadow-inner">
+        {webglError ? (
+          <img
+            src={
+              result.topShape === "InverseV"
+                ? "/images/roof-inverse-v.jpg"
+                : "/images/roof-curve.jpg"
+            }
+            alt="Greenhouse architectural preview"
+            className="h-[360px] w-full object-cover"
+          />
+        ) : (
+          <div
+            ref={mountRef}
+            className="h-[360px] w-full cursor-grab active:cursor-grabbing sm:h-[395px]"
+          />
+        )}
+
+        {/* Crisp Architectural Spec Overlay */}
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
+          <span className="rounded-full bg-[#153d2b]/85 px-2.5 py-1 text-[11px] font-bold text-[#dce9c7] backdrop-blur-xs">
+            {result.topShape === "InverseV" ? "Inverse-V Truss" : "Curve Arch"} ·{" "}
+            {pipeMaterialType}
+          </span>
+          <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#153d2b] shadow-xs">
+            {lengthM}m × {widthM}m ({result.areaSqm} m²) · {result.numDams} Dams
+          </span>
+        </div>
+
+        <div className="pointer-events-none absolute bottom-2.5 right-3 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-xs">
+          Drag to orbit · Scroll to zoom · {location}
+        </div>
       </div>
 
-      {/* Practical Field & Fabrication Spec Legend (outside viewport — clean & readable) */}
-      <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-3 py-2">
-          <span className="block font-bold text-[#617263]">Steel &amp; M15</span>
-          <strong className="text-sm text-[#153d2b]">
-            {result.totalPipes6mPcs} pipes · {result.m15FootingsCount} piers
+      {/* Quick Structural Readout Strip */}
+      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
+          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+            Pipes &amp; M15
+          </span>
+          <strong className="text-[#153d2b] tabular-nums">
+            {result.totalPipes6mPcs} pcs · {result.m15FootingsCount} piers
           </strong>
         </div>
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-3 py-2">
-          <span className="block font-bold text-[#617263]">Dams (ड्याङ)</span>
-          <strong className="text-sm text-[#153d2b]">
-            {result.numDams} × {result.damWidthM}m ({result.damGapCm}cm gap)
+        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
+          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+            Polymer ({result.polymerSpecLabel})
+          </span>
+          <strong className="text-[#153d2b] tabular-nums">
+            {result.totalPolymerAreaSqm} m²
           </strong>
         </div>
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-3 py-2">
-          <span className="block font-bold text-[#617263]">Top Polymer</span>
-          <strong className="text-sm text-[#153d2b]">
-            {result.totalPolymerAreaSqm} m² ({result.polymerSpecLabel})
-          </strong>
-        </div>
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-3 py-2">
-          <span className="block font-bold text-[#617263]">Sidewall Jali</span>
-          <strong className="text-sm text-[#153d2b]">
-            {result.hasJali ? `${result.jaliAreaSqm} m²` : "Open Sides"}
+        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
+          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+            Dams &amp; Jali
+          </span>
+          <strong className="text-[#153d2b] tabular-nums">
+            {result.numDams} beds · {result.hasJali ? `${result.jaliAreaSqm}m²` : "No Jali"}
           </strong>
         </div>
       </div>

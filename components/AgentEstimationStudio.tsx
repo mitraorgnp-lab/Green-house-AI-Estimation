@@ -26,6 +26,7 @@ import {
 } from "@/lib/nepal-format";
 import type { MasterCatalog, PipeMaterialType } from "@/lib/types";
 import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
+import { NumericInput } from "./NumericInput";
 
 interface AgentEstimationStudioProps {
   initialCatalog: MasterCatalog;
@@ -374,15 +375,15 @@ export function AgentEstimationStudio({
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <div>
               <label className={labelCls}>M15 मसला / Pier</label>
-              <input
-                type="number"
+              <NumericInput
+                min={0}
                 value={catalog.settings.m15RatePerFootingNPR ?? 650}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setCatalog((prev) => ({
                     ...prev,
                     settings: {
                       ...prev.settings,
-                      m15RatePerFootingNPR: Number(e.target.value),
+                      m15RatePerFootingNPR: val,
                     },
                   }))
                 }
@@ -391,15 +392,15 @@ export function AgentEstimationStudio({
             </div>
             <div>
               <label className={labelCls}>Install / m²</label>
-              <input
-                type="number"
+              <NumericInput
+                min={0}
                 value={catalog.settings.laborRateNPR}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setCatalog((prev) => ({
                     ...prev,
                     settings: {
                       ...prev.settings,
-                      laborRateNPR: Number(e.target.value),
+                      laborRateNPR: val,
                     },
                   }))
                 }
@@ -408,16 +409,16 @@ export function AgentEstimationStudio({
             </div>
             <div>
               <label className={labelCls}>Polymer Extra %</label>
-              <input
-                type="number"
-                step="1"
+              <NumericInput
+                min={0}
+                max={40}
                 value={catalog.settings.polymerExtraAllowancePct ?? 12}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setCatalog((prev) => ({
                     ...prev,
                     settings: {
                       ...prev.settings,
-                      polymerExtraAllowancePct: Number(e.target.value),
+                      polymerExtraAllowancePct: val,
                     },
                   }))
                 }
@@ -426,15 +427,15 @@ export function AgentEstimationStudio({
             </div>
             <div>
               <label className={labelCls}>Motor (NPR)</label>
-              <input
-                type="number"
+              <NumericInput
+                min={0}
                 value={catalog.settings.motorPumpRateNPR ?? 18500}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setCatalog((prev) => ({
                     ...prev,
                     settings: {
                       ...prev.settings,
-                      motorPumpRateNPR: Number(e.target.value),
+                      motorPumpRateNPR: val,
                     },
                   }))
                 }
@@ -443,15 +444,15 @@ export function AgentEstimationStudio({
             </div>
             <div>
               <label className={labelCls}>Auto Mix (NPR)</label>
-              <input
-                type="number"
+              <NumericInput
+                min={0}
                 value={catalog.settings.autoMixtureRateNPR ?? 24000}
-                onChange={(e) =>
+                onValueChange={(val) =>
                   setCatalog((prev) => ({
                     ...prev,
                     settings: {
                       ...prev.settings,
-                      autoMixtureRateNPR: Number(e.target.value),
+                      autoMixtureRateNPR: val,
                     },
                   }))
                 }
@@ -554,45 +555,45 @@ export function AgentEstimationStudio({
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div>
                   <label className={labelCls}>Length (m)</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={4}
-                    step="0.5"
+                    max={150}
+                    fallbackValue={24}
                     value={lengthM}
-                    onChange={(e) => setLengthM(Number(e.target.value))}
+                    onValueChange={setLengthM}
                     className={`${inputCls} font-bold tabular-nums`}
                   />
                 </div>
                 <div>
                   <label className={labelCls}>Width (m)</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={3}
-                    step="0.5"
+                    max={60}
+                    fallbackValue={8}
                     value={widthM}
-                    onChange={(e) => setWidthM(Number(e.target.value))}
+                    onValueChange={setWidthM}
                     className={`${inputCls} font-bold tabular-nums`}
                   />
                 </div>
                 <div>
                   <label className={labelCls}>Gutter Ht (m)</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={2}
-                    step="0.1"
+                    max={8}
+                    fallbackValue={3.0}
                     value={gutterHeightM}
-                    onChange={(e) => setGutterHeightM(Number(e.target.value))}
+                    onValueChange={setGutterHeightM}
                     className={`${inputCls} tabular-nums`}
                   />
                 </div>
                 <div>
                   <label className={labelCls}>Ridge Ht (m)</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={2.6}
-                    step="0.1"
+                    max={12}
+                    fallbackValue={4.5}
                     value={ridgeHeightM}
-                    onChange={(e) => setRidgeHeightM(Number(e.target.value))}
+                    onValueChange={setRidgeHeightM}
                     className={`${inputCls} tabular-nums`}
                   />
                 </div>
@@ -665,25 +666,24 @@ export function AgentEstimationStudio({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className={labelCls}>Dam Width (m)</label>
-                    <input
-                      type="number"
+                    <NumericInput
                       min={0.5}
                       max={2.5}
-                      step="0.1"
+                      fallbackValue={1.0}
                       value={damWidthM}
-                      onChange={(e) => setDamWidthM(Number(e.target.value))}
+                      onValueChange={setDamWidthM}
                       className="w-full rounded-xl border border-[#cbd9c9] bg-white px-4 py-2.5 text-base font-bold tabular-nums"
                     />
                   </div>
                   <div>
                     <label className={labelCls}>Gap Between Dams (cm)</label>
-                    <input
-                      type="number"
+                    <NumericInput
                       min={20}
                       max={120}
-                      step="5"
+                      allowDecimal={false}
+                      fallbackValue={40}
                       value={damGapCm}
-                      onChange={(e) => setDamGapCm(Number(e.target.value))}
+                      onValueChange={setDamGapCm}
                       className="w-full rounded-xl border border-[#cbd9c9] bg-white px-4 py-2.5 text-base font-bold tabular-nums"
                     />
                   </div>
@@ -953,13 +953,12 @@ export function AgentEstimationStudio({
                     <span className="text-sm font-bold text-[#506557]">
                       Side Net Ht (m)
                     </span>
-                    <input
-                      type="number"
+                    <NumericInput
                       min={0.5}
                       max={gutterHeightM}
-                      step="0.2"
+                      fallbackValue={2.0}
                       value={sidewallNetHeightM}
-                      onChange={(e) => setSidewallNetHeightM(Number(e.target.value))}
+                      onValueChange={setSidewallNetHeightM}
                       className="w-24 rounded-xl border border-[#cbd9c9] bg-[#fcfbf7] px-3 py-2 text-sm font-bold tabular-nums"
                     />
                   </div>
@@ -1236,12 +1235,12 @@ export function AgentEstimationStudio({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className={labelCls}>Lumpsum Amount (NPR)</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    step="500"
+                    allowDecimal={false}
+                    fallbackValue={0}
                     value={lumpsumNPR}
-                    onChange={(e) => setLumpsumNPR(Number(e.target.value))}
+                    onValueChange={setLumpsumNPR}
                     className={`${inputCls} font-extrabold tabular-nums`}
                   />
                 </div>

@@ -6,6 +6,8 @@ import {
   ArrowRight,
   Calculator,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Cpu,
   Droplets,
@@ -251,6 +253,89 @@ const FIELD_TIPS = [
   },
 ];
 
+const HERO_SLIDES = [
+  {
+    image: "/images/farmer-tomato-greenhouse.jpg",
+    title: {
+      en: "Practical systems for local farms",
+      ne: "नेपाली किसानका लागि व्यावहारिक ग्रीनहाउस",
+    },
+    badge: { en: "Built for local conditions", ne: "स्थानीय हावापानीअनुकूल" },
+  },
+  {
+    image: "/images/hero-greenhouse.jpg",
+    title: {
+      en: "Commercial GI polyhouses in Pokhara",
+      ne: "पोखरामा व्यावसायिक GI पोलीहाउस निर्माण",
+    },
+    badge: { en: "≤ 3m pillar spacing", ne: "≤ ३ मि. बलियो पिलर दूरी" },
+  },
+  {
+    image: "/images/roof-curve.jpg",
+    title: {
+      en: "Curved arch UV stabilized structures",
+      ne: "कर्भ आर्च UV पोलिमर संरचना",
+    },
+    badge: { en: "Wind & hail resistant", ne: "हावा र असिना प्रतिरोधी" },
+  },
+  {
+    image: "/images/roof-inverse-v.jpg",
+    title: {
+      en: "Inverse-V gable truss greenhouses",
+      ne: "इन्भर्स-V ट्रस ग्रीनहाउस संरचना",
+    },
+    badge: { en: "High-clearance roof", ne: "उच्च छानो र हावा निकास" },
+  },
+  {
+    image: "/images/interior-dams-drip.jpg",
+    title: {
+      en: "1m raised dams with 40cm walkways & drip",
+      ne: "१ मि. ड्याङ, ४० से.मि. बाटो र थोपा सिँचाइ",
+    },
+    badge: { en: "Precision root watering", ne: "प्रत्येक बोटमा थोपा सिँचाइ" },
+  },
+  {
+    image: "/images/ref/aagami-hills-2.jpg",
+    title: {
+      en: "Engineered for Nepal hills & valleys",
+      ne: "नेपालका पहाड र उपत्यकाका लागि उपयुक्त",
+    },
+    badge: { en: "M15 concrete footings", ne: "M15 मसला जगसहित" },
+  },
+  {
+    image: "/images/ref/aagami-nursery.jpg",
+    title: {
+      en: "Healthy nursery & seedling setups",
+      ne: "स्वस्थ नर्सरी र बेर्ना उत्पादन प्रणाली",
+    },
+    badge: { en: "High germination yield", ne: "उच्च उमारशक्ति" },
+  },
+  {
+    image: "/images/ref/aagami-frame.jpg",
+    title: {
+      en: "Heavy-duty GI & MS steel pipe frames",
+      ne: "बलियो GI तथा MS स्टिल पाइप फ्रेम",
+    },
+    badge: { en: "B-Class steel pipes", ne: "बी-क्लास स्टिल पाइप" },
+  },
+  {
+    image: "/images/sensors-automixture.jpg",
+    title: {
+      en: "1 HP motor, auto-mixture & smart sensors",
+      ne: "१ HP मोटर, अटो-मिक्सर र स्मार्ट सेन्सर",
+    },
+    badge: { en: "Automated fertigation", ne: "स्वचालित मल तथा सिँचाइ" },
+  },
+  {
+    image: "/images/polymer-uv.jpg",
+    title: {
+      en: "UV (Micron) & Seal (GSM) locking rails",
+      ne: "UV (माइक्रोन) र सिल (GSM) लकिङ प्रणाली",
+    },
+    badge: { en: "C-Profile & zigzag wire", ne: "C-प्रोफाइल र जिगज्याग तार" },
+  },
+];
+
 const LANG_STORAGE_KEY = "aagami_home_lang_v1";
 
 function CategoryIcon({ icon }: { icon: MaterialItem["icon"] }) {
@@ -273,6 +358,8 @@ export function HomeShowcase() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<MaterialCategory>("all");
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
 
   useEffect(() => {
     try {
@@ -284,6 +371,16 @@ export function HomeShowcase() {
       // ignore
     }
   }, []);
+
+  useEffect(() => {
+    if (carouselPaused) return;
+    const timer = window.setInterval(() => {
+      setHeroIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [carouselPaused]);
+
+  const currentSlide = HERO_SLIDES[heroIdx] ?? HERO_SLIDES[0];
 
   const switchLang = (next: Lang) => {
     setLang(next);
@@ -322,32 +419,39 @@ export function HomeShowcase() {
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#f8f7f1] text-[#173b2b] antialiased">
+      {/* Top Pokhara Info Strip (Matches Reference) */}
+      <div className="bg-[#183f2d] px-4 py-2 text-center text-xs font-medium tracking-wide text-[#dce9c7]">
+        {isNe
+          ? "बिरौटा, पोखरा-१७, कास्की · ०६१-४५५३०४ · नेपालका लागि आधुनिक कृषि समाधान"
+          : "Birauta, Pokhara-17, Kaski · 061-455304 · Growing solutions for Nepal"}
+      </div>
+
       {/* ================================================================= */}
-      {/* HEADER — Matches Reference Aagami Clean Aesthetic + Agent & EN/NE */}
+      {/* HEADER — Fixed Slot Widths so EN ↔ नेपाली NEVER Shifts Positions */}
       {/* ================================================================= */}
       <header className="sticky top-0 z-40 border-b border-[#173b2b]/10 bg-[#f8f7f1]/95 backdrop-blur">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:px-8">
           <a
             href="#home"
-            className="flex items-center gap-3 min-w-0"
+            className="flex w-[210px] shrink-0 items-center gap-3"
             aria-label="Aagami Agriculture Suppliers home"
           >
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#dce9c7] text-[#173b2b]">
               <Sprout size={23} />
             </span>
             <span className="leading-tight truncate">
-              <strong className="block text-[15px] tracking-tight text-[#173b2b] sm:text-base">
+              <strong className="block truncate text-[15px] tracking-tight text-[#173b2b] sm:text-base">
                 {isNe ? "आगामी एग्रिकल्चर" : "AAGAMI"}
               </strong>
-              <span className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#607763]">
+              <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.15em] text-[#607763]">
                 {isNe ? "सप्लायर्स · पोखरा" : "Agriculture Suppliers"}
               </span>
             </span>
           </a>
 
-          <nav className="hidden items-center gap-7 lg:flex">
+          <nav className="hidden items-center justify-center gap-6 lg:flex">
             {[
-              { href: "#about", en: "About", ne: "हाम्रो बारेमा" },
+              { href: "#about", en: "About", ne: "परिचय" },
               { href: "#services", en: "Services", ne: "सेवाहरू" },
               { href: "#products", en: "Shop", ne: "सामग्री" },
               { href: "#learn", en: "Learn", ne: "जानकारी" },
@@ -357,20 +461,20 @@ export function HomeShowcase() {
               <a
                 key={link.href}
                 href={link.href}
-                className="text-sm font-medium text-[#4f6756] transition hover:text-[#db7548]"
+                className="min-w-[54px] text-center text-sm font-medium text-[#4f6756] transition hover:text-[#db7548]"
               >
                 {isNe ? link.ne : link.en}
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
-            {/* Nepali / English Translate Switcher */}
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            {/* Fixed-width Nepali / English Translate Switcher */}
             <button
               type="button"
               onClick={() => switchLang(isNe ? "en" : "ne")}
               aria-label="Change language"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#173b2b]/15 bg-white px-3 py-2 text-xs font-bold text-[#173b2b] transition hover:border-[#d9754b] hover:text-[#bf5d37]"
+              className="inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-full border border-[#173b2b]/15 bg-white px-3 py-2 text-xs font-bold text-[#173b2b] transition hover:border-[#d9754b] hover:text-[#bf5d37]"
             >
               <Languages size={14} />
               <span>{isNe ? "English" : "नेपाली"}</span>
@@ -378,9 +482,9 @@ export function HomeShowcase() {
 
             <Link
               href="/agent-estimation"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#183f2d] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#245940] sm:px-4 sm:text-sm"
+              className="inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-full bg-[#183f2d] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#245940] sm:min-w-[162px] sm:px-4 sm:text-sm"
             >
-              <Calculator size={16} className="text-[#dce9c7]" />
+              <Calculator size={16} className="shrink-0 text-[#dce9c7]" />
               <span className="hidden sm:inline">
                 {isNe ? "इस्टिमेसन एजेन्ट" : "Estimation Agent"}
               </span>
@@ -395,10 +499,10 @@ export function HomeShowcase() {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden items-center rounded-full bg-[#d9754b] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#bf5d37] xl:inline-flex"
+              className="hidden min-w-[156px] items-center justify-center rounded-full bg-[#d9754b] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#bf5d37] xl:inline-flex"
             >
               {isNe ? "सम्पर्क गर्नुहोस्" : "Talk to our team"}
-              <ArrowRight size={15} className="ml-1.5" />
+              <ArrowRight size={15} className="ml-1.5 shrink-0" />
             </a>
 
             <button
@@ -472,21 +576,22 @@ export function HomeShowcase() {
             <div className="absolute inset-0 bg-gradient-to-r from-[#f8f7f1]/95 via-[#f8f7f1]/80 to-[#f8f7f1]/30" />
           </div>
 
-          <div className="mx-auto grid min-h-[600px] max-w-7xl items-center gap-10 px-5 py-14 md:grid-cols-[1.02fr_0.98fr] lg:px-8 lg:py-20">
-            <div className="max-w-2xl">
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#28583c]/15 bg-white/75 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#376244] backdrop-blur-xs">
+          <div className="mx-auto grid min-h-[600px] max-w-7xl items-center gap-10 px-5 py-12 md:grid-cols-[1.02fr_0.98fr] lg:px-8 lg:py-16">
+            <div className="max-w-xl">
+              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#28583c]/15 bg-white/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#376244] backdrop-blur-xs">
                 <Sprout size={15} className="text-[#d9754b]" />
                 {isNe
-                  ? "पोखरा-१७, कास्की · ग्रीनहाउस तथा सिँचाइ समाधान"
-                  : "Pokhara-17, Nepal · Greenhouse & Irrigation"}
+                  ? "नेपालका लागि बलियो कृषि प्रविधि"
+                  : "AGRICULTURE, MADE MORE RESILIENT"}
               </div>
 
-              <h1 className="text-4xl font-semibold leading-[1.1] tracking-[-0.03em] text-[#173b2b] sm:text-5xl lg:text-[3.75rem]">
+              {/* Stable 2-line height so EN ↔ नेपाली never shifts vertically */}
+              <h1 className="min-h-[108px] text-4xl font-semibold leading-[1.12] tracking-[-0.03em] text-[#173b2b] sm:min-h-[126px] sm:text-5xl lg:min-h-[138px] lg:text-[3.55rem]">
                 {isNe ? (
                   <>
                     मौसम जस्तोसुकै होस्,
                     <span className="mt-1.5 block text-[#245940]">
-                      अझ राम्रो उत्पादन गर्नुहोस्।
+                      उत्पादन सधैँ राम्रो।
                     </span>
                   </>
                 ) : (
@@ -499,94 +604,138 @@ export function HomeShowcase() {
                 )}
               </h1>
 
-              <p className="mt-5 max-w-xl text-base leading-8 text-[#425a48] sm:text-lg">
+              {/* Fixed min-height paragraph so CTA buttons stay locked in place */}
+              <p className="mt-5 min-h-[84px] max-w-lg text-base leading-7 text-[#425a48] sm:text-lg sm:leading-8">
                 {isNe
-                  ? "नेपालको हावापानी र किसानको आवश्यकताअनुसार बलिया ग्रीनहाउस, १ मिटर ड्याङ, UV/सिल पोलिमर, थोपा सिँचाइ, सेन्सर र तुरुन्त प्रिन्ट हुने आधिकारिक कागजी बिल।"
-                  : "Practical greenhouse structures, UV & Seal polymers, insect nets, drip irrigation, and smart sensors for Nepali farmers—backed by our live Estimation Agent and official paper bills."}
+                  ? "नेपालभरका किसानका लागि बलिया ग्रीनहाउस, UV/सिल पोलिमर, थोपा सिँचाइ, स्मार्ट सेन्सर र तुरुन्त प्रिन्ट हुने कागजी बिल।"
+                  : "Thoughtful greenhouse structures, UV & Seal polymers, drip irrigation, smart sensors, and instant printable paper bills for farms across Nepal."}
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
                   href="/agent-estimation"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#183f2d] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#183f2d]/15 transition hover:-translate-y-0.5 hover:bg-[#245940] sm:text-base"
+                  className="inline-flex min-w-[225px] items-center justify-center gap-2 rounded-full bg-[#183f2d] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#183f2d]/15 transition hover:-translate-y-0.5 hover:bg-[#245940] sm:text-base"
                 >
-                  <Calculator size={18} className="text-[#dce9c7]" />
+                  <Calculator size={18} className="shrink-0 text-[#dce9c7]" />
                   {isNe ? "इस्टिमेसन एजेन्ट खोल्नुहोस्" : "Open Estimation Agent"}
-                  <ArrowRight size={17} />
+                  <ArrowRight size={17} className="shrink-0" />
                 </Link>
 
                 <a
                   href="#products"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#d9754b] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#bf5d37] sm:text-base"
+                  className="inline-flex min-w-[165px] items-center justify-center gap-2 rounded-full border border-[#173b2b]/20 bg-white/90 px-6 py-3.5 text-sm font-bold text-[#173b2b] transition hover:bg-white sm:text-base"
                 >
-                  {isNe ? "सामग्रीहरू हेर्नुहोस्" : "Explore Materials"}
+                  {isNe ? "सामग्री हेर्नुहोस्" : "Explore Materials"}
                 </a>
 
                 <Link
                   href="/workspace"
-                  className="inline-flex items-center gap-2 rounded-full border border-[#173b2b]/20 bg-white/85 px-5 py-3.5 text-sm font-bold text-[#173b2b] transition hover:bg-white"
+                  className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-full border border-[#173b2b]/15 bg-[#dce9c7]/75 px-5 py-3.5 text-sm font-bold text-[#173b2b] transition hover:bg-[#dce9c7]"
                 >
-                  {isNe ? "अर्डर र बिलहरू" : "Orders & Bills"}
+                  {isNe ? "अर्डर र बिल" : "Orders & Bills"}
                 </Link>
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-[#4f6756] sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin size={15} className="text-[#d9754b]" />
-                  {isNe ? "बिरौटा, पोखरा-१७, कास्की" : "Birauta, Pokhara-17, Kaski"}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock size={15} className="text-[#d9754b]" />
+              <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-[#4f6756] sm:text-sm">
+                <span>
                   {isNe
-                    ? "आइत–शुक्र, बिहान ७–बेलुका ८ (शनिबार बन्द)"
-                    : "Sun–Fri, 7 am – 8 pm (Closed Saturday)"}
+                    ? "योजना · सामग्री आपूर्ति · जडान · प्राविधिक सहयोग"
+                    : "Planning · Supply · Installation · Aftercare"}
                 </span>
               </div>
             </div>
 
-            {/* Right Visual Showcase: Uploaded Nepali Farmer + Pokhara Greenhouse Strip */}
-            <div className="relative mx-auto w-full max-w-[600px]">
-              <div className="overflow-hidden rounded-[28px] border border-white/85 bg-white/85 p-3 shadow-2xl shadow-[#173b2b]/15 backdrop-blur-xs">
-                <div className="relative overflow-hidden rounded-[20px] bg-[#dce4d8]">
-                  <img
-                    src="/images/farmer-tomato-greenhouse.jpg"
-                    alt={
-                      isNe
-                        ? "ग्रीनहाउसभित्र गोलभेँडा निरीक्षण गर्दै नेपाली किसान"
-                        : "Nepali farmer harvesting tomatoes inside a protected greenhouse"
-                    }
-                    className="block aspect-[16/10] w-full object-cover"
-                  />
-                  <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 rounded-2xl bg-[#183f2d]/85 px-4 py-2.5 text-white backdrop-blur-sm">
-                    <span className="text-xs font-semibold sm:text-sm">
-                      {isNe
-                        ? "व्यावसायिक गोलभेँडा खेती · आगामी ग्रीनहाउस"
-                        : "Commercial Tomato Cultivation · Aagami Greenhouse"}
+            {/* Right Interactive Auto-Advancing Hero Carousel (Matches Reference Screenshot 3) */}
+            <div
+              className="relative mx-auto w-full max-w-[540px] pb-5"
+              onMouseEnter={() => setCarouselPaused(true)}
+              onMouseLeave={() => setCarouselPaused(false)}
+            >
+              <div className="relative overflow-hidden rounded-[28px] border-[5px] border-white bg-[#dce4d8] shadow-2xl shadow-[#173b2b]/18">
+                <div className="relative aspect-[4/4.2] w-full overflow-hidden sm:aspect-[4/3.9]">
+                  {HERO_SLIDES.map((slide, idx) => (
+                    <img
+                      key={slide.image}
+                      src={slide.image}
+                      alt={isNe ? slide.title.ne : slide.title.en}
+                      className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${
+                        idx === heroIdx
+                          ? "opacity-100 scale-100"
+                          : "pointer-events-none opacity-0 scale-105"
+                      }`}
+                    />
+                  ))}
+
+                  {/* Top-Right Slide Counter + Dots Pill (Exact Reference Style) */}
+                  <div className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-xs">
+                    <span className="font-mono text-[11px] font-extrabold text-[#173b2b]">
+                      {String(heroIdx + 1).padStart(2, "0")} /{" "}
+                      {String(HERO_SLIDES.length).padStart(2, "0")}
                     </span>
-                    <span className="shrink-0 rounded-full bg-[#dce9c7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#173b2b]">
-                      {isNe ? "नेपाल" : "Nepal"}
+                    <div className="flex items-center gap-1">
+                      {HERO_SLIDES.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setHeroIdx(idx)}
+                          aria-label={`Go to slide ${idx + 1}`}
+                          className={`h-2 rounded-full transition-all ${
+                            idx === heroIdx
+                              ? "w-5 bg-[#183f2d]"
+                              : "w-2 bg-[#173b2b]/25 hover:bg-[#173b2b]/50"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Left / Right Carousel Arrows */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHeroIdx(
+                        (prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length
+                      )
+                    }
+                    aria-label="Previous slide"
+                    className="absolute left-3.5 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#173b2b] shadow-md transition hover:scale-105 hover:bg-white"
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHeroIdx((prev) => (prev + 1) % HERO_SLIDES.length)
+                    }
+                    aria-label="Next slide"
+                    className="absolute right-3.5 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#173b2b] shadow-md transition hover:scale-105 hover:bg-white"
+                  >
+                    <ChevronRight size={20} />
+                  </button>
+
+                  {/* Bottom Floating White Caption Card */}
+                  <div className="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-between gap-3 rounded-2xl bg-white/95 px-4 py-3.5 shadow-lg backdrop-blur-xs">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#607763]">
+                        {isNe ? "आगामी एग्रिकल्चर" : "AAGAMI AGRICULTURE"}
+                      </p>
+                      <p className="mt-0.5 truncate text-sm font-semibold text-[#173b2b] sm:text-base">
+                        {isNe ? currentSlide.title.ne : currentSlide.title.en}
+                      </p>
+                    </div>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e6f0da] text-[#183f2d]">
+                      <Leaf size={18} />
                     </span>
                   </div>
                 </div>
+              </div>
 
-                {/* 3 Front Real Field Thumbnails */}
-                <div className="mt-2.5 grid grid-cols-3 gap-2.5">
-                  <img
-                    src="/images/hero-greenhouse.jpg"
-                    alt="Pokhara GI polyhouse"
-                    className="aspect-[16/10] w-full rounded-xl object-cover"
-                  />
-                  <img
-                    src="/images/ref/aagami-hills-2.jpg"
-                    alt="Nepal hills greenhouse farm"
-                    className="aspect-[16/10] w-full rounded-xl object-cover"
-                  />
-                  <img
-                    src="/images/ref/aagami-curved-uv.jpg"
-                    alt="Curved UV greenhouse"
-                    className="aspect-[16/10] w-full rounded-xl object-cover"
-                  />
-                </div>
+              {/* Terracotta Trust Pill overlapping bottom-left of carousel */}
+              <div className="absolute bottom-0 left-5 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#d9754b] px-4 py-2 text-xs font-bold text-white shadow-lg">
+                <CheckCircle2 size={14} />
+                <span>
+                  {isNe ? currentSlide.badge.ne : currentSlide.badge.en}
+                </span>
               </div>
             </div>
           </div>
@@ -1166,23 +1315,8 @@ export function HomeShowcase() {
         </div>
       </footer>
 
-      {/* Floating WhatsApp Connect Icon (Bottom-Left) */}
-      <FloatingWhatsApp lang={lang} position="left" />
-
-      {/* Always-accessible Floating "Open Estimation Agent" Icon (Bottom-Right) */}
-      <Link
-        href="/agent-estimation"
-        aria-label={isNe ? "इस्टिमेसन एजेन्ट खोल्नुहोस्" : "Open Estimation Agent"}
-        className="no-print fixed bottom-5 right-5 z-50 inline-flex items-center gap-2.5 rounded-full bg-[#183f2d] px-4 py-3 text-sm font-extrabold text-white shadow-2xl shadow-[#153a29]/40 ring-2 ring-[#dce9c7]/80 transition hover:-translate-y-0.5 hover:bg-[#d9754b] sm:px-5 sm:py-3.5"
-      >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#dce9c7] text-[#173b2b]">
-          <Calculator size={16} />
-        </span>
-        <span className="hidden sm:inline">
-          {isNe ? "इस्टिमेसन एजेन्ट खोल्नुहोस्" : "Open Estimation Agent"}
-        </span>
-        <span className="sm:hidden">{isNe ? "एजेन्ट" : "Agent"}</span>
-      </Link>
+      {/* Floating WhatsApp Connect Icon on Bottom-Right (Exact Reference Position) */}
+      <FloatingWhatsApp lang={lang} position="right" />
     </div>
   );
 }

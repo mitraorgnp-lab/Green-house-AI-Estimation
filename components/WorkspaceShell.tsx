@@ -11,7 +11,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
       <div className="mx-auto max-w-7xl px-5 py-8 sm:py-10 lg:px-8 print-container">
         {children}
       </div>
-      <FloatingWhatsApp position="left" />
+      <FloatingWhatsApp position="right" />
     </div>
   );
 }
