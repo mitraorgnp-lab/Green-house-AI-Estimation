@@ -28,6 +28,10 @@ export default async function EngineeringEstimateReportPage(props: {
 
   if (!order) notFound();
 
+  const [polymer, mesh] = await Promise.all([
+    prisma.polymerMaster.findUnique({ where: { id: order.polymerId } }),
+    prisma.meshMaster.findUnique({ where: { id: order.meshId } }),
+  ]);
   const geometry = computeStructuralGeometry(orderRecordToCalculationInput(order));
   const structureBoq = parseJson<StructureBoqItem[]>(order.structureBoqJson, []);
   const coveringBoq = parseJson<StandardBoqItem[]>(order.coveringBoqJson, []);
@@ -54,8 +58,8 @@ export default async function EngineeringEstimateReportPage(props: {
         lengthM: order.lengthM, widthM: order.widthM, areaSqm: order.areaSqm,
         gutterHeightM: order.gutterHeightM, ridgeHeightM: order.ridgeHeightM,
         roofShape: order.roofShape, columnSpacingM: order.columnSpacingM,
-        pipeMaterialType: order.pipeMaterialType, polymerName: order.polymerName,
-        meshName: order.meshName, sidewallVentHeightM: order.sidewallVentHeightM,
+        pipeMaterialType: order.pipeMaterialType, polymerName: polymer?.name || "Unknown / अज्ञात",
+        meshName: mesh?.name || "Unknown / अज्ञात", sidewallVentHeightM: order.sidewallVentHeightM,
         apronHeightM: order.apronHeightM, includeDrip: order.includeDrip,
         includeFertigation: order.includeFertigation, includeWaterTank: order.includeWaterTank,
         bedSpacingM: order.bedSpacingM, dripLinesPerBed: order.dripLinesPerBed,
