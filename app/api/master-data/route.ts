@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getMasterCatalog } from "@/lib/master-data";
+import { requireApiSession } from "@/lib/auth";
+import { NextRequest } from "next/server";
 
 export async function GET() {
   try {
