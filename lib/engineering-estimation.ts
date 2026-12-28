@@ -198,9 +198,9 @@ export function priceEstimate(request: EstimateRequest): EstimateSnapshot {
       throw new Error(`BOQ line ${line.id} is missing item code, unit or formula traceability.`);
     }
     const selection = request.lineSources?.[line.id];
-    const source = selection?.source ?? request.customRates?.[line.id] ? "CUSTOM" : (request.defaultSource ?? (
+    const source: RateSource = selection?.source ?? (request.customRates?.[line.id] ? "CUSTOM" : (request.defaultSource ?? (
       request.rateMode === "MARKET" ? "MARKET" : "GOVERNMENT"
-    ));
+    )));
 
     if (request.rateMode !== "MIXED" && source !== "CUSTOM" && source !== request.rateMode) {
       throw new Error(`Line ${line.id} rate source conflicts with estimate rate mode.`);
