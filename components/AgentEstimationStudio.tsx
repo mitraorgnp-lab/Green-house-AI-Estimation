@@ -300,12 +300,12 @@ export function AgentEstimationStudio({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="inline-flex rounded-full border border-[#c7d3c4] bg-white p-1">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#c7d3c4] bg-white p-1 sm:inline-flex sm:rounded-full">
             <button
               type="button"
               onClick={() => setViewMode("estimator")}
-              className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+              className={`rounded-full px-3 py-1.5 text-xs font-bold transition sm:px-4 sm:py-2 sm:text-sm ${
                 viewMode === "estimator"
                   ? "bg-[#153d2b] text-white"
                   : "text-[#506557] hover:text-[#153d2b]"
@@ -316,25 +316,25 @@ export function AgentEstimationStudio({
             <button
               type="button"
               onClick={() => setViewMode("paper-bill")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:gap-1.5 sm:px-4 sm:py-2 sm:text-sm ${
                 viewMode === "paper-bill"
                   ? "bg-[#153d2b] text-white"
                   : "text-[#506557] hover:text-[#153d2b]"
               }`}
             >
-              <FileText className="h-4 w-4" />
+              <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               Paper Bill
             </button>
             <button
               type="button"
               onClick={() => setViewMode("eng-estimate")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:gap-1.5 sm:px-4 sm:py-2 sm:text-sm ${
                 viewMode === "eng-estimate"
                   ? "bg-[#153d2b] text-white"
                   : "text-[#506557] hover:text-[#153d2b]"
               }`}
             >
-              <ClipboardList className="h-4 w-4" />
+              <ClipboardList className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               3-Page Eng. Estimate
             </button>
           </div>

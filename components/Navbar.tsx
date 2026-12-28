@@ -59,14 +59,14 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-bold transition sm:px-4 ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition sm:gap-2 sm:px-4 sm:py-2 sm:text-sm ${
                   isActive
                     ? "bg-[#153d2b] text-white shadow-xs"
                     : "border border-[#dce4d8] bg-white/80 text-[#354c3d] hover:bg-[#e4eddd] hover:text-[#153d2b]"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${
+                  className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
                     isActive ? "text-[#d7edc9]" : "text-[#287a50]"
                   }`}
                 />

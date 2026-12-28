@@ -427,24 +427,24 @@ export function HomeShowcase() {
       </div>
 
       {/* ================================================================= */}
-      {/* HEADER — Fixed Slot Widths so EN ↔ नेपाली NEVER Shifts Positions */}
+      {/* HEADER — Responsive on Mobile (360px+) & Locked Widths on Desktop */}
       {/* ================================================================= */}
       <header className="sticky top-0 z-40 border-b border-[#173b2b]/10 bg-[#f8f7f1]/95 backdrop-blur">
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:px-8">
+        <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-2 px-3 sm:h-[76px] sm:gap-3 sm:px-5 lg:px-8">
           <a
             href="#home"
-            className="flex w-[210px] shrink-0 items-center gap-3"
+            className="flex min-w-0 flex-1 items-center gap-2 sm:w-[210px] sm:flex-none sm:gap-3"
             aria-label="Aagami Agriculture Suppliers home"
           >
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#dce9c7] text-[#173b2b]">
-              <Sprout size={23} />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#dce9c7] text-[#173b2b] sm:h-11 sm:w-11 sm:rounded-2xl">
+              <Sprout className="h-5 w-5 sm:h-[23px] sm:w-[23px]" />
             </span>
-            <span className="leading-tight truncate">
-              <strong className="block truncate text-[15px] tracking-tight text-[#173b2b] sm:text-base">
-                {isNe ? "आगामी एग्रिकल्चर" : "AAGAMI"}
+            <span className="min-w-0 leading-tight">
+              <strong className="block truncate text-[13px] tracking-tight text-[#173b2b] sm:text-base">
+                {isNe ? "आगामी" : "AAGAMI"}
               </strong>
-              <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.15em] text-[#607763]">
-                {isNe ? "सप्लायर्स · पोखरा" : "Agriculture Suppliers"}
+              <span className="block truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-[#607763] sm:text-[10px] sm:tracking-[0.15em]">
+                {isNe ? "एग्रिकल्चर · पोखरा" : "Agriculture Suppliers"}
               </span>
             </span>
           </a>
@@ -468,23 +468,24 @@ export function HomeShowcase() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center justify-end gap-2">
-            {/* Fixed-width Nepali / English Translate Switcher */}
+          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+            {/* Compact on mobile, fixed-width on sm+ so EN ↔ नेपाली never shifts */}
             <button
               type="button"
               onClick={() => switchLang(isNe ? "en" : "ne")}
               aria-label="Change language"
-              className="inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-full border border-[#173b2b]/15 bg-white px-3 py-2 text-xs font-bold text-[#173b2b] transition hover:border-[#d9754b] hover:text-[#bf5d37]"
+              className="inline-flex min-w-[62px] items-center justify-center gap-1 rounded-full border border-[#173b2b]/15 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#173b2b] transition hover:border-[#d9754b] hover:text-[#bf5d37] sm:min-w-[92px] sm:gap-1.5 sm:px-3 sm:py-2 sm:text-xs"
             >
-              <Languages size={14} />
-              <span>{isNe ? "English" : "नेपाली"}</span>
+              <Languages className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">{isNe ? "EN" : "नेपाली"}</span>
+              <span className="hidden sm:inline">{isNe ? "English" : "नेपाली"}</span>
             </button>
 
             <Link
               href="/agent-estimation"
-              className="inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-full bg-[#183f2d] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#245940] sm:min-w-[162px] sm:px-4 sm:text-sm"
+              className="inline-flex items-center justify-center gap-1 rounded-full bg-[#183f2d] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#245940] sm:min-w-[162px] sm:gap-1.5 sm:px-4 sm:py-2.5 sm:text-sm"
             >
-              <Calculator size={16} className="shrink-0 text-[#dce9c7]" />
+              <Calculator className="h-3.5 w-3.5 shrink-0 text-[#dce9c7] sm:h-4 sm:w-4" />
               <span className="hidden sm:inline">
                 {isNe ? "इस्टिमेसन एजेन्ट" : "Estimation Agent"}
               </span>
@@ -509,9 +510,9 @@ export function HomeShowcase() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle menu"
-              className="rounded-xl p-2 text-[#173b2b] hover:bg-[#e9eddf] lg:hidden"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#173b2b] hover:bg-[#e9eddf] lg:hidden"
             >
-              {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
@@ -611,10 +612,10 @@ export function HomeShowcase() {
                   : "Thoughtful greenhouse structures, UV & Seal polymers, drip irrigation, smart sensors, and instant printable paper bills for farms across Nepal."}
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <Link
                   href="/agent-estimation"
-                  className="inline-flex min-w-[225px] items-center justify-center gap-2 rounded-full bg-[#183f2d] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#183f2d]/15 transition hover:-translate-y-0.5 hover:bg-[#245940] sm:text-base"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#183f2d] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#183f2d]/15 transition hover:-translate-y-0.5 hover:bg-[#245940] sm:w-auto sm:min-w-[225px] sm:px-6 sm:text-base"
                 >
                   <Calculator size={18} className="shrink-0 text-[#dce9c7]" />
                   {isNe ? "इस्टिमेसन एजेन्ट खोल्नुहोस्" : "Open Estimation Agent"}
@@ -623,14 +624,14 @@ export function HomeShowcase() {
 
                 <a
                   href="#products"
-                  className="inline-flex min-w-[165px] items-center justify-center gap-2 rounded-full border border-[#173b2b]/20 bg-white/90 px-6 py-3.5 text-sm font-bold text-[#173b2b] transition hover:bg-white sm:text-base"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-[#173b2b]/20 bg-white/90 px-4 py-3 text-sm font-bold text-[#173b2b] transition hover:bg-white sm:flex-none sm:min-w-[165px] sm:px-6 sm:py-3.5 sm:text-base"
                 >
                   {isNe ? "सामग्री हेर्नुहोस्" : "Explore Materials"}
                 </a>
 
                 <Link
                   href="/workspace"
-                  className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-full border border-[#173b2b]/15 bg-[#dce9c7]/75 px-5 py-3.5 text-sm font-bold text-[#173b2b] transition hover:bg-[#dce9c7]"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-[#173b2b]/15 bg-[#dce9c7]/75 px-4 py-3 text-sm font-bold text-[#173b2b] transition hover:bg-[#dce9c7] sm:flex-none sm:min-w-[140px] sm:px-5 sm:py-3.5"
                 >
                   {isNe ? "अर्डर र बिल" : "Orders & Bills"}
                 </Link>
@@ -667,8 +668,8 @@ export function HomeShowcase() {
                   ))}
 
                   {/* Top-Right Slide Counter + Dots Pill (Exact Reference Style) */}
-                  <div className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-xs">
-                    <span className="font-mono text-[11px] font-extrabold text-[#173b2b]">
+                  <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 shadow-md backdrop-blur-xs sm:right-4 sm:top-4 sm:gap-2 sm:px-3 sm:py-1.5">
+                    <span className="font-mono text-[10px] font-extrabold text-[#173b2b] sm:text-[11px]">
                       {String(heroIdx + 1).padStart(2, "0")} /{" "}
                       {String(HERO_SLIDES.length).padStart(2, "0")}
                     </span>
@@ -679,10 +680,10 @@ export function HomeShowcase() {
                           type="button"
                           onClick={() => setHeroIdx(idx)}
                           aria-label={`Go to slide ${idx + 1}`}
-                          className={`h-2 rounded-full transition-all ${
+                          className={`h-1.5 rounded-full transition-all sm:h-2 ${
                             idx === heroIdx
-                              ? "w-5 bg-[#183f2d]"
-                              : "w-2 bg-[#173b2b]/25 hover:bg-[#173b2b]/50"
+                              ? "w-4 bg-[#183f2d] sm:w-5"
+                              : "w-1.5 bg-[#173b2b]/25 hover:bg-[#173b2b]/50 sm:w-2"
                           }`}
                         />
                       ))}
