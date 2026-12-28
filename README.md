@@ -31,6 +31,23 @@ The target system will grow in phases:
 
 The AAGAMI engineering-estimation foundation is documented in [SRS v1.0](docs/AAGAMI_ENGINEERING_SRS_V1.md) and [implementation plan](docs/ENGINEERING_ESTIMATION_IMPLEMENTATION_PLAN.md). The pure pricing layer in `lib/engineering-estimation.ts` resolves verified government rates by district/fiscal year, supplier market rates, mixed per-line sources and documented custom rates. It refuses silent rate fallbacks and includes a current-revision approval guard. This foundation is not yet wired to authenticated application screens or final PDF templates; see the implementation plan for release blockers.
 
+## Secure access and engineering APIs
+
+The feature branch adds a server-verified Owner/Engineer sign-in flow. Public registration is not provided. The one-time bootstrap endpoint creates exactly one Owner and one Engineer from server environment variables; remove the bootstrap secret and account-password variables immediately after initialization. The global device registry has two unique slots. The Owner can inspect and revoke devices at `GET/DELETE /api/auth/devices`.
+
+Set these server environment variables before first use:
+
+- `AAGAMI_AUTH_SECRET`: unique random secret of at least 32 characters.
+- `AAGAMI_BOOTSTRAP_TOKEN`: temporary random token of at least 24 characters.
+- `AAGAMI_OWNER_USERNAME`, `AAGAMI_OWNER_PASSWORD`: initial Owner credentials.
+- `AAGAMI_ENGINEER_USERNAME`, `AAGAMI_ENGINEER_PASSWORD`: initial Engineer credentials.
+
+Use passwords of at least 12 characters. After deploying the schema and setting these variables, call `POST /api/auth/bootstrap` once with the `x-aagami-bootstrap-token` header. Then remove bootstrap credentials from the deployment environment and redeploy. Never put these values in browser code or commit a real `.env` file.
+
+Protected API routes include `/api/engineering/rates`, `/api/engineering/profiles`, `/api/engineering/estimates`, estimate submit/review/issue routes, and the legacy orders, settings, master-data and visual-generation APIs. Owner manages rates and master data; Engineer reviews/publishes profiles, reviews estimates and issues final revisions.
+
+A final report is available at `/engineering/estimates/[snapshot-id]/report` after the Engineer issues it. The report page supports browser Print / Save PDF. The report uses the exact persisted BOQ and cost snapshot; it does not substitute for a formal engineering design certificate.
+
 ## Team and project documentation
 
 Read these before starting work:
