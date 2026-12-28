@@ -27,6 +27,10 @@ The target system will grow in phases:
 6. Procurement, inventory, finance, technician and after-sales service.
 7. Irrigation/fertigation, automation, IoT, customer portal and public website.
 
+## Engineering estimation foundation
+
+The AAGAMI engineering-estimation foundation is documented in [SRS v1.0](docs/AAGAMI_ENGINEERING_SRS_V1.md) and [implementation plan](docs/ENGINEERING_ESTIMATION_IMPLEMENTATION_PLAN.md). The pure pricing layer in `lib/engineering-estimation.ts` resolves verified government rates by district/fiscal year, supplier market rates, mixed per-line sources and documented custom rates. It refuses silent rate fallbacks and includes a current-revision approval guard. This foundation is not yet wired to authenticated application screens or final PDF templates; see the implementation plan for release blockers.
+
 ## Team and project documentation
 
 Read these before starting work:
