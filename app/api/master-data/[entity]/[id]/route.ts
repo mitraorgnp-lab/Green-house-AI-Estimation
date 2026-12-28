@@ -7,6 +7,7 @@ import {
   pipeMasterSchema,
   polymerMasterSchema,
 } from "@/lib/validation";
+import { requireApiSession } from "@/lib/auth";
 
 export async function PUT(
   req: NextRequest,
