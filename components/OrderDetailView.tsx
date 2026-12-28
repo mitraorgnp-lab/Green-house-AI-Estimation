@@ -321,21 +321,26 @@ export function OrderDetailView({
               <span className="font-mono text-sm font-extrabold text-emerald-800">
                 {order.quoteNumber}
               </span>
-              <select
-                value={order.status}
-                disabled={savingPatch}
-                onChange={(e) =>
-                  applyQuickPatch(
-                    { status: e.target.value },
-                    `Order status updated to ${e.target.value}.`
-                  )
-                }
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-800"
-              >
-                <option value="Draft">Draft</option>
-                <option value="Quoted">Quoted</option>
-                <option value="Approved">Approved</option>
-              </select>
+              {order.status === "Approved" ? (
+                <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200" title="Legacy status only; engineering review is not recorded">
+                  Legacy Approved · review not recorded
+                </span>
+              ) : (
+                <select
+                  value={order.status}
+                  disabled={savingPatch}
+                  onChange={(e) =>
+                    applyQuickPatch(
+                      { status: e.target.value },
+                      `Order status updated to ${e.target.value}.`
+                    )
+                  }
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-800"
+                >
+                  <option value="Draft">Draft</option>
+                  <option value="Quoted">Quoted</option>
+                </select>
+              )}
               <label className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 ring-1 ring-emerald-200 cursor-pointer">
                 <input
                   type="checkbox"
@@ -345,13 +350,13 @@ export function OrderDetailView({
                     applyQuickPatch(
                       { vatEnabled: e.target.checked },
                       e.target.checked
-                        ? "13% Nepal VAT enabled."
+                        ? `VAT enabled at saved ${order.vatRatePercent}% rate.`
                         : "VAT disabled (Exempt mode)."
                     )
                   }
                   className="h-3.5 w-3.5 rounded text-emerald-700"
                 />
-                13% VAT
+                {order.vatRatePercent}% VAT
               </label>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">

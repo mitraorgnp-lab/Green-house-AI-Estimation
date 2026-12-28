@@ -55,6 +55,9 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
+    if (data.status === "Approved") {
+      return NextResponse.json({ error: "Final approval requires the Engineer review workflow." }, { status: 409 });
+    }
     const catalog = await getMasterCatalog();
     const quoteNumber = await generateNextQuoteNumber();
 

@@ -50,7 +50,10 @@ export async function PUT(
     // Lightweight patch mode: status / selectedVisualId / overrides / vatEnabled / discount
     if (body._patchMode === "quick") {
       const updates: Record<string, unknown> = {};
-      if (body.status && ["Draft", "Quoted", "Approved"].includes(body.status)) {
+      if (body.status === "Approved") {
+        return NextResponse.json({ error: "Final approval requires the Engineer review workflow." }, { status: 409 });
+      }
+      if (body.status && ["Draft", "Quoted"].includes(body.status)) {
         updates.status = body.status;
       }
       if ("selectedVisualId" in body) {
@@ -119,6 +122,9 @@ export async function PUT(
     }
 
     const data = parsed.data;
+    if (data.status === "Approved") {
+      return NextResponse.json({ error: "Final approval requires the Engineer review workflow." }, { status: 409 });
+    }
     const catalog = await getMasterCatalog();
     const calcResult = calculateGreenhouseEstimate(
       {

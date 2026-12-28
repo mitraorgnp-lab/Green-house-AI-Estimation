@@ -598,7 +598,7 @@ export function OrderWizardForm({
                   >
                     <option value="Draft">Draft</option>
                     <option value="Quoted">Quoted</option>
-                    <option value="Approved">Approved</option>
+                    <option value="Approved" disabled>Approved · Engineer review required</option>
                   </select>
                 </div>
               </div>
