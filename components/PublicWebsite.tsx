@@ -8,12 +8,13 @@ import {
   Leaf, MapPin, Menu, MessageCircle, Phone, Sprout, Sun, Wind, X,
 } from "lucide-react";
 
+const companyPhoto = (path: string) => "https://visitemywebsite.com/uploads/vcards/gallery/" + path;
 const photos = {
-  hero: "https://images.unsplash.com/photo-1793622325445-29c75b25248e?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2400",
-  tunnel: "https://images.unsplash.com/photo-1794645698982-d745155afb88?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2000",
-  farmer: "https://images.unsplash.com/photo-1761839257946-4616bcfafec7?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1800",
-  interior: "https://images.unsplash.com/photo-1781371002846-cf105a5c678b?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1800",
-  nursery: "https://images.unsplash.com/photo-1768435581673-d6e443af9ed6?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1800",
+  hero: companyPhoto("9402/aa-h1.jpg"),
+  tunnel: companyPhoto("9426/aa-r2.jpg"),
+  farmer: companyPhoto("9402/aa-h1.jpg"),
+  interior: companyPhoto("9430/aa-r6.jpg"),
+  nursery: companyPhoto("9428/aa-r4.jpg"),
 };
 
 const copy = {
@@ -113,9 +114,16 @@ const gallery = [
 ];
 
 const heroSlides = [
-  { src: photos.farmer, alt: ["हरितगृहभित्र बिरुवाको हेरचाह गर्दै किसान", "Grower caring for plants inside a greenhouse"] },
-  { src: photos.hero, alt: ["हरितगृहभित्र बढ्दै गरेका तरकारी", "Vegetables growing inside a plastic greenhouse"] },
-  { src: photos.tunnel, alt: ["हरितगृह टनेलमा बालीका लहर", "Crop rows inside a greenhouse tunnel"] },
+  { src: companyPhoto("9402/aa-h1.jpg"), alt: ["हरितगृहमा गोलभेँडा खेतीसँग किसान", "A farmer among greenhouse tomatoes"], caption: ["हरितगृहमा किसानको मेहनत", "A farmer’s work inside a greenhouse"], motion: "slide" },
+  { src: companyPhoto("9403/aa-h2.jpg"), alt: ["नेपालको कृषि र संरक्षित खेतीको झलक", "A glimpse of protected farming in Nepal"], caption: ["किसान र उत्पादन पहिलो प्राथमिकता", "Farmers and their produce come first"], motion: "rise" },
+  { src: companyPhoto("9404/aa-h3.jpg"), alt: ["खेती र किसानको कामको दृश्य", "A scene from farm work"], caption: ["आधुनिक प्रविधिसँग जोडिएको खेती", "Farming connected with practical technology"], motion: "slide" },
+  { src: companyPhoto("9405/aa-h4.jpg"), alt: ["हरितगृह र खेतीको दृश्य", "A greenhouse and growing scene"], caption: ["स्थानीय खेतका लागि व्यवहारिक उपाय", "Practical systems for local farms"], motion: "rise" },
+  { src: companyPhoto("9426/aa-r2.jpg"), alt: ["घुमाउरो छाना र यूभी प्लास्टिक भएको हरितगृह", "Greenhouse with a curved roof and UV film"], caption: ["मौसमअनुकूल हरितगृह संरचना", "Protected structures for changing weather"], motion: "slide" },
+  { src: companyPhoto("9430/aa-r6.jpg"), alt: ["सेडनेटसहित हरितगृहभित्रको खेती क्षेत्र", "Growing space inside a greenhouse with shade net"], caption: ["टनेलभित्र खेतीका लागि उपयोगी वातावरण", "A useful growing environment inside the tunnel"], motion: "rise" },
+  { src: companyPhoto("9425/aa-r1.jpg"), alt: ["बाहिरबाट देखिएको यूभी प्लास्टिक हरितगृह", "UV film greenhouse viewed from outside"], caption: ["खेत र बाली सुहाउँदो संरचना", "A structure suited to the farm and crop"], motion: "slide" },
+  { src: companyPhoto("9427/aa-r3.jpg"), alt: ["प्लास्टिक छोप्नुअघिको हरितगृहको फ्रेम", "Greenhouse frame before the plastic covering"], caption: ["सुरुदेखि मिलेको निर्माण योजना", "A well-planned structure from the start"], motion: "rise" },
+  { src: companyPhoto("9428/aa-r4.jpg"), alt: ["नर्सरीका लागि बिरुवा झोला तयार गर्दै", "Preparing seedling bags for a nursery"], caption: ["स्वस्थ बिरुवाबाट सुरु हुने उत्पादन", "Better harvests begin with healthy seedlings"], motion: "slide" },
+  { src: companyPhoto("9420/aa-pgh.jpg"), alt: ["हरितगृह संरचनाको अर्को दृश्य", "Another view of a greenhouse structure"], caption: ["नेपालभर किसानसँगै अघि बढ्ने", "Growing alongside farmers across Nepal"], motion: "rise" },
 ];
 
 function FloatingWhatsApp({ lang }: { lang: "en" | "ne" }) {
@@ -191,7 +199,7 @@ export function PublicWebsite() {
   const [slideIndex, setSlideIndex] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setSlideIndex((current) => (current + 1) % heroSlides.length), 5200);
+    const timer = window.setInterval(() => setSlideIndex((current) => (current + 1) % heroSlides.length), 6200);
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
@@ -272,12 +280,12 @@ export function PublicWebsite() {
             <div className="relative mx-auto w-full max-w-[520px]">
               <div className="absolute -right-4 -top-4 h-36 w-36 rounded-full bg-[#d8a46e]/35 blur-2xl" />
               <div className="relative overflow-hidden rounded-[34px] border-[7px] border-white/80 shadow-[0_30px_80px_rgba(29,58,37,.18)]">
-                <img key={slideIndex} src={heroSlides[slideIndex].src} alt={heroSlides[slideIndex].alt[lang === "ne" ? 0 : 1]} className="aagami-slide-image h-[420px] w-full object-cover sm:h-[500px]" />
+                <img key={slideIndex} src={heroSlides[slideIndex].src} alt={heroSlides[slideIndex].alt[lang === "ne" ? 0 : 1]} className={`aagami-slide-image aagami-slide-${heroSlides[slideIndex].motion} h-[420px] w-full object-cover sm:h-[500px]`} />
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-2xl bg-[#fffdf5]/95 p-4 shadow-lg backdrop-blur">
-                  <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718167]">Aagami Agriculture</p><p className="mt-1 text-sm font-semibold">{t.heroCaption}</p></div>
+                  <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718167]">Aagami Agriculture</p><p className="mt-1 text-sm font-semibold">{heroSlides[slideIndex].caption[lang === "ne" ? 0 : 1]}</p></div>
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-[#dce9c7]"><Leaf size={20} /></span>
                 </div>
-                <div className="absolute right-5 top-5 flex gap-2 rounded-full bg-[#fffdf5]/90 p-2 shadow-sm" aria-label={lang === "ne" ? "हरितगृह फोटो स्लाइड" : "Greenhouse photo slides"}>
+                <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-[#fffdf5]/95 px-2.5 py-2 shadow-sm backdrop-blur" aria-label={lang === "ne" ? "हरितगृह फोटो स्लाइड" : "Greenhouse photo slides"}><span className="mr-1 text-[10px] font-bold tabular-nums text-[#315a40]" aria-live="polite">{String(slideIndex + 1).padStart(2, "0")} / {String(heroSlides.length).padStart(2, "0")}</span>
                   {heroSlides.map((slide, index) => <button key={slide.src} type="button" onClick={() => setSlideIndex(index)} aria-label={lang === "ne" ? `फोटो ${index + 1}` : `Photo ${index + 1}`} aria-current={slideIndex === index ? "true" : undefined} className={`h-2.5 rounded-full transition-all ${slideIndex === index ? "w-7 bg-[#1d4d34]" : "w-2.5 bg-[#1d4d34]/35"}`} />)}
                 </div>
               </div>
