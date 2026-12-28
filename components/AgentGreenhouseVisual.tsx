@@ -23,6 +23,7 @@ interface AgentGreenhouseVisualProps {
   includeMotor: boolean;
   includeAutoMixture: boolean;
   result: AgentEstimationResult;
+  onSnapshotReady?: (dataUrl: string) => void;
 }
 
 type CameraPreset = "cutaway" | "interior" | "front";
@@ -290,8 +291,11 @@ export function AgentGreenhouseVisual({
   includeMotor,
   includeAutoMixture,
   result,
+  onSnapshotReady,
 }: AgentGreenhouseVisualProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const snapshotCbRef = useRef(onSnapshotReady);
+  snapshotCbRef.current = onSnapshotReady;
   const cameraPresetRef = useRef<CameraPreset>("cutaway");
   const applyPresetFnRef = useRef<((preset: CameraPreset) => void) | null>(null);
 
@@ -313,6 +317,7 @@ export function AgentGreenhouseVisual({
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
+        preserveDrawingBuffer: true,
         powerPreference: "high-performance",
       });
     } catch {
@@ -1062,9 +1067,10 @@ export function AgentGreenhouseVisual({
     });
     resizeObserver.observe(container);
 
-    // Animation Loop
+    // Animation Loop + Automatic Snapshot Capture for Page 3 Engineering Estimate
     const clock = new THREE.Clock();
     let rafId = 0;
+    let capturedOnce = false;
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
@@ -1079,6 +1085,15 @@ export function AgentGreenhouseVisual({
       }
       controls.update();
       composer.render();
+      if (!capturedOnce && elapsed > 0.15) {
+        capturedOnce = true;
+        try {
+          const snap = renderer.domElement.toDataURL("image/png");
+          snapshotCbRef.current?.(snap);
+        } catch {
+          // ignore snapshot error
+        }
+      }
     };
     animate();
 

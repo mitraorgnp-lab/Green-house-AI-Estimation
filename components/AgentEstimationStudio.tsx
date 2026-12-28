@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Check,
+  ClipboardList,
   FileText,
   Minus,
   Plus,
@@ -26,6 +27,7 @@ import {
 } from "@/lib/nepal-format";
 import type { MasterCatalog, PipeMaterialType } from "@/lib/types";
 import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
+import { EngineeringEstimate3Page } from "./EngineeringEstimate3Page";
 import { NumericInput } from "./NumericInput";
 
 interface AgentEstimationStudioProps {
@@ -59,8 +61,11 @@ export function AgentEstimationStudio({
   databaseConnected,
 }: AgentEstimationStudioProps) {
   const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
-  const [viewMode, setViewMode] = useState<"estimator" | "paper-bill">("estimator");
+  const [viewMode, setViewMode] = useState<
+    "estimator" | "paper-bill" | "eng-estimate"
+  >("estimator");
   const [visualTab, setVisualTab] = useState<"3d" | "photo">("3d");
+  const [captured3DSnapshot, setCaptured3DSnapshot] = useState<string | null>(null);
   const [showAdminDrawer, setShowAdminDrawer] = useState(false);
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [adminToast, setAdminToast] = useState<string | null>(null);
@@ -262,7 +267,12 @@ export function AgentEstimationStudio({
 
   const handlePrintPaperBill = () => {
     setViewMode("paper-bill");
-    setTimeout(() => window.print(), 120);
+    setTimeout(() => window.print(), 140);
+  };
+
+  const handlePrintEngEstimate = () => {
+    setViewMode("eng-estimate");
+    setTimeout(() => window.print(), 140);
   };
 
   const todayStr = new Date().toLocaleDateString("en-GB", {
@@ -314,6 +324,18 @@ export function AgentEstimationStudio({
             >
               <FileText className="h-4 w-4" />
               Paper Bill
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("eng-estimate")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition ${
+                viewMode === "eng-estimate"
+                  ? "bg-[#153d2b] text-white"
+                  : "text-[#506557] hover:text-[#153d2b]"
+              }`}
+            >
+              <ClipboardList className="h-4 w-4" />
+              3-Page Eng. Estimate
             </button>
           </div>
 
@@ -1354,6 +1376,7 @@ export function AgentEstimationStudio({
                   includeMotor={includeMotor}
                   includeAutoMixture={includeAutoMixture}
                   result={result}
+                  onSnapshotReady={setCaptured3DSnapshot}
                 />
               ) : (
                 <div className="space-y-3">
@@ -1542,7 +1565,11 @@ export function AgentEstimationStudio({
 
       <div
         className={`${
-          viewMode === "paper-bill" ? "block" : "hidden print:block"
+          viewMode === "paper-bill"
+            ? "block"
+            : viewMode === "estimator"
+              ? "hidden print:block"
+              : "hidden"
         } mx-auto max-w-[860px] paper-bill-sheet p-3 sm:p-5 print-container`}
       >
         <div className="border-2 border-[#1b2821] p-1">
@@ -1757,6 +1784,34 @@ export function AgentEstimationStudio({
           </div>
         </div>
       </div>
+
+      {/* ================================================================= */}
+      {/* VIEW 3: 3-PAGE ENGINEERING ESTIMATE, MEASUREMENT BOOK & VISUAL    */}
+      {/* ================================================================= */}
+      {viewMode === "eng-estimate" && (
+        <EngineeringEstimate3Page
+          customerName={customerName}
+          customerPhone={customerPhone}
+          location={displayLocation}
+          lengthM={lengthM}
+          widthM={widthM}
+          gutterHeightM={gutterHeightM}
+          ridgeHeightM={ridgeHeightM}
+          columnSpacingM={columnSpacingM}
+          pipeMaterialType={pipeMaterialType}
+          sidewallNetHeightM={sidewallNetHeightM}
+          includeIrrigation={includeIrrigation}
+          dripLinesPerDam={dripLinesPerDam}
+          includeMotor={includeMotor}
+          includeAutoMixture={includeAutoMixture}
+          lumpsumNote={lumpsumNote}
+          billRemarks={billRemarks}
+          settings={catalog.settings}
+          result={result}
+          captured3DSnapshot={captured3DSnapshot}
+          onPrintDocument={handlePrintEngEstimate}
+        />
+      )}
     </div>
   );
 }
