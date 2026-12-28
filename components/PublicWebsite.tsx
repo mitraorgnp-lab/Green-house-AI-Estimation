@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import Link from "next/link";
 import { FarmerLearningHub } from "@/components/FarmerLearningHub";
 import {
-  ArrowDown, ArrowRight, Check, Droplets, Fan,
+  ArrowDown, ArrowRight, ChevronLeft, ChevronRight, Check, Droplets, Fan,
   Leaf, MapPin, Menu, MessageCircle, Phone, Sprout, Sun, Wind, X,
 } from "lucide-react";
 
@@ -20,7 +20,7 @@ const photos = {
 const copy = {
   en: {
     nav: ["About", "Services", "Shop", "Learn", "Projects", "Contact"],
-    brandLine: "Growing solutions for Nepal", builtLocal: "Built for local conditions", heroCaption: "Protected growing, planned well.", visit: "Visit or get in touch", scrollCue: "Scroll to explore", discuss: "Discuss this service", aboutPoints: ["Greenhouse planning", "Materials & installation", "Irrigation setup", "Farm-side guidance"], galleryNote: "Greenhouse reference photos; they do not represent Aagami installations.", galleryCredit: "Photo credits:", footerLinks: ["About", "Services", "Projects", "Contact"],
+    brandLine: "Growing solutions for Nepal", builtLocal: "Built for local conditions", heroCaption: "Protected growing, planned well.", visit: "Visit or get in touch", scrollCue: "Scroll to explore", discuss: "Discuss this service", aboutPoints: ["Greenhouse planning", "Materials & installation", "Irrigation setup", "Farm-side guidance"], galleryNote: "Photos from Aagami Agriculture Suppliers’ own site and field gallery.", galleryCredit: "", footerLinks: ["About", "Services", "Projects", "Contact"],
     eyebrow: "AGRICULTURE, MADE MORE RESILIENT",
     hero: "Grow better, whatever the weather.",
     intro: "Thoughtful greenhouse structures, irrigation and growing supplies for farms across Nepal.",
@@ -56,7 +56,7 @@ const copy = {
   },
   ne: {
     nav: ["हाम्रो बारेमा", "सेवाहरू", "पसल", "ज्ञान", "परियोजनाहरू", "सम्पर्क"],
-    brandLine: "नेपालका लागि खेती समाधान", builtLocal: "स्थानीय अवस्थालाई ध्यानमा राखेर", heroCaption: "योजना मिलेको संरक्षित खेती।", visit: "भेट्नुहोस् वा सम्पर्क गर्नुहोस्", scrollCue: "तल हेर्नुहोस्", discuss: "यो सेवाबारे सोध्नुहोस्", aboutPoints: ["हरितगृह योजना", "सामग्री र जडान", "सिँचाइ प्रणाली", "खेतमै प्राविधिक सहयोग"], galleryNote: "यी हरितगृहका सन्दर्भ तस्बिर हुन्; आगामीका जडान भएका परियोजना होइनन्।", galleryCredit: "फोटो श्रेय:", footerLinks: ["हाम्रो बारेमा", "सेवाहरू", "परियोजना", "सम्पर्क"],
+    brandLine: "नेपालका लागि खेती समाधान", builtLocal: "स्थानीय अवस्थालाई ध्यानमा राखेर", heroCaption: "योजना मिलेको संरक्षित खेती।", visit: "भेट्नुहोस् वा सम्पर्क गर्नुहोस्", scrollCue: "तल हेर्नुहोस्", discuss: "यो सेवाबारे सोध्नुहोस्", aboutPoints: ["हरितगृह योजना", "सामग्री र जडान", "सिँचाइ प्रणाली", "खेतमै प्राविधिक सहयोग"], galleryNote: "यी तस्बिर आगामी एग्रीकल्चर सप्लायर्सको आफ्नै वेबसाइट र कृषि ग्यालरीबाट लिइएका हुन्।", galleryCredit: "", footerLinks: ["हाम्रो बारेमा", "सेवाहरू", "परियोजना", "सम्पर्क"],
     eyebrow: "मौसमअनुकूल कृषि प्रविधि",
     hero: "मौसम जस्तोसुकै होस्, राम्रो उत्पादन।",
     intro: "नेपालभरका किसानका लागि उपयोगी हरितगृह, सिँचाइ र खेती सामग्री।",
@@ -285,7 +285,7 @@ export function PublicWebsite() {
                   <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718167]">Aagami Agriculture</p><p className="mt-1 text-sm font-semibold">{heroSlides[slideIndex].caption[lang === "ne" ? 0 : 1]}</p></div>
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-[#dce9c7]"><Leaf size={20} /></span>
                 </div>
-                <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-[#fffdf5]/95 px-2.5 py-2 shadow-sm backdrop-blur" aria-label={lang === "ne" ? "हरितगृह फोटो स्लाइड" : "Greenhouse photo slides"}><span className="mr-1 text-[10px] font-bold tabular-nums text-[#315a40]" aria-live="polite">{String(slideIndex + 1).padStart(2, "0")} / {String(heroSlides.length).padStart(2, "0")}</span>
+                <button type="button" onClick={() => setSlideIndex((slideIndex + heroSlides.length - 1) % heroSlides.length)} aria-label={lang === "ne" ? "अघिल्लो फोटो" : "Previous photo"} className="absolute left-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-[#fffdf5]/95 text-[#1d4d34] shadow-lg transition hover:scale-105"><ChevronLeft size={22} /></button>\n                <button type="button" onClick={() => setSlideIndex((slideIndex + 1) % heroSlides.length)} aria-label={lang === "ne" ? "अर्को फोटो" : "Next photo"} className="absolute right-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-[#fffdf5]/95 text-[#1d4d34] shadow-lg transition hover:scale-105"><ChevronRight size={22} /></button>\n                <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-[#fffdf5]/95 px-2.5 py-2 shadow-sm backdrop-blur" aria-label={lang === "ne" ? "हरितगृह फोटो स्लाइड" : "Greenhouse photo slides"}><span className="mr-1 text-[10px] font-bold tabular-nums text-[#315a40]" aria-live="polite">{String(slideIndex + 1).padStart(2, "0")} / {String(heroSlides.length).padStart(2, "0")}</span>
                   {heroSlides.map((slide, index) => <button key={slide.src} type="button" onClick={() => setSlideIndex(index)} aria-label={lang === "ne" ? `फोटो ${index + 1}` : `Photo ${index + 1}`} aria-current={slideIndex === index ? "true" : undefined} className={`h-2.5 rounded-full transition-all ${slideIndex === index ? "w-7 bg-[#1d4d34]" : "w-2.5 bg-[#1d4d34]/35"}`} />)}
                 </div>
               </div>
@@ -342,7 +342,7 @@ export function PublicWebsite() {
             <div className="mt-12 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {gallery.map(([src, en, ne], i) => <figure key={src} className={`public-reveal group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">{lang === "ne" ? "सन्दर्भ फोटो · Unsplash" : "Photo reference · Unsplash"}</span></figcaption></figure>)}
             </div>
-            <p className="mt-4 text-xs leading-6 text-[#777d70]">{t.galleryNote} {t.galleryCredit} <a className="underline" href="https://unsplash.com/photos/greenhouse-with-rows-of-vegetable-plants-nBfNk71Nkg4" target="_blank" rel="noreferrer">Love Kellerman Taylor</a>, <a className="underline" href="https://unsplash.com/photos/rows-of-green-plants-growing-in-a-greenhouse-tunnel-IKPXRGzKzoU" target="_blank" rel="noreferrer">Bernd Dittrich</a>, <a className="underline" href="https://unsplash.com/photos/man-tending-plants-inside-a-greenhouse-9cmbLTARQMA" target="_blank" rel="noreferrer">Land O’Lakes</a>, <a className="underline" href="https://unsplash.com/photos/long-greenhouse-interior-with-rows-of-tables-and-plant-trays-0QirM3yJF0s" target="_blank" rel="noreferrer">Daniel Miksha</a>, <a className="underline" href="https://unsplash.com/photos/greenhouse-interior-with-plants-on-shelves-and-windows-XLrtSQ4OEPE" target="_blank" rel="noreferrer">Kristen McConville</a> · Unsplash.</p>
+            <p className="mt-4 text-xs leading-6 text-[#777d70]">{t.galleryNote}</p>
           </div>
         </section>
 
