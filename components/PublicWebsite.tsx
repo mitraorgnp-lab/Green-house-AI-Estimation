@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { FarmerLearningHub } from "@/components/FarmerLearningHub";
 import {
   ArrowDown, ArrowRight, Check, Droplets, Fan,
   Leaf, MapPin, Menu, Phone, Sprout, Sun, Wind, X,
@@ -9,6 +10,7 @@ import {
 
 const photos = {
   hero: "https://visitemywebsite.com/uploads/vcards/gallery/9425/aa-r1.jpg",
+  terraces: "https://images.unsplash.com/photo-1754976645463-df5faa0a385a?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=2200",
   greenhouse: "https://visitemywebsite.com/uploads/vcards/gallery/9426/aa-r2.jpg",
   nursery: "https://visitemywebsite.com/uploads/vcards/gallery/9428/aa-r4.jpg",
   drip: "https://visitemywebsite.com/uploads/vcards/gallery/9429/aa-r5.jpg",
@@ -18,7 +20,8 @@ const photos = {
 
 const copy = {
   en: {
-    nav: ["About", "Services", "Products", "Projects", "Contact"],
+    nav: ["About", "Services", "Shop", "Learn", "Projects", "Contact"],
+    brandLine: "Growing solutions for Nepal", builtLocal: "Built for local conditions", heroCaption: "Protected growing, planned well.", visit: "Visit or get in touch", scrollCue: "Scroll to explore", discuss: "Discuss this service", aboutPoints: ["Greenhouse planning", "Materials & installation", "Irrigation setup", "Farm-side guidance"], galleryNote: "Some company-site images are illustrative; gallery visuals are shown as references.", galleryCredit: "Hill landscape: Sushanta Rokka / Unsplash", footerLinks: ["About", "Services", "Projects", "Contact"],
     eyebrow: "AGRICULTURE, MADE MORE RESILIENT",
     hero: "Grow better, whatever the weather.",
     intro: "Thoughtful greenhouse structures, irrigation and growing supplies for farms across Nepal.",
@@ -51,7 +54,8 @@ const copy = {
     workspace: "Team workspace",
   },
   ne: {
-    nav: ["हाम्रो बारेमा", "सेवाहरू", "सामग्री", "परियोजनाहरू", "सम्पर्क"],
+    nav: ["हाम्रो बारेमा", "सेवाहरू", "पसल", "ज्ञान", "परियोजनाहरू", "सम्पर्क"],
+    brandLine: "नेपालका लागि खेती समाधान", builtLocal: "स्थानीय अवस्थालाई ध्यानमा राखेर", heroCaption: "योजना मिलेको संरक्षित खेती।", visit: "भेट्नुहोस् वा सम्पर्क गर्नुहोस्", scrollCue: "तल हेर्नुहोस्", discuss: "यो सेवाबारे सोध्नुहोस्", aboutPoints: ["हरितगृह योजना", "सामग्री र जडान", "सिँचाइ प्रणाली", "खेतमै प्राविधिक सहयोग"], galleryNote: "केही तस्बिर उदाहरणका लागि हुन्; ग्यालरीका दृश्य सन्दर्भका रूपमा राखिएका छन्।", galleryCredit: "पहाडी दृश्य: Sushanta Rokka / Unsplash", footerLinks: ["हाम्रो बारेमा", "सेवाहरू", "परियोजना", "सम्पर्क"],
     eyebrow: "मौसमअनुकूल कृषि प्रविधि",
     hero: "मौसम जस्तोसुकै होस्, राम्रो उत्पादन।",
     intro: "नेपालभरका किसानका लागि उपयोगी हरितगृह, सिँचाइ र खेती सामग्री।",
@@ -141,16 +145,17 @@ export function PublicWebsite() {
   }, []);
   const [lang, setLang] = useState<"en" | "ne">("en");
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { document.documentElement.lang = lang === "ne" ? "ne" : "en"; }, [lang]);
   const t = copy[lang];
-  const ids = ["about", "services", "products", "projects", "contact"];
+  const ids = ["about", "services", "products", "learn", "projects", "contact"];
 
   return (
-    <div ref={siteRef} className="relative left-1/2 -translate-x-1/2 -mt-6 -mb-6 w-full min-h-screen bg-[#f8f7f1] text-[#173b2b]">
+    <div ref={siteRef} className={"relative left-1/2 -translate-x-1/2 -mt-6 -mb-6 w-full min-h-screen bg-[#f8f7f1] text-[#173b2b] " + (lang === "ne" ? "aagami-ne" : "")}>
       <div ref={progressRef} aria-hidden="true" className="public-scroll-progress pointer-events-none fixed left-0 top-0 z-[60] h-[3px] w-full origin-left scale-x-0 bg-[#d9754b]" />
       <div className="bg-[#163f2d] px-5 py-2 text-center text-xs font-medium tracking-wide text-white/90 sm:text-sm">
         <span>Birauta, Pokhara-17, Kaski</span><span className="mx-3 text-[#a8c58c]">•</span>
         <a href="tel:+97761455304" className="hover:text-[#c6e6a3]">061-455304</a>
-        <span className="mx-3 hidden text-[#a8c58c] sm:inline">•</span><span className="hidden sm:inline">Growing solutions for Nepal</span>
+        <span className="mx-3 hidden text-[#a8c58c] sm:inline">•</span><span className="hidden sm:inline">{t.brandLine}</span>
       </div>
       <header className="sticky top-0 z-40 border-b border-[#173b2b]/10 bg-[#f8f7f1]/95 backdrop-blur">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 lg:px-8">
@@ -172,7 +177,7 @@ export function PublicWebsite() {
 
       <main>
         <section id="home" className="public-reveal relative isolate overflow-hidden bg-[#e9eddf]">
-          <div className="absolute inset-0 -z-10"><img src={photos.hero} alt="" className="public-hero-drift h-full w-full object-cover object-center opacity-[.34]" /><div className="absolute inset-0 bg-gradient-to-r from-[#e9eddf] via-[#e9eddf]/85 to-[#e9eddf]/25" /></div>
+          <div className="absolute inset-0 -z-10"><img src={photos.hero} alt="" className="public-hero-drift h-full w-full object-cover object-center opacity-[.58]" /><div className="absolute inset-0 bg-gradient-to-r from-[#f8f7f1]/92 via-[#f8f7f1]/65 to-[#f8f7f1]/15" /></div>
           <div className="mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-[1.02fr_.98fr] lg:px-8 lg:py-20">
             <div className="max-w-2xl">
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#28583c]/15 bg-white/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#376244]"><Sun size={15} />{t.eyebrow}</div>
@@ -189,14 +194,14 @@ export function PublicWebsite() {
               <div className="relative overflow-hidden rounded-[34px] border-[7px] border-white/80 shadow-[0_30px_80px_rgba(29,58,37,.18)]">
                 <img src={photos.greenhouse} alt="Greenhouse structure supplied by Aagami Agriculture" className="h-[420px] w-full object-cover sm:h-[500px]" />
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-2xl bg-[#fffdf5]/95 p-4 shadow-lg backdrop-blur">
-                  <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718167]">Aagami Agriculture</p><p className="mt-1 text-sm font-semibold">Protected growing, planned well.</p></div>
+                  <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718167]">Aagami Agriculture</p><p className="mt-1 text-sm font-semibold">{t.heroCaption}</p></div>
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-[#dce9c7]"><Leaf size={20} /></span>
                 </div>
               </div>
-              <span className="absolute -bottom-5 -left-4 rounded-2xl bg-[#d9754b] px-5 py-3 text-xs font-bold text-white shadow-lg sm:-left-8"><Check size={15} className="mr-2 inline" />Built for local conditions</span>
+              <span className="absolute -bottom-5 -left-4 rounded-2xl bg-[#d9754b] px-5 py-3 text-xs font-bold text-white shadow-lg sm:-left-8"><Check size={15} className="mr-2 inline" />{t.builtLocal}</span>
             </div>
           </div>
-          <a href="#about" className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#5e745f] md:flex">Scroll to explore <ArrowDown size={13} /></a>
+          <a href="#about" className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#5e745f] md:flex">{t.scrollCue} <ArrowDown size={13} /></a>
         </section>
 
         <section id="about" className="public-reveal mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-[.8fr_1.2fr] md:items-center lg:px-8 lg:py-32">
@@ -210,7 +215,7 @@ export function PublicWebsite() {
             <h2 className="mt-5 text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-5xl">{t.aboutTitle}</h2>
             <p className="mt-6 text-base leading-8 text-[#617061]">{t.about}</p>
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
-              {["Greenhouse planning", "Materials & installation", "Irrigation setup", "Farm-side guidance"].map((x) => <p key={x} className="flex items-center gap-3 text-sm font-semibold"><span className="grid h-7 w-7 place-items-center rounded-full bg-[#dce9c7] text-[#28583c]"><Check size={14} /></span>{x}</p>)}
+              {t.aboutPoints.map((x) => <p key={x} className="flex items-center gap-3 text-sm font-semibold"><span className="grid h-7 w-7 place-items-center rounded-full bg-[#dce9c7] text-[#28583c]"><Check size={14} /></span>{x}</p>)}
             </div>
             <div className="mt-8 rounded-[24px] border border-[#28583c]/10 bg-[#e9eddf]/75 p-5 sm:p-6">
               <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#d9754b]">{t.founderLabel}</p>
@@ -230,27 +235,21 @@ export function PublicWebsite() {
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {services.map((service, index) => { const Icon = service.icon; return <article key={service.title} className="public-reveal group overflow-hidden rounded-[26px] bg-[#224d37]">
                 <div className="relative h-56 overflow-hidden"><img src={service.image} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><span className="absolute left-4 top-4 grid h-11 w-11 place-items-center rounded-2xl bg-[#f7f4e9] text-[#214d34]"><Icon size={20} /></span></div>
-                <div className="p-6"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#bbd395]">0{index + 1} · {lang === "ne" ? service.ne : service.title}</p><h3 className="mt-3 text-xl font-semibold">{lang === "ne" ? service.ne : service.title}</h3><p className="mt-3 min-h-[72px] text-sm leading-6 text-white/65">{lang === "ne" ? service.textNe : service.text}</p><a href="#contact" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#d3e6b3]">Discuss this service <ArrowRight size={15} /></a></div>
+                <div className="p-6"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#bbd395]">0{index + 1} · {lang === "ne" ? service.ne : service.title}</p><h3 className="mt-3 text-xl font-semibold">{lang === "ne" ? service.ne : service.title}</h3><p className="mt-3 min-h-[72px] text-sm leading-6 text-white/65">{lang === "ne" ? service.textNe : service.text}</p><a href="#contact" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#d3e6b3]">{t.discuss} <ArrowRight size={15} /></a></div>
               </article>; })}
             </div>
           </div>
         </section>
 
-        <section id="products" className="public-reveal mx-auto max-w-7xl px-5 py-24 lg:px-8 lg:py-28">
-          <div className="mx-auto max-w-2xl text-center"><p className="text-xs font-bold uppercase tracking-[.22em] text-[#d9754b]">{t.productsLabel}</p><h2 className="mt-4 text-4xl font-semibold tracking-[-.04em] sm:text-5xl">{t.productsTitle}</h2></div>
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {products.map(([en, ne, desc], i) => <article key={en} className="public-reveal rounded-[25px] border border-[#173b2b]/10 bg-white p-6 transition hover:-translate-y-1 hover:shadow-lg"><div className="mb-8 flex items-center justify-between"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e9eddf] text-[#28583c]">{[<Sprout key="s" />, <Droplets key="d" />, <Wind key="w" />, <Leaf key="l" />][i]}</span><span className="text-xs font-bold text-[#a3af9c]">0{i + 1}</span></div><h3 className="text-lg font-semibold">{lang === "ne" ? ne : en}</h3><p className="mt-3 text-sm leading-6 text-[#748073]">{desc}</p></article>)}
-          </div>
-          <div className="mt-10 flex justify-center"><a href="#contact" className="inline-flex items-center gap-2 rounded-full border border-[#173b2b]/15 px-6 py-3 text-sm font-bold">{t.quote}<ArrowRight size={16} /></a></div>
-        </section>
+        <FarmerLearningHub lang={lang} />
 
         <section id="projects" className="public-reveal bg-[#eeeadd] py-24 lg:py-28">
           <div className="mx-auto max-w-7xl px-5 lg:px-8">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.22em] text-[#d9754b]">{t.projectsLabel}</p><h2 className="mt-4 text-4xl font-semibold tracking-[-.04em] sm:text-5xl">{t.projectsTitle}</h2></div><p className="max-w-md text-sm leading-7 text-[#6f796b]">{t.projectsIntro}</p></div>
             <div className="mt-12 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {gallery.map(([src, en, ne], i) => <figure key={src} className={`public-reveal group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">Reference image · Aagami Agriculture</span></figcaption></figure>)}
+              {gallery.map(([src, en, ne], i) => <figure key={src} className={`public-reveal group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">{lang === "ne" ? "तस्बिर सन्दर्भ · आगामी एग्रीकल्चर" : "Reference image · Aagami Agriculture"}</span></figcaption></figure>)}
             </div>
-            <p className="mt-4 text-xs text-[#777d70]">Some images on the original company site are illustrative. Gallery visuals are shown as references.</p>
+            <p className="mt-4 text-xs leading-6 text-[#777d70]">{t.galleryNote} {t.galleryCredit} · <a className="underline" href="https://unsplash.com/photos/lush-green-rice-terraces-on-a-hillside-xYVnQ5xdWVE" target="_blank" rel="noreferrer">Unsplash</a>.</p>
           </div>
         </section>
 
@@ -259,7 +258,7 @@ export function PublicWebsite() {
             <div className="absolute -right-20 -top-24 h-80 w-80 rounded-full border-[40px] border-white/20" /><div className="absolute -bottom-28 right-48 h-64 w-64 rounded-full bg-[#d9754b]/10" />
             <div className="relative grid gap-10 md:grid-cols-[1.1fr_.9fr] md:items-center">
               <div><p className="text-xs font-bold uppercase tracking-[.22em] text-[#b65736]">{t.contactLabel}</p><h2 className="mt-4 max-w-2xl text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-5xl">{t.contactTitle}</h2><p className="mt-5 max-w-lg text-sm leading-7 text-[#536b55]">{t.contactIntro}</p><div className="mt-8 flex flex-wrap gap-3"><a href="https://wa.me/9779851147521" className="inline-flex items-center rounded-full bg-[#1b4b32] px-6 py-4 text-sm font-bold text-white hover:bg-[#113b27]">{t.whatsapp}<ArrowRight size={16} className="ml-2" /></a><a href="tel:+97761455304" className="inline-flex items-center rounded-full border border-[#1b4b32]/20 px-6 py-4 text-sm font-bold">{t.call}</a></div></div>
-              <div className="rounded-[25px] bg-[#f8f7f1] p-6 shadow-sm sm:p-8"><h3 className="text-lg font-semibold">Visit or get in touch</h3><div className="mt-6 space-y-5 text-sm">
+              <div className="rounded-[25px] bg-[#f8f7f1] p-6 shadow-sm sm:p-8"><h3 className="text-lg font-semibold">{t.visit}</h3><div className="mt-6 space-y-5 text-sm">
                 <p className="flex gap-3"><MapPin size={18} className="shrink-0 text-[#d9754b]" /><span>Birauta, Pokhara-17, Kaski, Nepal</span></p>
                 <p className="flex gap-3"><Phone size={18} className="shrink-0 text-[#d9754b]" /><a href="tel:+97761455304">061-455304 · +977 61 455304</a></p>
                 <p className="flex gap-3"><span className="shrink-0 text-[#d9754b]">@</span><a href="mailto:info@aagamiagriculture.com.np">info@aagamiagriculture.com.np</a></p>
@@ -273,8 +272,8 @@ export function PublicWebsite() {
       <footer className="public-reveal bg-[#153a29] text-white">
         <div className="mx-auto grid max-w-7xl gap-9 px-5 py-12 md:grid-cols-[1fr_auto] md:items-center lg:px-8">
           <div><a href="#home" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10"><Sprout size={20} /></span><span><strong className="block text-sm">AAGAMI AGRICULTURE SUPPLIERS</strong><span className="text-xs text-white/55">Pokhara, Nepal</span></span></a><p className="mt-4 text-sm text-white/65">{t.footer}</p></div>
-          <div className="flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-white/70"><a href="#about">About</a><a href="#services">Services</a><a href="#projects">Projects</a><a href="#contact">Contact</a><Link href="/login">{t.workspace}</Link></div>
-          <p className="border-t border-white/10 pt-5 text-[11px] text-white/45 md:col-span-2">© {new Date().getFullYear()} Aagami Agriculture Suppliers · Growing solutions for Nepal</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-white/70"><a href="#about">{t.footerLinks[0]}</a><a href="#services">{t.footerLinks[1]}</a><a href="#projects">{t.footerLinks[2]}</a><a href="#contact">{t.footerLinks[3]}</a><Link href="/login">{t.workspace}</Link></div>
+          <p className="border-t border-white/10 pt-5 text-[11px] text-white/45 md:col-span-2">© {new Date().getFullYear()} Aagami Agriculture Suppliers · {t.brandLine}</p>
         </div>
       </footer>
     </div>
