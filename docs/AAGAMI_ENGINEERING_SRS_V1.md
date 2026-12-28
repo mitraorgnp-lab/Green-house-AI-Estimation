@@ -1,129 +1,122 @@
-# AAGAMI Engineering System — Software Requirements Specification
+# AAGAMI Greenhouse Design & Estimation — Product Requirements (Reframed)
 
-**Version:** 1.0  
-**Status:** Approved product requirements  
-**Module:** Greenhouse Engineering, BOQ & Cost Estimation  
-**Currency:** NPR  
-**Languages:** Nepali and English
+**Version:** 1.1  
+**Status:** Product direction confirmed; engineering profiles require review  
+**Primary goal:** Shop-counter design-to-print workflow for Nepal  
+**Currency:** NPR | **Languages:** Nepali and English
 
 ## 1. Product objective
 
-Extend the existing Greenhouse AI Estimation application into AAGAMI's engineering estimation workspace without replacing working calculator, BOQ, drawing, quotation or export functionality. The system collects concise project inputs, applies a versioned design profile, calculates traceable quantities, prices each BOQ item from a selected rate source, and produces reviewable reports.
+Build a practical greenhouse and agricultural tunnel design/estimation application. A customer comes to the shop, describes the requirement, staff enter the information (with agentic AI assistance), and the application produces a configurable design, full material take-off, editable cost estimate and printable engineering drawing/report.
 
-A generated calculation is a technical working document, not proof of structural safety. A Final Report must not be issued until an authorized Engineer has reviewed and approved the exact project revision.
+This is not primarily a rate database. Design geometry, traceable quantity take-off, reusable material schedules and clear drawings are the core. Rates are editable by the Engineer and can be left pending while preparing a quantity-only draft.
 
-## 2. Confirmed product decisions
+## 2. Confirmed operating model
 
-1. **Rate sources:** district- and fiscal-year-specific government schedules and supplier/market rates are both supported. A project may mix sources item-by-item. Custom rates require a reason and actor.
-2. **Input experience:** selecting a published Standard Design pre-fills most configuration fields. Engineers may override permitted fields; overrides are recorded and trigger review where safety-relevant.
-3. **Approval:** only Engineer Review and approval can move a report to Final Issued. Owner business approval cannot replace technical approval.
-4. **Language:** Nepali and English report output use the same saved inputs, formulas, quantities and prices.
-5. **Preservation:** existing application features and historical records must not be discarded during migration.
+- Build on the existing Green-house-AI-Estimation repository; preserve its working calculator, catalogues, quotation, drawing and export capabilities while auditing their assumptions.
+- Exactly two accounts: Owner (Super Admin privileges) and Engineer. No public registration or separate Super Admin account.
+- Maximum two authorized devices/sessions total, enforced server-side.
+- Standard and Custom design modes; Standard Design pre-fills reviewed parameters. Custom Design requires Engineer approval.
+- GI and MS pipe structures must both be supported; roof/profile options must be extensible.
+- Engineer may edit rates, quantities and material specifications with an audit reason.
+- Final engineering report only after Engineer review and approval.
+- Separate Government submission and Commercial customer reports; Nepali and English; same underlying saved calculations.
+- A4 PDF and XLSX/CSV; configurable printer layout for the actual shop printer.
+- Preserve immutable snapshots and revision history.
 
-## 3. User roles and access
+## 3. Structure catalogue
 
-Exactly two accounts are permitted:
-- **Owner:** Super Admin privileges, company settings, user provisioning, master data and commercial administration.
-- **Engineer:** project configuration, calculations, technical review and engineering approval.
+The system must support a wide catalogue from small to large:
+1. Low tunnel / mini tunnel.
+2. Walk-in tunnel / rain shelter / plastic tunnel.
+3. Naturally ventilated single-span polyhouse.
+4. Naturally ventilated multi-span / gutter-connected polyhouse.
+5. Net house / shade house / screen house.
+6. Fan & Pad greenhouse.
+7. High-altitude / cold-climate protected house.
+8. Terraced / sloping-site greenhouse.
+9. Engineer-defined custom / hybrid structure.
 
-Public registration is disabled. The system must enforce account and permission limits on the server, not only in the UI. The agreed device policy is at most two enrolled devices total, with device enrollment/revocation controlled by Owner. No third role or separate Super Admin account is permitted.
+Each family has size presets (small/medium/large) only as editable starting points. Actual dimensions depend on site, crop and reviewed design profile. First development milestone is a generic parametric structure model and a complete quantity/BOQ pipeline; then populate and validate profiles family by family.
 
-## 4. Core workflow
+## 4. Site-specific Nepal inputs
 
-1. Create project and customer/site details.
-2. Select greenhouse category and a published Standard Design, or start a Custom Design.
-3. Auto-fill profile values; collect only missing/site-specific inputs and optional facilities.
-4. Select district, fiscal year, rate source defaults and supplier context.
-5. Calculate geometry and material take-off; show assumptions, warnings and traceability.
-6. Generate draft BOQ and cost estimate.
-7. Prepare Government or Commercial report in Nepali or English.
-8. Submit the exact revision for Engineer Review.
-9. Engineer approves or returns for revision with comments.
-10. Issue and lock the approved Final Report; later changes create a new revision.
+Capture district/local level, elevation, terrain/slope, surveyed levels, soil/bearing data (if available), wind exposure and design basis, rainfall/drainage, hail/frost/snow risk, temperature/humidity, prevailing wind, crop, water and electricity. A district or altitude can guide questions but cannot substitute for soil and structural load assessment.
 
-## 5. Functional requirements
+## 5. Full BOQ scope
 
-### FR-01 Project and site records
-Store project number, project name, client/beneficiary, contact, province, district, municipality, ward, coordinates (optional), site elevation/terrain/exposure, land area, intended crop/use, purpose, status and author.
+Every estimate must be able to include:
+- Survey, site clearance, excavation, cut/fill, compaction, terracing, retaining and drainage.
+- PCC, RCC, reinforcement, formwork, masonry/plinth/curb, pedestal, anchor bolts, embedded sleeves, floor/path and equipment foundations.
+- GI/MS round and hollow-section pipes, columns, arches, trusses, chords, purlins, bracing, door frames, plates, angles, channels and connection parts.
+- Welding, bolts, nuts, washers, clamps, couplers, screws, turnbuckles, galvanizing, primer and paint.
+- UV PE film, anti-drip/anti-fog/thermal film, polycarbonate where selected, insect net, shade/thermal/hail/bird/safety net, mulch, apron, gutter, poly-grip profile and zig-zag spring.
+- Doors, roll-up curtains, gear/winch, ventilation openings, screens and accessories.
+- Water tank, pump, filters, valves, main/submain, laterals, drip emitters, foggers, fertigation and drainage.
+- Electrical panel, protection, cables, conduits, earthing, sensors, controller, gateway, relays/contactors, fans, pumps, solenoid valves, motors, solar/UPS/back-up and commissioning.
+- Labour, fabrication, transport, erection, testing, calibration, training, warranty and handover.
 
-### FR-02 Standard Design Library
-Support versioned profiles for:
-- Naturally Ventilated Polyhouse (Release 1)
-- Net House
-- Plastic Tunnel
-- Fan & Pad Greenhouse
-- Custom Design
+PCC, RCC, excavation, rebar, formwork, masonry, floor/slab and drainage are separate BOQ lines. A full slab is optional, not a universal assumption.
 
-A profile stores type, version, units, dimensions and configurable parameters, materials, covering, ventilation, optional systems, calculation-rule references, source documents, author/reviewer and publication state. Only reviewed profiles may be selectable as published standards. No default profile may imply universal structural adequacy.
+## 6. Design and calculation engine
 
-### FR-03 Input and override
-Prefill dimensions and configuration from the selected profile. Display required site-specific inputs and optional facilities conditionally. Every override stores original value, new value, actor, timestamp and reason. Safety-relevant changes invalidate previous approval.
+- Separate geometry and quantity take-off from pricing.
+- Each quantity references the source dimensions, member mark, formula/rule ID, version, unit and allowance.
+- Pipe schedule supports shape, material, OD/section dimensions, thickness, grade, mass per metre, coating, standard and certificate.
+- Covering calculation distinguishes each surface, roll width, overlap, anchoring and wastage.
+- Foundation quantities derive from selected footing/pedestal/beam geometry and approved details; no fixed concrete bags per column shortcut.
+- Civil quantities calculate excavation, PCC/RCC volume, rebar mass, formwork, masonry and plaster independently.
+- Irrigation and automation quantities derive from zone/layout and circuit schedules.
+- Missing critical input yields a warning/block; no silent guess.
+- Structural adequacy (wind/seismic/snow loads, member sizing, connections, anchorage, foundations) requires an approved engineering basis and qualified Engineer review.
 
-### FR-04 Engineering calculation
-Use named, versioned calculation rules with input schema, units, formula description, source/reference, effective date, reviewer and test fixtures. Every computed BOQ quantity must identify its source input, component and formula version. Missing critical design data produces a warning/block; it must not be silently guessed.
+## 7. Shop-counter workflow
 
-### FR-05 Rate catalog
-Government rates require material/item code, specification, unit, NPR rate, district, fiscal year, source document, effective date and verification status. Market rates require supplier, supplier location, specification, unit, currency/NPR conversion basis where relevant, VAT inclusion, transport inclusion, quote date, validity and source attachment. Historical rate records are immutable; corrections create new records.
+Customer → site/plot → crop/use → structure family and size preset → materials/systems → design options → quantity BOQ → editable rates → drawing preview → print customer copy → Engineer review → final issue.
 
-### FR-06 Rate selection
-Support Government, Market, Mixed and Engineer-entered Custom rates. Each BOQ line records its actual rate source, selected rate record, district/fiscal year or supplier/quote date, unit rate and snapshot. Missing matching rates must be reported explicitly; do not silently substitute another district/year or a zero rate.
+The UI should be fast and simple, use Nepali labels by default, use dropdowns/search rather than unnecessary free text, and ask only missing essential questions.
 
-### FR-07 BOQ
-Each line contains item code, description, specification, unit, quantity, formula/quantity source, rate, rate source, amount, override reason and remarks. Amount = rounded quantity × rounded rate. User quantity/rate overrides are auditable.
+## 8. Drawing and print outputs
 
-### FR-08 Cost estimate
-Support structural works, civil/foundation, covering, ventilation, irrigation/fertigation, electrical, automation, labour, transport, installation, testing/commissioning, other charges, discount, tax and approved contingency. Taxability and VAT treatment are configurable per charge/item and must not be assumed identical for every project. Show subtotals, tax basis, tax amount, grand total and cost per m².
+Generate vector-based, parametric:
+- Site/setting-out plan.
+- Floor plan with columns, spans, doors, beds, aisles, drains and equipment.
+- Front/end and side elevations.
+- Cross-section with heights, roof geometry, vents and covering.
+- Foundation plan and details when approved.
+- Member layout and cut/member schedule.
+- Covering, ventilation and curtain layout.
+- Irrigation schematic.
+- Electrical single-line and sensor/actuator layout for automation.
 
-### FR-09 Reports
-Generate:
-- Government engineering report, detailed BOQ, rate analysis, abstract of cost, technical specifications, drawings and annexures.
-- Commercial engineering proposal, BOQ, quotation, scope, exclusions, timeline, warranty, payment terms and acceptance.
-Both report families support Nepali and English. A language change must not change calculations. Output is A4 PDF with Unicode Nepali fonts, page numbering, document number, revision, company profile and prepared/checked/approved fields. BOQ and estimate export to XLSX/CSV.
+Each sheet needs title block, scale, dimensions, units, revision, legend, assumptions and prepared/checked/approved fields. Concept drawings are clearly marked as draft. No AI-generated illustration may be presented as a construction drawing.
 
-### FR-10 Review and issue
-States: Draft → Calculated → Under Review → Revision Required / Approved → Final Issued. Approval records reviewer identity, timestamp, revision hash/reference, review checklist and comments. Only an approved revision can be issued. Any material change after approval creates a new revision and invalidates the old approval for the changed document.
+Print packages: quick customer estimate, detailed BOQ/cost sheet, design sheets, Engineer review copy, Government report, Commercial proposal. A4 PDF first; configure continuous-feed/tractor-feed page size after actual printer specification is known.
 
-### FR-11 Audit and snapshots
-Persist exact project inputs, profile version, formula versions, catalog item specs, rate records, BOQ, charges, tax settings, report language/template version and approval. Historical reports must remain reproducible after catalog/rate/profile changes.
+## 9. Agentic AI
 
-### FR-12 Security and operations
-Protect all customer, project, master-data, report and AI-visual endpoints with server-side authentication/authorization, validation, rate limiting where appropriate, secure secrets and audit logging. Production database direction is PostgreSQL; migration from current SQLite requires backup, migration, reconciliation and restore test before cutover.
+AI assists with Nepali/English intake, extracting structured values from text/voice, asking missing-input questions, suggesting reviewed profiles, comparing options, explaining warnings, searching approved reference documents, and drafting scope/notes. Human must confirm extracted inputs. AI cannot invent structural values, modify approved formulas, approve reports or issue final engineering documents.
 
-## 6. Non-functional requirements
+## 10. Development sequence
 
-- Strict TypeScript and schema validation at API boundaries.
-- Deterministic calculations with explicit units and rounding.
-- Unit tests for formulas, rate resolution, tax and approval transitions.
-- Nepali Unicode PDF rendering with embedded/available Unicode font.
-- Accessible responsive UI; concise three/four-step project wizard.
-- No hard-coded live supplier/government rates or unverified organization details.
-- Preserve old estimate snapshots and document revisions.
-- Avoid presenting an unreviewed estimate as a structural certification.
+1. Audit and stabilize current repository; keep legacy calculator behaviour covered by tests.
+2. Build canonical structure/site/material/member data model and configurable design families.
+3. Build geometry + complete BOQ quantity engine independent of rates.
+4. Build drawing generator from the same parametric model.
+5. Build counter wizard and rate/quantity editing.
+6. Add automation configuration and schedules.
+7. Add bilingual report/print pipeline and XLSX.
+8. Add agentic AI intake and reference search with approval boundaries.
+9. Populate and validate each Standard Design using official documents, field drawings, supplier specifications and qualified engineering review.
+10. Run CI, security checks, database migration rehearsal and deployment acceptance.
 
-## 7. Release 1 scope
+## 11. Acceptance criteria
 
-- Naturally Ventilated Polyhouse profile framework.
-- Standard/custom input flow.
-- District/FY government and supplier market rate catalog.
-- Mixed-source BOQ pricing and traceable cost summary.
-- Existing geometry/material calculator retained pending engineering validation.
-- Government and Commercial report templates in Nepali/English.
-- Engineer review and Final Issue workflow.
-- PDF/Excel export, revisions and audit history.
-
-Net House, Tunnel, Fan & Pad, advanced structural analysis and IoT integrations follow after Release 1.
-
-## 8. Acceptance criteria
-
-1. Selecting a published profile pre-fills its approved parameters.
-2. Changing a dimension recalculates dependent quantities.
-3. Government rate lookup requires matching district and fiscal year.
-4. Market rate lookup identifies supplier and quote date.
-5. Mixed-rate BOQ shows source on every line.
-6. A missing rate is a visible blocking issue, not a silent fallback.
-7. Nepali and English reports share identical numerical snapshots.
-8. Draft/Calculated/Under Review documents cannot be issued as Final.
-9. Engineer approval is tied to one exact revision.
-10. A later rate/profile change does not alter an issued report.
-11. Unauthorized and anonymous requests cannot read or mutate project data.
-12. The existing calculator, drawing, quotation and export features remain covered by regression tests.
+- A shop staff member can create a draft estimate without a rate list.
+- A design option generates consistent dimensions, drawing geometry and BOQ quantities.
+- GI and MS member schedules are supported independently.
+- Civil works and automation can be included/omitted by configuration.
+- Rate edits do not alter the quantity formulas or previous issued snapshots.
+- Nepali/English reports share identical numeric data.
+- No draft or unreviewed drawing is labelled approved for construction.
+- The existing app's current features pass regression tests.

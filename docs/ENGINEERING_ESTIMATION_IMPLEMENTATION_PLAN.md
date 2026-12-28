@@ -64,3 +64,15 @@ Before live use:
 - Verified AAGAMI company identity, logo, address and contact details.
 
 Unverified or sample prices in the legacy seed data must not be represented as current official government rates or verified supplier quotations.
+
+
+## Reframed product direction (2026-12-28)
+
+The product priority is now a shop-counter design-to-print workflow, not a rate-catalogue-first application. See:
+- `docs/NEPAL_GREENHOUSE_DESIGN_STUDY.md` — Nepal site inputs, greenhouse/tunnel families, complete material/civil/automation BOQ and drawing requirements.
+- `docs/SHOP_COUNTER_WORKFLOW.md` — customer intake, AI assistance, quantity-first estimating and print outputs.
+- `docs/AAGAMI_ENGINEERING_SRS_V1.md` — updated product requirements.
+
+Rates are editable Engineer-maintained data and may remain pending on a quantity-only draft. Structural formulas and dimensions remain versioned and reviewed. The current legacy calculator contains fixed spacing/foundation assumptions; do not treat those as validated engineering defaults. Before profile release, replace or explicitly mark each unverified rule and add regression tests.
+
+The immediate implementation order is: (1) canonical parametric site/structure/member model, (2) deterministic geometry and full quantity take-off independent of price, (3) vector drawing output generated from the same model, (4) shop-counter wizard, (5) configurable materials/civil/automation packages, (6) bilingual print and exports, (7) AI-assisted intake. Rate administration is supporting functionality rather than the critical path.
