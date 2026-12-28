@@ -88,8 +88,8 @@ const copy = {
 };
 
 const services = [
-  { icon: Sprout, title: "Greenhouse & polyhouse", ne: "हरितगृह तथा पोलिहाउस", text: "Site-aware greenhouse, polyhouse and net-house planning and construction.", textNe: "ठाउँअनुसार हरितगृह, पोलिहाउस र नेटहाउस योजना तथा निर्माण।", image: photos.greenhouse },
-  { icon: Droplets, title: "Drip irrigation", ne: "थोपा सिँचाइ", text: "Water delivery systems designed to support efficient, consistent crop care.", textNe: "बालीलाई नियमित पानी दिन मिल्ने सिँचाइ प्रणालीको योजना र जडान।", image: photos.drip },
+  { icon: Sprout, title: "Greenhouse & polyhouse", ne: "हरितगृह तथा पोलिहाउस", text: "Site-aware greenhouse, polyhouse and net-house planning and construction.", textNe: "ठाउँअनुसार हरितगृह, पोलिहाउस र नेटहाउस योजना तथा निर्माण।", image: photos.tunnel },
+  { icon: Droplets, title: "Drip irrigation", ne: "थोपा सिँचाइ", text: "Water delivery systems designed to support efficient, consistent crop care.", textNe: "बालीलाई नियमित पानी दिन मिल्ने सिँचाइ प्रणालीको योजना र जडान।", image: photos.interior },
   { icon: Fan, title: "Sprinkler & fogger", ne: "स्प्रिंकलर तथा फगर", text: "Cooling, humidity and watering systems for greenhouse and open-field use.", textNe: "हरितगृह तथा खुला खेतका लागि चिस्यान, तापक्रम र सिँचाइ प्रणाली।", image: photos.interior },
 ];
 
@@ -101,12 +101,11 @@ const products = [
 ];
 
 const gallery = [
-  [photos.hero, "Curved roof and UV film", "वक्र छाना र UV फिल्म"],
-  [photos.shade, "Protected growing space", "संरक्षित खेती संरचना"],
-  [photos.drip, "Drip irrigation filter unit", "थोपा सिँचाइ फिल्टर"],
-  [photos.frame, "Greenhouse steel frame", "हरितगृहको स्टिल फ्रेम"],
-  [photos.greenhouse, "Greenhouse exterior", "हरितगृह बाहिरी दृश्य"],
-  [photos.nursery, "Nursery growing setup", "नर्सरीको खेती संरचना"],
+  [photos.hero, "Vegetables growing inside a plastic greenhouse", "प्लास्टिक हरितगृहभित्र बढ्दै गरेका तरकारी"],
+  [photos.tunnel, "Greenhouse tunnel and crop rows", "हरितगृह टनेल र बालीका लहर"],
+  [photos.farmer, "Grower caring for greenhouse plants", "हरितगृहका बिरुवाको हेरचाह गर्दै किसान"],
+  [photos.interior, "Greenhouse growing space", "हरितगृहभित्रको खेती क्षेत्र"],
+  [photos.nursery, "Greenhouse nursery plants", "हरितगृहका नर्सरी बिरुवा"],
 ];
 
 export function PublicWebsite() {
