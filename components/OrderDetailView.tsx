@@ -310,7 +310,7 @@ export function OrderDetailView({
       <div className="no-print flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-3">
           <Link
-            href="/"
+            href="/workspace"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

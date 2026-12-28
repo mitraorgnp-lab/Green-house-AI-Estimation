@@ -144,7 +144,10 @@ export function EngineeringEstimateReport({
           <table className="w-full border-collapse">
             <TableHead labels={["Cost head / लागत शीर्षक", "Basis", "Amount (NPR)"]} />
             <tbody>
-              <MoneyRow label="Structure + covering + irrigation materials / संरचना, कभर र सिँचाइ सामग्री" value={summary.materialSubtotalNPR} />
+              <MoneyRow label="Structural works / संरचनात्मक सामग्री" value={summary.structureSubtotalNPR} />
+              <MoneyRow label="Covering and accessories / कभर सामग्री" value={summary.coveringSubtotalNPR} />
+              <MoneyRow label="Irrigation, fertigation and tank items / सिँचाइ, फर्टिगेसन र ट्याङ्की" value={summary.dripSubtotalNPR} />
+              <MoneyRow label="Material subtotal / सामग्री उप-जम्मा" value={summary.materialSubtotalNPR} />
               <MoneyRow label={summary.laborDescription || "Labour / श्रम"} value={summary.laborCostNPR} />
               <MoneyRow label={summary.transportDescription || "Transportation / ढुवानी"} value={summary.transportCostNPR} />
               <MoneyRow label={summary.insuranceDescription || "Insurance / बीमा"} value={summary.insuranceCostNPR} />
@@ -160,10 +163,10 @@ export function EngineeringEstimateReport({
 
         <section className="mt-4">
           <h2 className="mb-2 border-b border-slate-300 pb-1 text-xs font-bold uppercase tracking-wide">04 · Detailed BOQ / विस्तृत परिमाण सूची</h2>
-          <BoqTable title="A. Structural works / संरचनात्मक काम" rows={structureBoq.map((row) => ({ item: row.item, spec: row.pipeSpec, qty: row.qtyMeters, unit: "m", rate: row.rateNPR, amount: row.amountNPR, formula: row.formulaNote, override: row.isOverridden }))} />
-          <BoqTable title="B. Covering and accessories / कभर तथा सामग्री" rows={coveringBoq.map((row) => ({ item: row.item, spec: row.specification, qty: row.qty, unit: row.unit, rate: row.rateNPR, amount: row.amountNPR, formula: row.formulaNote, override: row.isOverridden }))} />
-          {dripBoq.length > 0 ? <BoqTable title="C. Irrigation / सिँचाइ" rows={dripBoq.map((row) => ({ item: row.item, spec: row.specification, qty: row.qty, unit: row.unit, rate: row.rateNPR, amount: row.amountNPR, formula: row.formulaNote, override: row.isOverridden }))} /> : <p className="mt-2 text-[10px] text-slate-600">C. Irrigation / सिँचाइ: Not included in this estimate.</p>}
-          <p className="mt-2 text-[9px] leading-4 text-slate-600">Rate source / दरको स्रोत: the legacy catalog does not record government schedule, supplier, district/year or verification status. Confirm each rate before external submission.</p>
+          <BoqTable title="A. Structural works / संरचनात्मक काम" rows={structureBoq.map((row) => ({ item: row.item, spec: `${row.pipeSpec} · cut length ${row.netLengthM} m · ${row.pieces6m} standard pieces · approx. ${row.estimatedWeightKg} kg`, qty: row.unit === "pcs" ? row.pieces6m : row.unit === "kg" ? row.estimatedWeightKg : row.qtyMeters, unit: row.unit, rate: row.rateNPR, amount: row.amountNPR, formula: row.formulaNote, override: row.isOverridden, overrideNote: row.overrideNote }))} />
+          <BoqTable title="B. Covering and accessories / कभर तथा सामग्री" rows={coveringBoq.map((row) => ({ item: row.item, spec: row.specification, qty: row.qty, unit: row.unit, rate: row.rateNPR, amount: row.amountNPR, formula: row.formulaNote, override: row.isOverridden, overrideNote: row.overrideNote }))} />
+          {dripBoq.length > 0 ? <BoqTable title="C. Irrigation / सिँचाइ" rows={dripBoq.map((row) => ({ item: row.item, spec: row.specification, qty: row.qty, unit: row.unit, rate: row.rateNPR, amount: row.amountNPR, formula: row.formulaNote, override: row.isOverridden, overrideNote: row.overrideNote }))} /> : <p className="mt-2 text-[10px] text-slate-600">C. Irrigation / सिँचाइ: Not included in this estimate.</p>}
+          <p className="mt-2 text-[9px] leading-4 text-slate-600">Rate source / दरको स्रोत: the legacy catalog does not record government schedule, supplier, district/year or verification status. Confirm each rate before external submission. VAT applicability and rate must also be confirmed for the intended report.</p>
         </section>
 
         <section className="mt-4 rounded border border-slate-300 p-3">
@@ -186,23 +189,24 @@ export function EngineeringEstimateReport({
   );
 }
 
-function BoqTable({ title, rows }: { title: string; rows: Array<{ item: string; spec: string; qty: number; unit: string; rate: number; amount: number; formula: string; override: boolean }> }) {
+function BoqTable({ title, rows }: { title: string; rows: Array<{ item: string; spec: string; qty: number; unit: string; rate: number; amount: number; formula: string; override: boolean; overrideNote?: string }> }) {
   return (
     <div className="mt-3 break-inside-avoid">
       <h3 className="mb-1 font-bold">{title}</h3>
       <table className="w-full border-collapse text-[9px] leading-4">
-        <TableHead labels={["Item / सामग्री", "Specification / विवरण", "Qty", "Unit", "Rate NPR", "Amount NPR", "Formula / note"]} />
+        <TableHead labels={["Item / सामग्री", "Specification / विवरण", "Qty", "Unit", "Rate NPR / unit", "Amount NPR", "Rate source", "Formula / note"]} />
         <tbody>
           {rows.map((row, index) => <tr key={index} className="align-top">
-            <td className="border border-slate-300 px-1.5 py-1">{index + 1}. {row.item}{row.override && <span className="block font-bold text-amber-800">Override / परिवर्तन</span>}</td>
+            <td className="border border-slate-300 px-1.5 py-1">{index + 1}. {row.item}{row.override && <span className="block font-bold text-amber-800">Override / परिवर्तन{row.overrideNote ? `: ${row.overrideNote}` : " (reason not recorded)"}</span>}</td>
             <td className="border border-slate-300 px-1.5 py-1">{row.spec}</td>
             <td className="border border-slate-300 px-1.5 py-1 text-right tabular-nums">{Number(row.qty).toFixed(2)}</td>
             <td className="border border-slate-300 px-1.5 py-1">{row.unit}</td>
             <td className="border border-slate-300 px-1.5 py-1 text-right tabular-nums">{formatNPR(row.rate)}</td>
             <td className="border border-slate-300 px-1.5 py-1 text-right tabular-nums">{formatNPR(row.amount)}</td>
+            <td className="border border-slate-300 px-1.5 py-1">Legacy catalog · unverified</td>
             <td className="border border-slate-300 px-1.5 py-1">{row.formula}</td>
           </tr>)}
-          {rows.length === 0 && <tr><td colSpan={7} className="border border-slate-300 px-2 py-2 text-center text-slate-500">No items / कुनै सामग्री छैन</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={8} className="border border-slate-300 px-2 py-2 text-center text-slate-500">No items / कुनै सामग्री छैन</td></tr>}
         </tbody>
       </table>
     </div>
