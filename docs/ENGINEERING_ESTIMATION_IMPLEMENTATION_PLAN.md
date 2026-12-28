@@ -33,17 +33,27 @@
 - Regression tests for rate resolution and approval guard.
 - Quality workflow now runs on this feature branch.
 
+## Additional implementation delivered
+
+- Owner/Engineer sign-in, password hashing, signed HTTP-only session cookies and one-time two-account bootstrap.
+- Server-side role checks, two unique device slots, Owner device listing/revocation.
+- Existing orders, master-data, settings and visual-generation APIs now require an active account/device; destructive master-data and order deletion is Owner-only.
+- Authenticated government/market rate and draft profile APIs.
+- Estimate calculation loads verified rates from the database, requires a published profile, and persists an immutable input/BOQ/pricing/cost snapshot.
+- Submit-for-review, Engineer profile publication, estimate review and current-revision final issue endpoints.
+- A bilingual Government/Commercial print report page rendered only from a Final Issued snapshot.
+
 ## Important remaining work / release blockers
 
-This is a first implementation slice, not a production-complete estimation application. The current legacy calculator still contains hard-coded assumptions and is not structural certification. Existing API routes currently lack the agreed complete authentication/authorization boundary. The new schema has not been migrated to production, the new models are not yet wired into the application UI/API, and report templates are not yet rendered from persisted snapshots.
+This is a first implementation slice, not a production-complete estimation application. The current legacy calculator still contains hard-coded assumptions and is not structural certification. The API/security foundation is now wired, but the full profile-driven interactive estimator UI, profile/rate administration screens, full PDF template/Unicode font packaging, XLSX export, and production PostgreSQL migration are not complete. The schema must be migrated only after a tested backup/restore rehearsal.
 
 Before live use:
-1. Complete and test Owner/Engineer authentication and server-side authorization.
-2. Build authenticated rate/profile CRUD and connect the pricing core to existing calculation BOQ.
+1. Complete the profile-driven estimator, rate administration, profile publication and review UI.
+2. Connect the existing greenhouse geometry/BOQ generator to the new traceable pricing snapshot without bypassing formula validation.
 3. Have a qualified engineer verify all formula rules and standard profiles against approved drawings and site conditions.
-4. Add review UI and ensure issued documents are immutable.
-5. Complete Nepali/English PDF templates and XLSX export.
-6. Run CI, database migration rehearsal and backup/restore testing.
+4. Package and verify a Unicode Nepali font; complete formal Government/Commercial PDF and XLSX export.
+5. Add full security tests, audit history for device/profile/rate changes, rate limiting and CSRF/origin protections.
+6. Run CI, migrate SQLite development data to PostgreSQL with rehearsal, backup/restore and Engineer acceptance.
 
 ## Data required from AAGAMI
 
