@@ -9,6 +9,7 @@ import type {
   StructureBoqItem,
 } from "@/lib/types";
 import { OrderDetailView } from "@/components/OrderDetailView";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
 
 export const dynamic = "force-dynamic";
 
@@ -42,56 +43,58 @@ export default async function OrderDetailPage(props: {
   const mesh = catalog.meshes.find((m) => m.id === order.meshId);
 
   return (
-    <OrderDetailView
-      order={{
-        id: order.id,
-        quoteNumber: order.quoteNumber,
-        status: order.status,
-        clientName: order.clientName,
-        clientPanNo: order.clientPanNo,
-        clientPhone: order.clientPhone,
-        clientAddress: order.clientAddress,
-        clientDistrict: order.clientDistrict,
-        orderDate: order.orderDate.toISOString(),
-        validityDays: order.validityDays,
-        fieldType: order.fieldType,
-        lengthM: order.lengthM,
-        widthM: order.widthM,
-        areaSqm: order.areaSqm,
-        gutterHeightM: order.gutterHeightM,
-        ridgeHeightM: order.ridgeHeightM,
-        roofShape: order.roofShape as "V" | "Curve",
-        columnSpacingM: order.columnSpacingM,
-        pipeMaterialType: order.pipeMaterialType,
-        polymerName: polymer?.name ?? "UV Polymer Film",
-        meshName: mesh?.name ?? "Sidewall Mesh",
-        sidewallVentHeightM: order.sidewallVentHeightM,
-        apronHeightM: order.apronHeightM,
-        includeDrip: order.includeDrip,
-        bedSpacingM: order.bedSpacingM,
-        dripLinesPerBed: order.dripLinesPerBed,
-        vatEnabled: order.vatEnabled,
-        vatRatePercent: order.vatRatePercent,
-        notes: order.notes,
-        selectedVisualId: order.selectedVisualId,
-      }}
-      settings={catalog.settings}
-      geometry={geometry}
-      initialStructureBoq={structureBoq}
-      initialCoveringBoq={coveringBoq}
-      initialDripBoq={dripBoq}
-      initialSummary={summary}
-      initialOverrides={overrides}
-      initialVisuals={order.visuals.map((v) => ({
-        id: v.id,
-        orderId: v.orderId,
-        prompt: v.prompt,
-        imageUrl: v.imageUrl,
-        provider: v.provider,
-        viewType: v.viewType,
-        isSelected: v.isSelected,
-        createdAt: v.createdAt.toISOString(),
-      }))}
-    />
+    <WorkspaceShell>
+      <OrderDetailView
+        order={{
+          id: order.id,
+          quoteNumber: order.quoteNumber,
+          status: order.status,
+          clientName: order.clientName,
+          clientPanNo: order.clientPanNo,
+          clientPhone: order.clientPhone,
+          clientAddress: order.clientAddress,
+          clientDistrict: order.clientDistrict,
+          orderDate: order.orderDate.toISOString(),
+          validityDays: order.validityDays,
+          fieldType: order.fieldType,
+          lengthM: order.lengthM,
+          widthM: order.widthM,
+          areaSqm: order.areaSqm,
+          gutterHeightM: order.gutterHeightM,
+          ridgeHeightM: order.ridgeHeightM,
+          roofShape: order.roofShape as "V" | "Curve",
+          columnSpacingM: order.columnSpacingM,
+          pipeMaterialType: order.pipeMaterialType,
+          polymerName: polymer?.name ?? "UV Polymer Film",
+          meshName: mesh?.name ?? "Sidewall Mesh",
+          sidewallVentHeightM: order.sidewallVentHeightM,
+          apronHeightM: order.apronHeightM,
+          includeDrip: order.includeDrip,
+          bedSpacingM: order.bedSpacingM,
+          dripLinesPerBed: order.dripLinesPerBed,
+          vatEnabled: order.vatEnabled,
+          vatRatePercent: order.vatRatePercent,
+          notes: order.notes,
+          selectedVisualId: order.selectedVisualId,
+        }}
+        settings={catalog.settings}
+        geometry={geometry}
+        initialStructureBoq={structureBoq}
+        initialCoveringBoq={coveringBoq}
+        initialDripBoq={dripBoq}
+        initialSummary={summary}
+        initialOverrides={overrides}
+        initialVisuals={order.visuals.map((v) => ({
+          id: v.id,
+          orderId: v.orderId,
+          prompt: v.prompt,
+          imageUrl: v.imageUrl,
+          provider: v.provider,
+          viewType: v.viewType,
+          isSelected: v.isSelected,
+          createdAt: v.createdAt.toISOString(),
+        }))}
+      />
+    </WorkspaceShell>
   );
 }

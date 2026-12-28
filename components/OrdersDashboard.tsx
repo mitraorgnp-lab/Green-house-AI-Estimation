@@ -3,19 +3,12 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  CheckCircle2,
-  Droplets,
+  ArrowRight,
   Edit3,
-  Eye,
-  FileSpreadsheet,
-  Image as ImageIcon,
-  Layers,
-  MapPin,
-  PlusCircle,
+  Plus,
   Search,
   Sprout,
   Trash2,
-  TrendingUp,
 } from "lucide-react";
 import { formatNPR, sqmToRopaniAanaString } from "@/lib/nepal-format";
 
@@ -48,18 +41,21 @@ interface OrdersDashboardProps {
   databaseAvailable: boolean;
 }
 
-const STATUS_BADGE: Record<string, string> = {
-  Draft: "bg-slate-100 text-slate-700 ring-slate-300",
-  Quoted: "bg-amber-50 text-amber-800 ring-amber-300",
-  Approved: "bg-emerald-50 text-emerald-800 ring-emerald-300",
+const STATUS_STYLE: Record<string, string> = {
+  Draft: "bg-[#f0efe7] text-[#506557] border-[#dce4d8]",
+  Quoted: "bg-[#fbf3df] text-[#7a5415] border-[#e8d5a8]",
+  Approved: "bg-[#e4eddd] text-[#153d2b] border-[#c0d5bc]",
 };
 
-export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDashboardProps) {
+export function OrdersDashboard({
+  initialOrders,
+  databaseAvailable,
+}: OrdersDashboardProps) {
   const [orders, setOrders] = useState<DashboardOrderRow[]>(initialOrders);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"All" | "Draft" | "Quoted" | "Approved">(
-    "All"
-  );
+  const [statusFilter, setStatusFilter] = useState<
+    "All" | "Draft" | "Quoted" | "Approved"
+  >("All");
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const filteredOrders = useMemo(() => {
@@ -80,14 +76,21 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
   const stats = useMemo(() => {
     const totalCount = orders.length;
     const totalValue = orders.reduce((s, o) => s + o.grandTotalNPR, 0);
+    const approvedCount = orders.filter((o) => o.status === "Approved").length;
     const approvedValue = orders
       .filter((o) => o.status === "Approved")
       .reduce((s, o) => s + o.grandTotalNPR, 0);
     const totalArea = orders.reduce((s, o) => s + o.areaSqm, 0);
-    const avgPerSqm =
-      totalArea > 0 ? totalValue / totalArea : 0;
+    const avgPerSqm = totalArea > 0 ? totalValue / totalArea : 0;
 
-    return { totalCount, totalValue, approvedValue, totalArea, avgPerSqm };
+    return {
+      totalCount,
+      totalValue,
+      approvedCount,
+      approvedValue,
+      totalArea,
+      avgPerSqm,
+    };
   }, [orders]);
 
   const handleDelete = async (order: DashboardOrderRow) => {
@@ -110,117 +113,113 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {!databaseAvailable && (
         <section
           role="status"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="rounded-[1.5rem] border border-[#e3d2a3] bg-[#fbf6e7] px-6 py-4 text-sm text-[#5b4a24]"
         >
-          <p className="font-semibold">Prototype preview — database connection pending</p>
-          <p className="mt-1 text-amber-900">
-            The dashboard is available to review, but customer records, material rates and quotation saving are not connected yet. No sample customer data or unverified company details are being displayed.
+          <p className="font-bold text-[#153d2b]">
+            Preview mode — database connection pending
+          </p>
+          <p className="mt-1 leading-6">
+            Customer records, material rates, and quotation saving will become active once the database is connected.
           </p>
         </section>
       )}
-      {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 p-6 text-white shadow-lg sm:p-8">
-        <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
-          <div className="max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/30">
-              <Sprout className="h-3.5 w-3.5" />
-              Nepal Protected Cultivation BOQ &amp; Estimation Platform
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Greenhouse Estimation &amp; BOQ Workspace
-            </h1>
-            <p className="text-sm text-emerald-100/85">
-              Prepare greenhouse material take-offs, structural geometry estimates, drip irrigation quantities, NPR costing, VAT calculations and printable quotations.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/master-data"
-              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/20"
-            >
-              Material Rates
-            </Link>
-            <Link
-              href="/orders/new"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2.5 text-sm font-bold text-emerald-950 shadow-md transition hover:bg-emerald-300"
-            >
-              <PlusCircle className="h-4 w-4" />
-              New Greenhouse Order
-            </Link>
-          </div>
+
+      {/* Editorial Page Header */}
+      <div className="flex flex-col justify-between gap-6 border-b border-[#dce4d8] pb-7 md:flex-row md:items-end">
+        <div className="max-w-2xl">
+          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#6c8b6c]">
+            Estimation Workspace
+          </p>
+          <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#153d2b] sm:text-4xl">
+            Greenhouse Quotations
+          </h1>
+          <p className="mt-3 text-sm leading-7 text-[#617263] sm:text-base">
+            Prepare structural BOQs, GI/MS pipe schedules, drip irrigation plans, and printable NPR quotations.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <Link
+            href="/master-data"
+            className="inline-flex items-center justify-center rounded-full border border-[#b9cbb9] bg-white/75 px-5 py-3 text-sm font-bold text-[#244b32] transition hover:bg-white"
+          >
+            Material Rates
+          </Link>
+          <Link
+            href="/orders/new"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white shadow-md shadow-[#153d2b]/10 transition hover:-translate-y-0.5 hover:bg-[#287a50]"
+          >
+            <Plus className="h-4 w-4" />
+            New Quotation
+          </Link>
         </div>
       </div>
 
-      {/* Quick Stats */}
+      {/* Serene Metric Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Total Quotations</span>
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
+        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
+            Total Quotations
+          </p>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#153d2b] tabular-nums">
             {stats.totalCount}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Pipeline: {formatNPR(stats.totalValue, { decimals: 0 })}
+          <p className="mt-2 text-xs text-[#617263] tabular-nums">
+            Pipeline {formatNPR(stats.totalValue, { decimals: 0 })}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Approved Contracts</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-800 tabular-nums">
+        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
+            Approved Value
+          </p>
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#287a50] tabular-nums">
             {formatNPR(stats.approvedValue, { decimals: 0 })}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {orders.filter((o) => o.status === "Approved").length} approved order(s)
+          <p className="mt-2 text-xs text-[#617263]">
+            {stats.approvedCount} approved order{stats.approvedCount === 1 ? "" : "s"}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Total Covered Area</span>
-            <Layers className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
-            {stats.totalArea.toLocaleString()} sq.m
+        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
+            Covered Area
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            ≈ {sqmToRopaniAanaString(stats.totalArea)}
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#153d2b] tabular-nums">
+            {stats.totalArea.toLocaleString()} m²
+          </p>
+          <p className="mt-2 text-xs text-[#617263]">
+            {sqmToRopaniAanaString(stats.totalArea)}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <span>Avg Turnkey Rate</span>
-            <TrendingUp className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
-            {formatNPR(stats.avgPerSqm, { decimals: 0 })}/m²
+        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
+            Average Rate
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Weighted avg incl. VAT &amp; drip
+          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#153d2b] tabular-nums">
+            {formatNPR(stats.avgPerSqm, { decimals: 0 })}
+            <span className="text-base font-semibold text-[#617263]">/m²</span>
           </p>
+          <p className="mt-2 text-xs text-[#617263]">Weighted turnkey average</p>
         </div>
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center">
+      {/* Orders Ledger */}
+      <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm shadow-[#153d2b]/[0.03]">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#e5ebe0] px-6 py-5 sm:flex-row sm:items-center">
           <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718073]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by Client Name, 9-digit PAN No., Quote #, or District..."
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 pr-4 text-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              placeholder="Search client, PAN no., quote #, or district..."
+              className="w-full rounded-full border border-[#d6dfd2] bg-[#f6f4ec] py-2.5 pl-11 pr-4 text-sm text-[#153d2b] placeholder:text-[#829084] transition focus:border-[#398052] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -230,10 +229,10 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   statusFilter === st
-                    ? "bg-emerald-800 text-white"
-                    : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
+                    ? "bg-[#153d2b] text-white"
+                    : "bg-[#f6f4ec] text-[#506557] hover:bg-[#e4eddd] hover:text-[#153d2b]"
                 }`}
               >
                 {st}
@@ -242,49 +241,55 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
           </div>
         </div>
 
-        {/* Orders Table */}
         {filteredOrders.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <Sprout className="h-10 w-10 text-emerald-300 mb-3" />
-            <h3 className="text-base font-bold text-slate-900">
-              No greenhouse orders match your filter
+          <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eaf1e6] text-[#398052]">
+              <Sprout className="h-6 w-6" />
+            </span>
+            <h3 className="mt-5 text-lg font-extrabold text-[#153d2b]">
+              No quotations found
             </h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Start a new quotation to auto-generate structural BOQs, blueprints, and AI visuals.
+            <p className="mt-2 max-w-sm text-sm leading-6 text-[#68766a]">
+              {orders.length === 0
+                ? "Create your first greenhouse quotation to calculate pipes, cladding, drip lines, and printable NPR bills."
+                : "Try clearing your search or choosing another status filter."}
             </p>
             <Link
               href="/orders/new"
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#287a50]"
             >
-              <PlusCircle className="h-4 w-4" />
-              Create New Order
+              <Plus className="h-4 w-4" />
+              New Quotation
             </Link>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
                 <tr>
-                  <th className="px-4 py-3">Quote # &amp; Date</th>
-                  <th className="px-4 py-3">Client &amp; PAN No.</th>
-                  <th className="px-4 py-3">Site &amp; Field</th>
-                  <th className="px-4 py-3">Structure Specs</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Grand Total (NPR)</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-6 py-4">Quotation</th>
+                  <th className="px-6 py-4">Client</th>
+                  <th className="px-6 py-4">Location</th>
+                  <th className="px-6 py-4">Specification</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4 text-right">Estimate (NPR)</th>
+                  <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#edf1e9]">
                 {filteredOrders.map((o) => (
-                  <tr key={o.id} className="hover:bg-slate-50/80 transition">
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                  <tr
+                    key={o.id}
+                    className="transition hover:bg-[#f6f4ec]/65"
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <Link
                         href={`/orders/${o.id}`}
-                        className="font-mono text-xs font-bold text-emerald-800 hover:underline"
+                        className="font-mono text-xs font-bold text-[#153d2b] hover:text-[#287a50] hover:underline"
                       >
                         {o.quoteNumber}
                       </Link>
-                      <div className="mt-0.5 text-xs text-slate-500">
+                      <div className="mt-1 text-xs text-[#718073]">
                         {new Date(o.orderDate).toLocaleDateString("en-NP", {
                           year: "numeric",
                           month: "short",
@@ -293,96 +298,75 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="px-6 py-4">
                       <Link
                         href={`/orders/${o.id}`}
-                        className="font-semibold text-slate-900 hover:text-emerald-700"
+                        className="font-bold text-[#153d2b] hover:text-[#287a50]"
                       >
                         {o.clientName}
                       </Link>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span>{o.clientPhone}</span>
-                        {o.clientPanNo && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
-                            PAN: {o.clientPanNo}
-                          </span>
-                        )}
+                      <div className="mt-1 text-xs text-[#718073]">
+                        {o.clientPhone}
+                        {o.clientPanNo ? ` · PAN ${o.clientPanNo}` : ""}
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-1 text-xs font-medium text-slate-800">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-[#20352a]">
                         {o.clientDistrict}
                       </div>
-                      <div className="mt-0.5 text-xs text-slate-500">{o.fieldType}</div>
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-900 ring-1 ring-emerald-200">
-                          {o.lengthM}m × {o.widthM}m ({o.areaSqm} m²)
-                        </span>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                          {o.roofShape === "V" ? "V-Shape" : "Curve"}
-                        </span>
-                        <span className="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800">
-                          {o.pipeMaterialType}
-                        </span>
-                        {o.includeDrip && (
-                          <span
-                            title="Drip Irrigation Included"
-                            className="inline-flex items-center gap-0.5 rounded-md bg-cyan-50 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-800"
-                          >
-                            <Droplets className="h-3 w-3" />
-                            Drip
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
-                        <span>Spacing: ≤ {o.columnSpacingM}m</span>
-                        {o.visualCount > 0 && (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                            <ImageIcon className="h-3 w-3" />
-                            {o.visualCount} visual{o.visualCount > 1 ? "s" : ""}
-                          </span>
-                        )}
+                      <div className="mt-0.5 text-xs text-[#718073]">
+                        {o.fieldType}
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="px-6 py-4">
+                      <div className="font-semibold text-[#153d2b] tabular-nums">
+                        {o.lengthM}m × {o.widthM}m{" "}
+                        <span className="font-normal text-[#617263]">
+                          ({o.areaSqm} m²)
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-xs text-[#718073]">
+                        {o.roofShape === "V" ? "V-Shape" : "Curved Arch"} ·{" "}
+                        {o.pipeMaterialType} · ≤ {o.columnSpacingM}m
+                        {o.includeDrip ? " · Drip" : ""}
+                      </div>
+                    </td>
+
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${
-                          STATUS_BADGE[o.status] ?? STATUS_BADGE.Draft
+                        className={`inline-flex rounded-full border px-3 py-1 text-xs font-bold ${
+                          STATUS_STYLE[o.status] ?? STATUS_STYLE.Draft
                         }`}
                       >
                         {o.status}
                       </span>
                     </td>
 
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="font-bold text-slate-900 tabular-nums">
+                    <td className="px-6 py-4 text-right whitespace-nowrap">
+                      <div className="font-extrabold text-[#153d2b] tabular-nums">
                         {formatNPR(o.grandTotalNPR, { decimals: 0 })}
                       </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
-                        {formatNPR(o.costPerSqmNPR, { decimals: 0 })}/m² •{" "}
-                        {o.vatEnabled ? "incl. 13% VAT" : "Excl. VAT"}
+                      <div className="mt-0.5 text-xs text-[#718073] tabular-nums">
+                        {formatNPR(o.costPerSqmNPR, { decimals: 0 })}/m² ·{" "}
+                        {o.vatEnabled ? "VAT incl." : "Excl. VAT"}
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="px-6 py-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
                         <Link
                           href={`/orders/${o.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf1e6] px-3.5 py-1.5 text-xs font-bold text-[#153d2b] transition hover:bg-[#153d2b] hover:text-white"
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                          Bill &amp; AI
+                          Open
+                          <ArrowRight className="h-3 w-3" />
                         </Link>
                         <Link
                           href={`/orders/${o.id}/edit`}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                          title="Edit Order Specs"
+                          className="rounded-full p-2 text-[#68766a] transition hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          title="Edit specifications"
                         >
                           <Edit3 className="h-4 w-4" />
                         </Link>
@@ -390,8 +374,8 @@ export function OrdersDashboard({ initialOrders, databaseAvailable }: OrdersDash
                           type="button"
                           disabled={deletingId === o.id}
                           onClick={() => handleDelete(o)}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-                          title="Delete Order"
+                          className="rounded-full p-2 text-[#718073] transition hover:bg-[#fdf2f0] hover:text-[#991b1b] disabled:opacity-40"
+                          title="Delete quotation"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

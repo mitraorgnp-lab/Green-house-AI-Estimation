@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getMasterCatalog } from "@/lib/master-data";
 import { prisma } from "@/lib/prisma";
 import { OrderWizardForm } from "@/components/OrderWizardForm";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
 import type { GreenhouseOrderFormValues } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -75,11 +76,13 @@ export default async function EditOrderPage(props: {
   };
 
   return (
-    <OrderWizardForm
-      catalog={catalog}
-      mode="edit"
-      orderId={order.id}
-      initialValues={initialValues}
-    />
+    <WorkspaceShell>
+      <OrderWizardForm
+        catalog={catalog}
+        mode="edit"
+        orderId={order.id}
+        initialValues={initialValues}
+      />
+    </WorkspaceShell>
   );
 }

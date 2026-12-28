@@ -323,43 +323,43 @@ export function generateParametricArchitecturalRenderSvg(
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700">
   <defs>
     <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0ea5e9"/>
-      <stop offset="55%" stop-color="#bae6fd"/>
-      <stop offset="100%" stop-color="#ecfdf5"/>
+      <stop offset="0%" stop-color="#dcebd7"/>
+      <stop offset="55%" stop-color="#edf2e4"/>
+      <stop offset="100%" stop-color="#f6f4ec"/>
     </linearGradient>
     <linearGradient id="mtnGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#475569"/>
-      <stop offset="100%" stop-color="#94a3b8"/>
+      <stop offset="0%" stop-color="#6c8b74"/>
+      <stop offset="100%" stop-color="#a9c2ad"/>
     </linearGradient>
     <linearGradient id="hillGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#4ade80"/>
-      <stop offset="45%" stop-color="#16a34a"/>
-      <stop offset="100%" stop-color="#14532d"/>
+      <stop offset="0%" stop-color="#8ab382"/>
+      <stop offset="45%" stop-color="#5d8c61"/>
+      <stop offset="100%" stop-color="#355e41"/>
     </linearGradient>
     <linearGradient id="plainGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#86efac"/>
-      <stop offset="50%" stop-color="#22c55e"/>
-      <stop offset="100%" stop-color="#15803d"/>
+      <stop offset="0%" stop-color="#a9c79c"/>
+      <stop offset="50%" stop-color="#739d70"/>
+      <stop offset="100%" stop-color="#4e8059"/>
     </linearGradient>
     <linearGradient id="polyFilmGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
-      <stop offset="50%" stop-color="#e0f2fe" stop-opacity="0.58"/>
-      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.78"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.90"/>
+      <stop offset="50%" stop-color="#e8f1e5" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#b7d4bc" stop-opacity="0.72"/>
     </linearGradient>
     <pattern id="meshPattern" width="6" height="6" patternUnits="userSpaceOnUse">
       <path d="M 6 0 L 0 0 0 6" fill="none" stroke="#ffffff" stroke-width="0.65" opacity="0.55"/>
     </pattern>
   </defs>
 
-  <!-- Sky & Sunlight -->
+  <!-- Warm Botanical Sky & Sun -->
   <rect width="1200" height="700" fill="url(#skyGrad)"/>
-  <circle cx="1020" cy="105" r="46" fill="#fef08a" opacity="0.92"/>
-  <circle cx="1020" cy="105" r="76" fill="#fef9c3" opacity="0.32"/>
+  <circle cx="1020" cy="105" r="46" fill="#f3d99a" opacity="0.9"/>
+  <circle cx="1020" cy="105" r="76" fill="#f3d99a" opacity="0.28"/>
 
   ${backdropMountains}
 
   <!-- Ground Pad -->
-  <polygon points="${padPts}" fill="#d6d3d1" stroke="#78716c" stroke-width="2"/>
+  <polygon points="${padPts}" fill="#e6e1d3" stroke="#9b9586" stroke-width="2"/>
 
   <!-- Interior Crop Beds & Drip Laterals -->
   ${bedsSvg.join("\n  ")}
@@ -371,29 +371,29 @@ export function generateParametricArchitecturalRenderSvg(
   ${roofPanelsSvg.join("\n  ")}
 
   <!-- Sidewall Apron & Insect/Shade Mesh (जाली) -->
-  <polygon points="${sideApronPoly}" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" opacity="0.88"/>
-  <polygon points="${sideMeshPoly}" fill="${meshFill}" stroke="#94a3b8" stroke-width="1.2"/>
+  <polygon points="${sideApronPoly}" fill="#f1efe7" stroke="#728274" stroke-width="1.2" opacity="0.9"/>
+  <polygon points="${sideMeshPoly}" fill="${meshFill}" stroke="#8aab8d" stroke-width="1.2"/>
   <polygon points="${sideMeshPoly}" fill="url(#meshPattern)"/>
 
   <!-- Entry Vestibule Door -->
-  <polygon points="${doorPoly}" fill="rgba(224, 242, 254, 0.65)" stroke="${steelStroke}" stroke-width="2.5"/>
+  <polygon points="${doorPoly}" fill="rgba(232, 241, 229, 0.72)" stroke="${steelStroke}" stroke-width="2.5"/>
 
-  <!-- Engineering Spec Title Overlay -->
-  <rect x="28" y="24" width="465" height="92" rx="12" fill="rgba(15, 23, 42, 0.78)"/>
-  <text x="46" y="54" fill="#34d399" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" letter-spacing="1.2">
-    ARCHITECTURAL CONCEPT RENDER • ${escapeXml(spec.quoteNumber)}
+  <!-- Editorial Spec Title Overlay -->
+  <rect x="28" y="24" width="480" height="92" rx="16" fill="rgba(21, 61, 43, 0.90)"/>
+  <text x="48" y="54" fill="#d7edc9" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4">
+    AAGAMI CONCEPT RENDER · ${escapeXml(spec.quoteNumber)}
   </text>
-  <text x="46" y="79" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="700">
-    ${spec.lengthM}m × ${spec.widthM}m (${spec.areaSqm} sq.m) • ${spec.roofShape === "V" ? "V-Shape Gable" : "Curved Arch"}
+  <text x="48" y="79" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="700">
+    ${spec.lengthM}m × ${spec.widthM}m (${spec.areaSqm} sq.m) · ${spec.roofShape === "V" ? "V-Shape Gable" : "Curved Arch"}
   </text>
-  <text x="46" y="102" fill="#cbd5e1" font-family="system-ui, -apple-system, sans-serif" font-size="12.5">
-    ${escapeXml(spec.pipeMaterialType)} @ ${spec.columnSpacingM}m bays • ${escapeXml(spec.fieldType)} • ${escapeXml(spec.clientDistrict)}, Nepal
+  <text x="48" y="102" fill="#c2d2c3" font-family="system-ui, -apple-system, sans-serif" font-size="12.5">
+    ${escapeXml(spec.pipeMaterialType)} @ ${spec.columnSpacingM}m bays · ${escapeXml(spec.fieldType)} · ${escapeXml(spec.clientDistrict)}, Nepal
   </text>
 
   <!-- Bottom Legend Pill -->
-  <rect x="28" y="642" width="1144" height="36" rx="8" fill="rgba(15, 23, 42, 0.74)"/>
-  <text x="48" y="665" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="500">
-    Roof: ${escapeXml(spec.polymerName)}   |   Sidewall: ${escapeXml(spec.meshName)}   |   Drip: ${spec.includeDrip ? `${spec.numDripBeds} Beds × ${spec.dripLinesPerBed} Laterals` : "Not Included"}   |   Gutter ${spec.gutterHeightM}m / Ridge ${spec.ridgeHeightM}m
+  <rect x="28" y="642" width="1144" height="36" rx="10" fill="rgba(21, 61, 43, 0.86)"/>
+  <text x="48" y="665" fill="#e4eddd" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="500">
+    Roof: ${escapeXml(spec.polymerName)}   ·   Sidewall: ${escapeXml(spec.meshName)}   ·   Drip: ${spec.includeDrip ? `${spec.numDripBeds} Beds × ${spec.dripLinesPerBed} Laterals` : "Not Included"}   ·   Gutter ${spec.gutterHeightM}m / Ridge ${spec.ridgeHeightM}m
   </text>
 </svg>`;
 

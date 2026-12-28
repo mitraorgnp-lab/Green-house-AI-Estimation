@@ -1,14 +1,40 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --aagami-canvas: #f6f4ec;
+    --aagami-surface: #fcfbf7;
+    --aagami-sage: #f1f5ed;
+    --aagami-sage-strong: #e4eddd;
+    --aagami-border: #dce4d8;
+    --aagami-border-strong: #c4d2c0;
+    --aagami-forest: #153d2b;
+    --aagami-forest-hover: #287a50;
+    --aagami-green: #398052;
+    --aagami-mint: #d7edc9;
+    --aagami-ink: #20352a;
+    --aagami-muted: #617263;
+  }
+
+  html {
+    background-color: #f6f4ec;
+    color: #20352a;
+  }
+
   body {
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #f6f4ec;
+    color: #20352a;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  input,
+  select,
+  textarea {
+    color: #153d2b;
   }
 }
 
@@ -22,7 +48,7 @@
   html,
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #153d2b !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     font-size: 11px !important;
@@ -43,6 +69,7 @@
     padding: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
+    background: #ffffff !important;
   }
 
   .print-avoid-break {

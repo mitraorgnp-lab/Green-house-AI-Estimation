@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { OrdersDashboard } from "@/components/OrdersDashboard";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +33,17 @@ export default async function WorkspacePage() {
       costPerSqmNPR: o.costPerSqmNPR,
       visualCount: o._count.visuals,
     }));
-    return <OrdersDashboard initialOrders={serialized} databaseAvailable />;
+    return (
+      <WorkspaceShell>
+        <OrdersDashboard initialOrders={serialized} databaseAvailable />
+      </WorkspaceShell>
+    );
   } catch (error) {
     console.error("Dashboard database connection unavailable:", error);
-    return <OrdersDashboard initialOrders={[]} databaseAvailable={false} />;
+    return (
+      <WorkspaceShell>
+        <OrdersDashboard initialOrders={[]} databaseAvailable={false} />
+      </WorkspaceShell>
+    );
   }
 }
