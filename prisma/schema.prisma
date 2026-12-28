@@ -315,6 +315,7 @@ model AuthorizedDevice {
   userId     String
   user       UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
   deviceName String
+  slot       Int      @unique
   lastSeenAt DateTime @default(now())
   revokedAt  DateTime?
   createdAt  DateTime @default(now())
