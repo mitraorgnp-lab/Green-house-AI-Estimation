@@ -9,19 +9,17 @@ import {
 } from "lucide-react";
 
 const photos = {
-  hero: "https://visitemywebsite.com/uploads/vcards/gallery/9425/aa-r1.jpg",
-  terraces: "https://images.unsplash.com/photo-1754976645463-df5faa0a385a?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=2200",
-  greenhouse: "https://visitemywebsite.com/uploads/vcards/gallery/9426/aa-r2.jpg",
-  nursery: "https://visitemywebsite.com/uploads/vcards/gallery/9428/aa-r4.jpg",
-  drip: "https://visitemywebsite.com/uploads/vcards/gallery/9429/aa-r5.jpg",
-  shade: "https://visitemywebsite.com/uploads/vcards/gallery/9430/aa-r6.jpg",
-  frame: "https://visitemywebsite.com/uploads/vcards/gallery/9427/aa-r3.jpg",
+  hero: "https://images.unsplash.com/photo-1793622325445-29c75b25248e?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2400",
+  tunnel: "https://images.unsplash.com/photo-1794645698982-d745155afb88?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=2000",
+  farmer: "https://images.unsplash.com/photo-1761839257946-4616bcfafec7?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1800",
+  interior: "https://images.unsplash.com/photo-1781371002846-cf105a5c678b?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1800",
+  nursery: "https://images.unsplash.com/photo-1768435581673-d6e443af9ed6?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1800",
 };
 
 const copy = {
   en: {
     nav: ["About", "Services", "Shop", "Learn", "Projects", "Contact"],
-    brandLine: "Growing solutions for Nepal", builtLocal: "Built for local conditions", heroCaption: "Protected growing, planned well.", visit: "Visit or get in touch", scrollCue: "Scroll to explore", discuss: "Discuss this service", aboutPoints: ["Greenhouse planning", "Materials & installation", "Irrigation setup", "Farm-side guidance"], galleryNote: "Some company-site images are illustrative; gallery visuals are shown as references.", galleryCredit: "Hill landscape: Sushanta Rokka / Unsplash", footerLinks: ["About", "Services", "Projects", "Contact"],
+    brandLine: "Growing solutions for Nepal", builtLocal: "Built for local conditions", heroCaption: "Protected growing, planned well.", visit: "Visit or get in touch", scrollCue: "Scroll to explore", discuss: "Discuss this service", aboutPoints: ["Greenhouse planning", "Materials & installation", "Irrigation setup", "Farm-side guidance"], galleryNote: "Greenhouse reference photos; they do not represent Aagami installations.", galleryCredit: "Photo credits:", footerLinks: ["About", "Services", "Projects", "Contact"],
     eyebrow: "AGRICULTURE, MADE MORE RESILIENT",
     hero: "Grow better, whatever the weather.",
     intro: "Thoughtful greenhouse structures, irrigation and growing supplies for farms across Nepal.",
@@ -55,7 +53,7 @@ const copy = {
   },
   ne: {
     nav: ["हाम्रो बारेमा", "सेवाहरू", "पसल", "ज्ञान", "परियोजनाहरू", "सम्पर्क"],
-    brandLine: "नेपालका लागि खेती समाधान", builtLocal: "स्थानीय अवस्थालाई ध्यानमा राखेर", heroCaption: "योजना मिलेको संरक्षित खेती।", visit: "भेट्नुहोस् वा सम्पर्क गर्नुहोस्", scrollCue: "तल हेर्नुहोस्", discuss: "यो सेवाबारे सोध्नुहोस्", aboutPoints: ["हरितगृह योजना", "सामग्री र जडान", "सिँचाइ प्रणाली", "खेतमै प्राविधिक सहयोग"], galleryNote: "केही तस्बिर उदाहरणका लागि हुन्; ग्यालरीका दृश्य सन्दर्भका रूपमा राखिएका छन्।", galleryCredit: "पहाडी दृश्य: Sushanta Rokka / Unsplash", footerLinks: ["हाम्रो बारेमा", "सेवाहरू", "परियोजना", "सम्पर्क"],
+    brandLine: "नेपालका लागि खेती समाधान", builtLocal: "स्थानीय अवस्थालाई ध्यानमा राखेर", heroCaption: "योजना मिलेको संरक्षित खेती।", visit: "भेट्नुहोस् वा सम्पर्क गर्नुहोस्", scrollCue: "तल हेर्नुहोस्", discuss: "यो सेवाबारे सोध्नुहोस्", aboutPoints: ["हरितगृह योजना", "सामग्री र जडान", "सिँचाइ प्रणाली", "खेतमै प्राविधिक सहयोग"], galleryNote: "यी हरितगृहका सन्दर्भ तस्बिर हुन्; आगामीका जडान भएका परियोजना होइनन्।", galleryCredit: "फोटो श्रेय:", footerLinks: ["हाम्रो बारेमा", "सेवाहरू", "परियोजना", "सम्पर्क"],
     eyebrow: "मौसमअनुकूल कृषि प्रविधि",
     hero: "मौसम जस्तोसुकै होस्, राम्रो उत्पादन।",
     intro: "नेपालभरका किसानका लागि उपयोगी हरितगृह, सिँचाइ र खेती सामग्री।",
@@ -92,7 +90,7 @@ const copy = {
 const services = [
   { icon: Sprout, title: "Greenhouse & polyhouse", ne: "हरितगृह तथा पोलिहाउस", text: "Site-aware greenhouse, polyhouse and net-house planning and construction.", textNe: "ठाउँअनुसार हरितगृह, पोलिहाउस र नेटहाउस योजना तथा निर्माण।", image: photos.greenhouse },
   { icon: Droplets, title: "Drip irrigation", ne: "थोपा सिँचाइ", text: "Water delivery systems designed to support efficient, consistent crop care.", textNe: "बालीलाई नियमित पानी दिन मिल्ने सिँचाइ प्रणालीको योजना र जडान।", image: photos.drip },
-  { icon: Fan, title: "Sprinkler & fogger", ne: "स्प्रिंकलर तथा फगर", text: "Cooling, humidity and watering systems for greenhouse and open-field use.", textNe: "हरितगृह तथा खुला खेतका लागि चिस्यान, तापक्रम र सिँचाइ प्रणाली।", image: "https://visitemywebsite.com/uploads/vcards/gallery/9420/aa-pgh.jpg" },
+  { icon: Fan, title: "Sprinkler & fogger", ne: "स्प्रिंकलर तथा फगर", text: "Cooling, humidity and watering systems for greenhouse and open-field use.", textNe: "हरितगृह तथा खुला खेतका लागि चिस्यान, तापक्रम र सिँचाइ प्रणाली।", image: photos.interior },
 ];
 
 const products = [
@@ -177,7 +175,7 @@ export function PublicWebsite() {
 
       <main>
         <section id="home" className="public-reveal relative isolate overflow-hidden bg-[#e9eddf]">
-          <div className="absolute inset-0 -z-10"><img src={photos.terraces} alt="" className="public-hero-drift h-full w-full object-cover object-center opacity-[.58]" /><div className="absolute inset-0 bg-gradient-to-r from-[#f8f7f1]/92 via-[#f8f7f1]/65 to-[#f8f7f1]/15" /></div>
+          <div className="absolute inset-0 -z-10"><img src={photos.hero} alt="" className="public-hero-drift h-full w-full object-cover object-center opacity-[.58]" /><div className="absolute inset-0 bg-gradient-to-r from-[#f8f7f1]/92 via-[#f8f7f1]/65 to-[#f8f7f1]/15" /></div>
           <div className="mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-[1.02fr_.98fr] lg:px-8 lg:py-20">
             <div className="max-w-2xl">
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#28583c]/15 bg-white/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#376244]"><Sun size={15} />{t.eyebrow}</div>
@@ -192,7 +190,7 @@ export function PublicWebsite() {
             <div className="relative mx-auto w-full max-w-[520px]">
               <div className="absolute -right-4 -top-4 h-36 w-36 rounded-full bg-[#d8a46e]/35 blur-2xl" />
               <div className="relative overflow-hidden rounded-[34px] border-[7px] border-white/80 shadow-[0_30px_80px_rgba(29,58,37,.18)]">
-                <img src={photos.greenhouse} alt="Greenhouse structure supplied by Aagami Agriculture" className="h-[420px] w-full object-cover sm:h-[500px]" />
+                <img src={photos.farmer} alt="Grower caring for plants inside a greenhouse" className="h-[420px] w-full object-cover sm:h-[500px]" />
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-2xl bg-[#fffdf5]/95 p-4 shadow-lg backdrop-blur">
                   <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718167]">Aagami Agriculture</p><p className="mt-1 text-sm font-semibold">{t.heroCaption}</p></div>
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-[#dce9c7]"><Leaf size={20} /></span>
@@ -207,7 +205,7 @@ export function PublicWebsite() {
         <section id="about" className="public-reveal mx-auto grid max-w-7xl gap-12 px-5 py-24 md:grid-cols-[.8fr_1.2fr] md:items-center lg:px-8 lg:py-32">
           <div className="relative">
             <div className="absolute -left-5 -top-5 h-24 w-24 rounded-full border border-[#d9754b]/35" />
-            <img src={photos.nursery} alt="Nursery growing setup" className="relative h-[390px] w-full rounded-[30px] object-cover shadow-xl" />
+            <img src={photos.interior} alt="Greenhouse interior with growing plants" className="relative h-[390px] w-full rounded-[30px] object-cover shadow-xl" />
             <div className="absolute -bottom-5 right-4 rounded-2xl bg-white px-5 py-4 shadow-lg"><p className="text-xs font-bold uppercase tracking-widest text-[#d9754b]">Pokhara · Nepal</p><p className="mt-1 text-sm font-semibold">Here to help you grow</p></div>
           </div>
           <div className="max-w-2xl">
@@ -249,7 +247,7 @@ export function PublicWebsite() {
             <div className="mt-12 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {gallery.map(([src, en, ne], i) => <figure key={src} className={`public-reveal group relative overflow-hidden rounded-[24px] ${i === 0 ? "sm:row-span-2 sm:h-[456px]" : ""}`}><img src={src} alt={lang === "ne" ? ne : en} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#102b1e]/75 via-transparent to-transparent" /><figcaption className="absolute bottom-0 left-0 right-0 p-5 text-sm font-semibold text-white">{lang === "ne" ? ne : en}<span className="mt-1 block text-[10px] font-medium text-white/70">{lang === "ne" ? "तस्बिर सन्दर्भ · आगामी एग्रीकल्चर" : "Reference image · Aagami Agriculture"}</span></figcaption></figure>)}
             </div>
-            <p className="mt-4 text-xs leading-6 text-[#777d70]">{t.galleryNote} {t.galleryCredit} · <a className="underline" href="https://unsplash.com/photos/lush-green-rice-terraces-on-a-hillside-xYVnQ5xdWVE" target="_blank" rel="noreferrer">Unsplash</a>.</p>
+            <p className="mt-4 text-xs leading-6 text-[#777d70]">{t.galleryNote} {t.galleryCredit} <a className="underline" href="https://unsplash.com/photos/greenhouse-with-rows-of-vegetable-plants-nBfNk71Nkg4" target="_blank" rel="noreferrer">Love Kellerman Taylor</a>, <a className="underline" href="https://unsplash.com/photos/rows-of-green-plants-growing-in-a-greenhouse-tunnel-IKPXRGzKzoU" target="_blank" rel="noreferrer">Bernd Dittrich</a>, <a className="underline" href="https://unsplash.com/photos/man-tending-plants-inside-a-greenhouse-9cmbLTARQMA" target="_blank" rel="noreferrer">Land O’Lakes</a>, <a className="underline" href="https://unsplash.com/photos/long-greenhouse-interior-with-rows-of-tables-and-plant-trays-0QirM3yJF0s" target="_blank" rel="noreferrer">Daniel Miksha</a>, <a className="underline" href="https://unsplash.com/photos/greenhouse-interior-with-plants-on-shelves-and-windows-XLrtSQ4OEPE" target="_blank" rel="noreferrer">Kristen McConville</a> · Unsplash.</p>
           </div>
         </section>
 
