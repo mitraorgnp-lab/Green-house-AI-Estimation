@@ -20,7 +20,7 @@ const photo = {
   film: "https://images.unsplash.com/photo-1794645698982-d745155afb88?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
   net: "https://images.unsplash.com/photo-1767416171650-4bff1da861fe?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
   drip: "https://images.unsplash.com/photo-1567497063796-7952e455a2a6?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600",
-  filter: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Fertigation.jpg/1600px-Fertigation.jpg",
+  filter: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Fertigation.jpg/1280px-Fertigation.jpg",
   nursery: "https://images.unsplash.com/photo-1781371002846-cf105a5c678b?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
   fogger: "https://images.unsplash.com/photo-1793622325445-29c75b25248e?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1400",
 };
