@@ -492,35 +492,15 @@ export function AgentEstimationStudio({
         <div className="no-print grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* LEFT COLUMN: Field Agent Inputs */}
           <div className="lg:col-span-7 space-y-6">
-            {/* 01 · LOCATION, CUSTOMER, AREA & DAMS */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-6">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e5ebe0] pb-4">
+            <section id="customer" className="ae-section">
+              <SectionHeading icon={UserRound}>Customer &amp; Site Details</SectionHeading>
+              <div className="ae-customer-grid">
                 <div>
-                  <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                    01 · Site, Area &amp; Dams
-                  </span>
-                  <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                    Location, Size &amp; Dam Layout (ड्याङ)
-                  </h2>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[100, 200, 300, 500].map((sqm) => (
-                    <button
-                      key={sqm}
-                      type="button"
-                      onClick={() => applyAreaPreset(sqm)}
-                      className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3.5 py-1 text-xs font-bold text-[#153d2b] hover:bg-[#e4eddd]"
-                    >
-                      {sqm} m²
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>Customer / Farm Name (for Bill)</label>
+                  <label className={labelCls} htmlFor="customerName">
+                    Customer / Farm Name <span>(for Bill)</span>
+                  </label>
                   <input
+                    id="customerName"
                     type="text"
                     placeholder="e.g. Gandaki Krishi Farm"
                     value={customerName}
@@ -529,8 +509,11 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Customer PAN No. (Optional · 9 Digits)</label>
+                  <label className={labelCls} htmlFor="customerPan">
+                    Customer PAN No. <span>(Optional · 9 Digits)</span>
+                  </label>
                   <input
+                    id="customerPan"
                     type="text"
                     inputMode="numeric"
                     maxLength={9}
@@ -539,12 +522,15 @@ export function AgentEstimationStudio({
                     onChange={(e) =>
                       setCustomerPan(e.target.value.replace(/\D/g, "").slice(0, 9))
                     }
-                    className={`${inputCls} font-mono`}
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Customer Phone (Optional)</label>
+                  <label className={labelCls} htmlFor="customerPhone">
+                    Customer Phone <span>(Optional)</span>
+                  </label>
                   <input
+                    id="customerPhone"
                     type="text"
                     placeholder="e.g. 98560-XXXXX"
                     value={customerPhone}
@@ -553,8 +539,11 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>District (All 77 Nepal Districts)</label>
+                  <label className={labelCls} htmlFor="location">
+                    District <span>(All 77 Nepal Districts)</span>
+                  </label>
                   <select
+                    id="location"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className={inputCls}
@@ -566,11 +555,12 @@ export function AgentEstimationStudio({
                     ))}
                   </select>
                 </div>
-                <div className="sm:col-span-2">
-                  <label className={labelCls}>
-                    Municipality / Ward / Tole (Write in text)
+                <div className="ae-locality">
+                  <label className={labelCls} htmlFor="siteLocality">
+                    Municipality / Ward / Tole <span>(Write in text)</span>
                   </label>
                   <input
+                    id="siteLocality"
                     type="text"
                     placeholder="e.g. Pokhara-17, Birauta Tole / Gaupalika-04"
                     value={siteLocality}
@@ -579,7 +569,18 @@ export function AgentEstimationStudio({
                   />
                 </div>
               </div>
+            </section>
 
+            <section id="dimensions" className="ae-section">
+              <SectionHeading icon={Ruler}>Location, Size &amp; Dam Layout (ड्याङ)</SectionHeading>
+              <div className="ae-presets">
+                <span>Area presets</span>
+                {[100, 200, 300, 500].map((sqm) => (
+                  <button key={sqm} type="button" onClick={() => applyAreaPreset(sqm)}>
+                    {sqm} m²
+                  </button>
+                ))}
+              </div>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div>
                   <label className={labelCls}>Length (m)</label>

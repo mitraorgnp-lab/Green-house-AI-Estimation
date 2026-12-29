@@ -146,6 +146,9 @@ body:has(.agent-studio) {
 .ae-field::placeholder { color: #758178; }
 .ae-field:hover { border-color: #94b59f; }
 .agent-studio .ae-field:focus { border-color: #168246; box-shadow: 0 0 0 3px #16a34a1d; outline: none; }
+.ae-presets { display: grid; align-items: center; grid-template-columns: auto repeat(4,minmax(0,1fr)); gap: 9px; }
+.ae-presets > span { margin: 0 6px 0 0; }
+.ae-presets button { padding: 6px 2px; min-height: 36px; color: var(--forest); background: #f7faf7; }
 @media print {
   .agent-studio { padding: 0; font-size: inherit; }
 }
