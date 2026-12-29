@@ -27,3 +27,53 @@ body:has(.agent-studio) {
   color: var(--ink);
   font-family: Inter, "Noto Sans Devanagari", sans-serif;
 }
+@media screen {
+  .print-container:has(.agent-studio) { background: var(--canvas); color: var(--ink); }
+  body:has(.agent-studio) > header {
+    background: white;
+    border-color: var(--line);
+    backdrop-filter: none;
+  }
+  body:has(.agent-studio) > header > div,
+  .print-container:has(> .agent-studio) {
+    max-width: 1850px;
+    min-height: 68px;
+    padding: 0 var(--gutter);
+  }
+  body:has(.agent-studio) > header > div > a > span:first-child {
+    background: var(--forest);
+    color: white;
+    border-radius: 11px;
+    width: 40px;
+    height: 40px;
+  }
+  body:has(.agent-studio) > header > div > a span span:first-child { font-size: 15px; letter-spacing: .035em; }
+  body:has(.agent-studio) > header > div > a span span + span { color: var(--muted); font-size: 12px; font-weight: 450; }
+  body:has(.agent-studio) > header nav a {
+    border: none;
+    box-shadow: none;
+    font-size: 13px;
+    font-weight: 550;
+    color: #47574e;
+    background: transparent;
+    border-radius: 8px;
+    padding: 10px 15px;
+  }
+  body:has(.agent-studio) > header nav a svg { color: currentColor; }
+  body:has(.agent-studio) > header nav a:is(:hover,[href="/agent-estimation"]) {
+    background: #e7f6ec;
+    color: var(--forest);
+  }
+  .print-container:has(> .agent-studio) + a {
+    width: 44px;
+    height: 44px;
+    bottom: 14px;
+    right: 12px;
+  }
+}
+.agent-studio { font-size: 14px; line-height: 1.5; padding-bottom: 72px; }
+.agent-studio button, .agent-studio select { cursor: pointer; }
+.agent-studio :is(button,a,input,select,textarea) { transition: color .16s, background-color .16s, border-color .16s, box-shadow .16s; }
+.agent-studio :focus-visible { outline: 3px solid #198147; outline-offset: 3px; }
+.agent-studio svg { flex-shrink: 0; stroke-width: 1.85; }
+.agent-studio :where([id]) { scroll-margin-top: var(--offset); }
