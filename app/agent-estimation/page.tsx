@@ -4,6 +4,7 @@ import { AgentEstimationStudio } from "@/components/AgentEstimationStudio";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import "./estimation.css";
 import "./options.css";
+import "./viewer.css";
 
 export const dynamic = "force-dynamic";
 

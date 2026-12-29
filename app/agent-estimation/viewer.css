@@ -1,0 +1,22 @@
+.ae-review { container: review / inline-size; }
+.ae-preview, .ae-ledger { overflow: hidden; font-variant-numeric: tabular-nums; }
+.ae-tabs, .ae-tabs button, .ae-model-tools, .ae-cameras, .ae-model-tools button,
+.ae-total, .ae-site, .ae-line, .ae-ledger-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ae-tabs { gap: 0; padding: 0 10px; }
+.ae-tabs button {
+  flex: 1;
+  min-height: 56px;
+  border-bottom: 3px solid transparent;
+  padding: 7px 1px;
+  justify-content: center;
+  color: #54645d;
+  font-size: 13px;
+  font-weight: 580;
+}
+.ae-tabs button[aria-pressed=true] { color: var(--forest); border-color: var(--emerald); }
+.ae-tabs button:hover, .ae-model-tools button:hover { background: #eff8f2; }
+.ae-photos { padding: 14px; }

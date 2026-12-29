@@ -1313,29 +1313,13 @@ export function AgentEstimationStudio({
 
           {/* RIGHT COLUMN: Realistic 3D View / Real Photo + Total Installation Ledger */}
           <aside className="lg:col-span-5 lg:sticky lg:top-[92px] space-y-6">
-            <div className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/95 p-5 shadow-sm space-y-4">
-              <div className="flex items-center gap-1.5 rounded-full border border-[#dce4d8] bg-[#f6f4ec] p-1">
-                <button
-                  type="button"
-                  onClick={() => setVisualTab("3d")}
-                  className={`flex-1 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                    visualTab === "3d"
-                      ? "bg-[#153d2b] text-white"
-                      : "text-[#506557] hover:text-[#153d2b]"
-                  }`}
-                >
-                  Live 3D Structural Model
+            <div className="ae-preview" id="preview">
+              <div className="ae-tabs">
+                <button type="button" onClick={() => setVisualTab("3d")} aria-pressed={visualTab === "3d"}>
+                  <Box size={17} /> Live 3D Structural Model
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setVisualTab("photo")}
-                  className={`flex-1 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                    visualTab === "photo"
-                      ? "bg-[#153d2b] text-white"
-                      : "text-[#506557] hover:text-[#153d2b]"
-                  }`}
-                >
-                  Real Reference Photos
+                <button type="button" onClick={() => setVisualTab("photo")} aria-pressed={visualTab === "photo"}>
+                  <Images size={17} /> Real Reference Photos
                 </button>
               </div>
 
@@ -1355,7 +1339,7 @@ export function AgentEstimationStudio({
                   onSnapshotReady={setCaptured3DSnapshot}
                 />
               ) : (
-                <div className="space-y-3">
+                <div className="ae-photos space-y-3">
                   <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
                     <img
                       src={
