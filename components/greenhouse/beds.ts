@@ -31,6 +31,7 @@ export function buildBeds(m: Layout) {
     layer.place(end, earth, [x, 0, m.bedLength/2]);
     layer.place(end, earth, [x, 0, -m.bedLength/2], [1,1,1], [0, Math.PI, 0]);
     shade([x, 0.004, 0], m.bedWidth + 0.48, m.bedLength + 0.4);
+    shade([x, bedTop + 0.003, 0], m.bedWidth * 0.67, m.bedLength);
   }
   return layer.finish();
 }

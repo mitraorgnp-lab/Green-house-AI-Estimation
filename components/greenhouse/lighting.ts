@@ -29,7 +29,7 @@ function sky(layer: Layer) {
 export function createLighting(scene: THREE.Scene, mobile: boolean) {
   const layer = new Layer();
   scene.environment = sky(layer);
-  const ground = mineral(layer, "#ded6c1", 23, 5);
+  const ground = mineral(layer, "#c0bdae", 16, 5);
   ground.userData.castShadow = false;
   ground.map!.repeat.set(200,200);
   layer.place(layer.panel, ground, [0,-0.027,0], [1000,1000,1], [-Math.PI/2,0,0]);
@@ -46,7 +46,7 @@ export function createLighting(scene: THREE.Scene, mobile: boolean) {
   const fill = new THREE.DirectionalLight(0xc6e1ff);
   fill.position.set(-3,4,-6);
   scene.add(hemisphere,sun,fill);
-  const day = new THREE.Color("#eff2ed");
+  const day = new THREE.Color("#e4eced");
   const evening = new THREE.Color("#263951");
   const sunlight = new THREE.Color("#fff1d6");
   const sunset = new THREE.Color("#f9ad82");
@@ -80,11 +80,11 @@ export function createLighting(scene: THREE.Scene, mobile: boolean) {
     haze.near = distance + size * 0.55;
     haze.far = haze.near + Math.max(10, size * 0.85);
     sun.color.copy(sunlight).lerp(sunset, t);
-    sun.intensity = 2.25 - t*2.03;
-    hemisphere.intensity = 1.14 - t*0.9;
-    fill.intensity = 0.58 - 0.26*t;
-    scene.environmentIntensity = 0.66 - t*0.56;
-    lamps.forEach(light => { light.intensity = 16*t; });
+    sun.intensity = 2.05 - t*1.93;
+    hemisphere.intensity = 1.14 - t*0.93;
+    fill.intensity = 0.56 - 0.13*t;
+    scene.environmentIntensity = 0.56 - t*0.4;
+    lamps.forEach(light => { light.intensity = 30*t; });
   }
 
   return { fit, illuminate, dispose() {
