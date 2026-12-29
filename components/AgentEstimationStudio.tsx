@@ -1399,7 +1399,9 @@ export function AgentEstimationStudio({
                   lengthM={lengthM}
                   widthM={widthM}
                   gutterHeightM={gutterHeightM}
-                  ridgeHeightM={result.effectiveRidgeHeightM}
+                  pipes={catalog.pipes}
+                  sensors={catalog.sensors}
+                  sidewallNetHeightM={sidewallNetHeightM}
                   pipeMaterialType={pipeMaterialType}
                   includeIrrigation={includeIrrigation}
                   dripLinesPerDam={dripLinesPerDam}
