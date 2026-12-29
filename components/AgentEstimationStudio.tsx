@@ -3,15 +3,37 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Box,
   Check,
+  ChevronRight,
   ClipboardList,
+  Cog,
+  Cpu,
+  Droplet,
+  Droplets as IrrigationIcon,
   FileText,
+  FlaskConical,
+  Grid2X2 as NetIcon,
+  Images,
+  LandPlot,
+  Leaf,
+  MapPin,
   Minus,
   Plus,
   Printer,
+  RadioTower as EquipmentIcon,
+  ReceiptText as CostsIcon,
   RotateCcw,
+  Ruler,
   Settings2,
   SlidersHorizontal,
+  Sprout as SoilIcon,
+  Sun as LightIcon,
+  Thermometer,
+  UserRound,
+  Warehouse as RoofIcon,
+  Wind as AirIcon,
+  type LucideIcon,
 } from "lucide-react";
 import {
   calculateAgentEstimation,
@@ -289,84 +311,30 @@ export function AgentEstimationStudio({
     "Sunday to Friday, 7 am to 8 pm · Closed on Saturday";
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Header */}
-      <div className="no-print flex flex-col justify-between gap-5 border-b border-[#dce4d8] pb-7 lg:flex-row lg:items-end">
-        <div className="max-w-2xl">
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#5c785e]">
-            Field Agent Estimator
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#153d2b] sm:text-4xl">
-            Agent Greenhouse Estimation
-          </h1>
-          <p className="mt-2.5 text-base leading-7 text-[#526356]">
-            Enter site size to auto-calculate dams (ड्याङ), steel pipes, M15 मसला piers, polymer cover (GSM/micron), jali, sensors, lumpsum, and print an official Aagami paper bill.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#c7d3c4] bg-white p-1 sm:inline-flex sm:rounded-full">
-            <button
-              type="button"
-              onClick={() => setViewMode("estimator")}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold transition sm:px-4 sm:py-2 sm:text-sm ${
-                viewMode === "estimator"
-                  ? "bg-[#153d2b] text-white"
-                  : "text-[#506557] hover:text-[#153d2b]"
-              }`}
-            >
-              Estimator &amp; 3D
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("paper-bill")}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:gap-1.5 sm:px-4 sm:py-2 sm:text-sm ${
-                viewMode === "paper-bill"
-                  ? "bg-[#153d2b] text-white"
-                  : "text-[#506557] hover:text-[#153d2b]"
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              Paper Bill
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("eng-estimate")}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:gap-1.5 sm:px-4 sm:py-2 sm:text-sm ${
-                viewMode === "eng-estimate"
-                  ? "bg-[#153d2b] text-white"
-                  : "text-[#506557] hover:text-[#153d2b]"
-              }`}
-            >
-              <ClipboardList className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              3-Page Eng. Estimate
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowAdminDrawer((s) => !s)}
-            className="inline-flex items-center gap-2 rounded-full border border-[#b9cbb9] bg-white px-4 py-2.5 text-sm font-bold text-[#244b32] transition hover:bg-[#f1f5ed]"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            Default Rates
+    <div className="agent-studio">
+      <div className="ae-toolbar no-print">
+        <h1>Agent Greenhouse Estimation</h1>
+        <div className="ae-modes" role="group" aria-label="Estimation views">
+          <button type="button" onClick={() => setViewMode("estimator")} aria-pressed={viewMode === "estimator"}>
+            <Box size={16} /> Estimator &amp; 3D
           </button>
-
-          <Link
-            href="/master-data"
-            className="inline-flex items-center gap-2 rounded-full border border-[#dce4d8] bg-[#f1f5ed] px-4 py-2.5 text-sm font-bold text-[#244b32] transition hover:bg-[#e4eddd]"
-          >
-            <Settings2 className="h-4 w-4" />
-            Rate Master
+          <button type="button" onClick={() => setViewMode("paper-bill")} aria-pressed={viewMode === "paper-bill"}>
+            <FileText size={16} /> Paper Bill
+          </button>
+          <button type="button" onClick={() => setViewMode("eng-estimate")} aria-pressed={viewMode === "eng-estimate"}>
+            <ClipboardList size={16} /> 3-Page Eng. Estimate
+          </button>
+        </div>
+        <div className="ae-tools">
+          <button type="button" onClick={() => setShowAdminDrawer((s) => !s)}
+            aria-expanded={showAdminDrawer} className="ae-button">
+            <SlidersHorizontal size={16} /> Default Rates
+          </button>
+          <Link href="/master-data" className="ae-button">
+            <Settings2 size={16} /> Rate Master
           </Link>
-
-          <button
-            type="button"
-            onClick={handlePrintPaperBill}
-            className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#287a50]"
-          >
-            <Printer className="h-4 w-4" />
-            Print Bill
+          <button type="button" onClick={handlePrintPaperBill} className="ae-button ae-primary">
+            <Printer size={16} /> Print Bill
           </button>
         </div>
       </div>

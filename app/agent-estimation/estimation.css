@@ -77,3 +77,35 @@ body:has(.agent-studio) {
 .agent-studio :focus-visible { outline: 3px solid #198147; outline-offset: 3px; }
 .agent-studio svg { flex-shrink: 0; stroke-width: 1.85; }
 .agent-studio :where([id]) { scroll-margin-top: var(--offset); }
+.ae-toolbar, .ae-tools, .ae-modes, .ae-button, .ae-modes button, .ae-heading,
+.ae-index a, .ae-guide h2, .ae-ridge-label, .ae-slope-note, .ae-bed-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ae-toolbar { justify-content: space-between; gap: 16px; padding: 25px 0; }
+.ae-toolbar h1 { font-size: clamp(22px, 1.84vw, 30px); font-weight: 700; letter-spacing: -.045em; line-height: 1.2; }
+.ae-modes {
+  background: #edf1ed;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.ae-button, .ae-modes button, .ae-presets button {
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 560;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid #d7e0da;
+  background: white;
+  color: #34463c;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px #14371a06;
+}
+.ae-modes button { padding-inline: 12px; min-height: 34px; color: #56655e; background: transparent; border: 0; box-shadow: none; }
+.ae-modes button[aria-pressed=true] { color: var(--forest); background: white; box-shadow: 0 1px 4px #152f2021; font-weight: 650; }
+.ae-modes button:hover, .ae-button:hover, .ae-presets button:hover, .ae-index a:hover { background: #f0f8f1; color: var(--forest); border-color: #a7cdb0; }
+.ae-primary { background: var(--forest); border-color: var(--forest); color: white; }
+.ae-primary:hover { background: #19653a; color: white; }
