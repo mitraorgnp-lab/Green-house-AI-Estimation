@@ -968,60 +968,46 @@ export function AgentEstimationStudio({
             </section>
 
             {/* 03 · JALI / MESH TYPE */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e5ebe0] pb-4">
-                <div>
-                  <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                    03 · Sidewall Jali (Optional)
-                  </span>
-                  <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                    Insect &amp; Shade Net (जाली)
-                  </h2>
-                </div>
-                {result.hasJali && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-[#506557]">
-                      Side Net Ht (m)
+            <section id="net" className="ae-section ae-options">
+              <SectionHeading
+                icon={NetIcon}
+                eyebrow="Sidewall Jali (Optional)"
+                action={result.hasJali && (
+                  <label className="flex items-center gap-2 text-[13px] font-semibold">
+                    Side Net Ht (m)
+                    <span className="w-[80px]">
+                      <NumericInput
+                        min={0.5}
+                        max={gutterHeightM}
+                        fallbackValue={2.0}
+                        value={sidewallNetHeightM}
+                        onValueChange={setSidewallNetHeightM}
+                        className={inputCls}
+                      />
                     </span>
-                    <NumericInput
-                      min={0.5}
-                      max={gutterHeightM}
-                      fallbackValue={2.0}
-                      value={sidewallNetHeightM}
-                      onValueChange={setSidewallNetHeightM}
-                      className="w-24 rounded-xl border border-[#cbd9c9] bg-[#fcfbf7] px-3 py-2 text-sm font-bold tabular-nums"
-                    />
-                  </div>
+                  </label>
                 )}
-              </div>
+              >
+                Insect &amp; Shade Net (जाली)
+              </SectionHeading>
 
-              <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
-                <img
-                  src="/images/jali-mesh.jpg"
-                  alt="40-Mesh UV Insect Net with bottom apron and manual roll-up crank handle"
-                  className="h-36 w-full object-cover"
-                />
-              </div>
+              <img
+                src="/images/jali-mesh.jpg"
+                alt="40-Mesh UV Insect Net with bottom apron and manual roll-up crank handle"
+                className="ae-option-photo"
+              />
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="ae-choice-grid">
                 <button
                   type="button"
                   onClick={() => setJaliId("NONE")}
-                  className={`rounded-2xl border p-4 text-left transition ${
-                    jaliId === "NONE"
-                      ? "border-[#153d2b] bg-[#eaf1e6]"
-                      : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                  }`}
+                  aria-pressed={jaliId === "NONE"}
+                  className="ae-choice col-span-full"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      None (Open Sides / No Jali)
-                    </span>
-                    {jaliId === "NONE" && <Check className="h-5 w-5 text-[#287a50]" />}
-                  </div>
-                  <p className="mt-1 text-xs text-[#526356]">
-                    Optional — 0 sq.m · NPR 0
-                  </p>
+                  <span className="ae-choice-title">
+                    None (Open Sides / No Jali) <ChoiceCheck active={jaliId === "NONE"} />
+                  </span>
+                  <span className="ae-choice-detail">Optional — 0 sq.m · NPR 0</span>
                 </button>
 
                 {catalog.meshes.map((mesh) => {
@@ -1031,34 +1017,34 @@ export function AgentEstimationStudio({
                       key={mesh.id}
                       type="button"
                       onClick={() => setJaliId(mesh.id)}
-                      className={`rounded-2xl border p-4 text-left transition ${
-                        active
-                          ? "border-[#153d2b] bg-[#eaf1e6]"
-                          : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                      }`}
+                      aria-pressed={active}
+                      className="ae-choice"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-extrabold text-[#153d2b]">
-                          {mesh.name}
+                      <span className="ae-choice-title">
+                        {mesh.name} <ChoiceCheck active={active} />
+                      </span>
+                      <span className="ae-option-row mt-auto">
+                        <span className="ae-choice-detail">{mesh.meshCategory}</span>
+                        <span aria-hidden="true" className="ae-choice-detail">·</span>
+                        <span className="ae-option-price">
+                          {formatNPR(mesh.ratePerSqmNPR, { decimals: 0 })}/m²
                         </span>
-                        {active && <Check className="h-5 w-5 text-[#287a50]" />}
-                      </div>
-                      <p className="mt-1 text-xs text-[#526356]">
-                        {mesh.meshCategory} · {formatNPR(mesh.ratePerSqmNPR, { decimals: 0 })}/m²
-                      </p>
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
               {result.hasJali && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#f1f5ed] px-4 py-3.5 text-sm text-[#244b32] border border-[#dce4d8]">
-                  <span>
-                    Calculated Jali Area: <strong>{result.jaliAreaSqm} sq.m</strong>
-                  </span>
-                  <strong className="text-base text-[#153d2b] tabular-nums">
-                    {formatNPR(result.jaliCostNPR, { decimals: 0 })}
-                  </strong>
+                <div className="ae-option-readout">
+                  <div className="ae-option-row">
+                    <span>
+                      Calculated Jali Area: <strong>{result.jaliAreaSqm} sq.m</strong>
+                    </span>
+                    <strong className="ae-option-price">
+                      {formatNPR(result.jaliCostNPR, { decimals: 0 })}
+                    </strong>
+                  </div>
                 </div>
               )}
             </section>
