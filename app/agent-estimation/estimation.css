@@ -227,6 +227,20 @@ body:has(.agent-studio) {
   .ae-bed-fields { align-items: end; }
   .ae-slope-mode { min-height: 32px; }
 }
+@media (max-width: 1280px) {
+  .ae-toolbar { display: grid; grid-template-columns: 1fr auto; padding: 18px 0; }
+  .ae-modes { grid-row: 2; grid-column: 1/-1; justify-self: start; }
+}
+@media (max-width: 1199px) {
+  body:has(.agent-studio) { --offset: 140px; }
+  .ae-workspace { grid-template-columns: minmax(0,1.23fr) minmax(0,1fr); }
+  .ae-rail { display: contents; }
+  .ae-index { grid-column: 1/-1; display: flex; position: sticky; top: 68px; z-index: 10; overflow: auto; scrollbar-width: thin; padding: 4px; }
+  .ae-index a, .ae-index a:last-child { white-space: nowrap; padding: 10px; border: 0; margin: 0; }
+  .ae-index a + a { margin-top: 0; }
+  .ae-index h2, .ae-index a[aria-current] .ae-current { display: none; }
+  .ae-guide { order: 5; grid-column: 1/-1; background: #eef6ed; padding-bottom: 18px; }
+}
 @media print {
   .agent-studio { padding: 0; font-size: inherit; }
 }
