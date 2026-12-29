@@ -7,17 +7,41 @@ import { weave } from "./surfaces";
 export function buildFilm(m: Layout) {
   const layer = new Layer();
   const seal = m.film === "Seal Polymer";
+  const diffuse = /diffused/i.test(m.filmName);
+  const thermal = /thermal/i.test(m.filmName);
   const gauge = parseFloat(m.spec) || 200;
-  const opacity = THREE.MathUtils.clamp((seal ? 0.55 : 0.26) + (gauge - 200) * 0.00065, 0.18, 0.7);
+  const opacity = THREE.MathUtils.clamp((seal ? 0.63 : 0.39) + (gauge - 200) * 0.00065, 0.25, 0.72);
   const film = layer.own(new THREE.MeshPhysicalMaterial({
-    color: seal ? "#ece7ce" : "#def0f3", roughness: seal ? 0.57 : 0.34,
+    color: seal ? "#ece7ce" : thermal ? "#dae8db" : "#c9e3ec",
+    roughness: seal || diffuse ? 0.57 : 0.38,
     metalness: 0, clearcoat: seal ? 0.05 : 0.17, clearcoatRoughness: 0.38,
-    transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, opacity: diffuse ? opacity + 0.12 : opacity, depthWrite: false, side: THREE.DoubleSide,
     envMapIntensity: 0.52,
   }));
   film.name = m.film;
   film.forceSinglePass = true;
   film.userData.order = 3;
+  // Tension changes the reflection around each hoop. Use the same bay
+  // interval as the frame and fade fine detail out at a distance.
+  film.onBeforeCompile = shader => {
+    shader.uniforms.bayLength = { value: m.step };
+    shader.vertexShader = "varying vec2 filmUv;\n" + shader.vertexShader.replace(
+      "#include <uv_vertex>", "#include <uv_vertex>\nfilmUv = uv;"
+    );
+    shader.fragmentShader = "varying vec2 filmUv; uniform float bayLength;\n" + shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `float bay = filmUv.y / bayLength;
+       float alignment = abs(dot(normalize(vViewPosition),normal));
+       float grazing = pow(1.0 - alignment, 2.0);
+       float detail = 1.0 - smoothstep(0.06,0.42,fwidth(bay));
+       float tension = cos(bay * 6.2831853);
+       float ribbon = smoothstep(0.85,1.0,tension) * detail;
+       float sheen = 0.5 + 0.5 * cos(filmUv.x * 2.4 + tension * 0.12);
+       outgoingLight *= 0.88 + 0.18 * sheen + 0.21 * ribbon;
+       diffuseColor.a = min(0.88, diffuseColor.a + 0.33 * grazing + 0.11 * ribbon);
+       #include <opaque_fragment>`
+    );
+  };
   if (seal) {
     const thread = weave(layer, 5, true);
     thread.repeat.set(3, 3);

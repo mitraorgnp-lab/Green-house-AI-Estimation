@@ -53,7 +53,7 @@ export function layout(input: ModelInput) {
       door: radius("Door Frame", 40),
     },
     beds, bedLength: r.damLengthM, bedWidth: r.damWidthM,
-    film: r.polymerCategory, spec: r.polymerSpecLabel,
+    film: r.polymerCategory, filmName: r.polymerName, spec: r.polymerSpecLabel,
     mesh: r.hasJali ? r.jaliName : "",
     meshType: r.jaliCategory,
     meshHeight: r.hasJali ? Math.min(eave, Math.max(0.5, input.sidewallNetHeightM || 2)) : 0,
