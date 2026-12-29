@@ -56,5 +56,5 @@ export function createCameraMotion(camera: PerspectiveCamera, controls: OrbitCon
     controls.enableDamping = damping;
   }
 
-  return { moveTo, update, cancel };
+  return { moveTo, update, cancel, get active() { return duration > 0; } };
 }
