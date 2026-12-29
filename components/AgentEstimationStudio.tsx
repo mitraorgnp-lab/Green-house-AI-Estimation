@@ -1390,85 +1390,40 @@ export function AgentEstimationStudio({
               )}
             </div>
 
-            <div className="rounded-[1.75rem] bg-[#153d2b] p-6 text-white shadow-xl shadow-[#153d2b]/10 space-y-5">
-              <div className="flex items-baseline justify-between border-b border-white/15 pb-3.5">
+            <section className="ae-ledger" id="quotation">
+              <div className="ae-total">
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#a9cba5]">
-                    {displayLocation}
-                  </p>
-                  <h3 className="mt-1 text-xl font-extrabold text-white">
-                    Total Installation Cost
-                  </h3>
+                  <h3>Total Installation Cost</h3>
+                  <strong aria-label="Total Price">{formatNPR(result.grandTotalNPR, { decimals: 0 })}</strong>
                 </div>
-                <span className="rounded-full bg-white/10 px-3.5 py-1 text-sm font-bold text-[#d7edc9] tabular-nums">
-                  {result.areaSqm} m²
-                </span>
+                <div>
+                  <span>{formatNPR(result.costPerSqmNPR, { decimals: 0 })}/m²</span>
+                  <span>{formatNPR(result.costPerSqftNPR, { decimals: 0 })}/ft²</span>
+                </div>
               </div>
-
-              <div className="space-y-3 text-sm">
-                {result.lineItems.map((line) => (
-                  <div
-                    key={line.id}
-                    className="flex items-start justify-between gap-3 border-b border-white/10 pb-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-white">{line.label}</p>
-                      <p className="text-xs text-[#b8cbb9] leading-5 mt-0.5">
-                        {line.qtyLabel} · {line.detail}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-extrabold text-[#e4eddd] tabular-nums">
-                      {formatNPR(line.amountNPR, { decimals: 0 })}
-                    </span>
+              <div className="ae-site">
+                <MapPin size={15} /><span>{displayLocation}</span><b>{result.areaSqm} m²</b>
+              </div>
+              {result.lineItems.map((line) => (
+                <div key={line.id} className="ae-line">
+                  <div>
+                    <p>{line.label}</p>
+                    <small>{line.qtyLabel} · {line.detail}</small>
                   </div>
-                ))}
-
-                <div className="flex justify-between pt-1 font-semibold text-white">
-                  <span>Sub-Total</span>
-                  <span className="tabular-nums">
-                    {formatNPR(result.subTotalNPR, { decimals: 0 })}
-                  </span>
+                  <b>{formatNPR(line.amountNPR, { decimals: 0 })}</b>
                 </div>
-
-                <div className="flex justify-between text-[#c2d2c3]">
-                  <span>
-                    VAT ({result.vatEnabled ? `${result.vatRatePercent}%` : "Exempt"})
-                  </span>
-                  <span className="tabular-nums">
-                    {formatNPR(result.vatAmountNPR, { decimals: 0 })}
-                  </span>
-                </div>
+              ))}
+              <div className="ae-line">
+                <span>Sub-Total</span><b>{formatNPR(result.subTotalNPR, { decimals: 0 })}</b>
               </div>
-
-              <div className="rounded-2xl bg-[#d7edc9] p-4 text-[#153d2b]">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-extrabold uppercase tracking-[0.14em]">
-                    Total Price
-                  </span>
-                  <span className="text-2xl font-extrabold tracking-tight tabular-nums">
-                    {formatNPR(result.grandTotalNPR, { decimals: 0 })}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex items-center justify-between text-sm font-bold text-[#28563a]">
-                  <span>
-                    {formatNPR(result.costPerSqmNPR, { decimals: 0 })}/m²
-                  </span>
-                  <span>
-                    {formatNPR(result.costPerSqftNPR, { decimals: 0 })}/ft²
-                  </span>
-                </div>
-                <p className="mt-2.5 border-t border-[#153d2b]/15 pt-2 text-xs leading-5 text-[#244b32]">
-                  {result.amountInWords}
-                </p>
+              <div className="ae-line">
+                <span>VAT ({result.vatEnabled ? result.vatRatePercent + "%" : "Exempt"})</span>
+                <b>{formatNPR(result.vatAmountNPR, { decimals: 0 })}</b>
               </div>
-
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("paper-bill")}
-                  className="flex-1 rounded-full bg-white px-4 py-2.5 text-sm font-extrabold text-[#153d2b] transition hover:bg-[#e4eddd]"
-                >
-                  Open Paper Bill
+              <p className="ae-words"><b>Total Price</b> · {result.amountInWords}</p>
+              <div className="ae-ledger-actions">
+                <button type="button" onClick={() => setViewMode("paper-bill")} className="ae-button ae-primary">
+                  <FileText size={16} /> Open Paper Bill
                 </button>
                 <button
                   type="button"
@@ -1484,12 +1439,12 @@ export function AgentEstimationStudio({
                     setIncludeMotor(false);
                     setIncludeAutoMixture(false);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/10"
+                  className="ae-button"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" /> Reset
+                  <RotateCcw size={15} /> Reset
                 </button>
               </div>
-            </div>
+            </section>
           </aside>
         </div>
       )}
