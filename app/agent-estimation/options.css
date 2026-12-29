@@ -130,3 +130,34 @@
   font-size: 14px;
   color: var(--forest);
 }
+.ae-options .ae-stepper,
+.ae-options .ae-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid #cfdcd3;
+  background: white;
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ae-options .ae-option-btn {
+  padding: 8px 14px;
+  transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+
+.ae-options .ae-stepper button:hover,
+.ae-options .ae-option-btn:hover {
+  border-color: #a7cfb6;
+  background: #edf9f0;
+}
+
+.ae-options .ae-option-btn[aria-pressed="true"] {
+  border-color: var(--forest);
+  color: white;
+  background: var(--forest);
+}
+

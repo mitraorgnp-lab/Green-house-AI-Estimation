@@ -852,21 +852,16 @@ export function AgentEstimationStudio({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f8f7f1] px-4 py-3.5 border border-[#e0e7dc]">
-                <span className="text-sm font-extrabold text-[#153d2b]">
-                  Steel Pipe Material
-                </span>
-                <div className="flex gap-2">
+              <div className="ae-option-row">
+                <span className="ae-choice-title" id="pipe-label">Steel Pipe Material</span>
+                <div className="flex gap-2" role="group" aria-labelledby="pipe-label">
                   {(["GI Pipe", "MS Pipe"] as const).map((mat) => (
                     <button
                       key={mat}
                       type="button"
                       onClick={() => setPipeMaterialType(mat)}
-                      className={`rounded-full px-4 py-1.5 text-sm font-bold transition ${
-                        pipeMaterialType === mat
-                          ? "bg-[#153d2b] text-white"
-                          : "bg-white text-[#506557] border border-[#dce4d8]"
-                      }`}
+                      aria-pressed={pipeMaterialType === mat}
+                      className="ae-option-btn"
                     >
                       {mat}
                     </button>
