@@ -52,6 +52,15 @@ import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
 import { EngineeringEstimate3Page } from "./EngineeringEstimate3Page";
 import { NumericInput } from "./NumericInput";
 
+const sensorIcons = new Map([
+  ["TEMP_SENSOR", Thermometer],
+  ["HUMIDITY_SENSOR", Droplet],
+  ["SOIL_MOISTURE", SoilIcon],
+  ["LIGHT_LUX", LightIcon],
+  ["CO2_SENSOR", AirIcon],
+  ["CLIMATE_HUB", Cpu],
+]);
+
 function ChoiceCheck({ active }: { active: boolean }) {
   return (
     <span className="ae-choice-check" aria-hidden="true">
@@ -1127,83 +1136,77 @@ export function AgentEstimationStudio({
                   </span>
                 </label>
               </div>
-              {/* Multi-Select Sensors */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-extrabold text-[#153d2b]">
-                    Sensors (Select Any Combination)
-                  </label>
-                  {result.sensorsSubtotalNPR > 0 && (
-                    <span className="text-sm font-extrabold text-[#287a50] tabular-nums">
-                      Sensors: {formatNPR(result.sensorsSubtotalNPR, { decimals: 0 })}
-                    </span>
-                  )}
-                </div>
+            </section>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {sensorList.map((sensor) => {
-                    const qty = getSensorQty(sensor.id);
-                    const selected = qty > 0;
-                    return (
-                      <div
-                        key={sensor.id}
-                        className={`rounded-2xl border p-4 transition ${
-                          selected
-                            ? "border-[#153d2b] bg-[#eaf1e6]"
-                            : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                        }`}
+            {/* Multi-Select Sensors */}
+            <section id="sensors" className="ae-section ae-options">
+              <SectionHeading
+                icon={EquipmentIcon}
+                action={result.sensorsSubtotalNPR > 0 && (
+                  <span className="ae-option-price">
+                    Sensors: {formatNPR(result.sensorsSubtotalNPR, { decimals: 0 })}
+                  </span>
+                )}
+              >
+                Sensors (Select Any Combination)
+              </SectionHeading>
+
+              <div className="grid gap-[10px]">
+                {sensorList.map((sensor) => {
+                  const qty = getSensorQty(sensor.id);
+                  const selected = qty > 0;
+                  const SensorIcon = sensorIcons.get(sensor.code) ?? EquipmentIcon;
+                  return (
+                    <div key={sensor.id} className="ae-choice ae-sensor">
+                      <button
+                        type="button"
+                        onClick={() => toggleSensor(sensor.id)}
+                        aria-pressed={selected}
+                        className="ae-sensor-toggle"
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <SensorIcon size={22} strokeWidth={1.75} aria-hidden="true" />
+                        <span>
+                          <span className="ae-choice-title">{sensor.name}</span>
+                          <span className="ae-choice-detail">
+                            {sensor.category} ·{" "}
+                            {formatNPR(sensor.rateNPR, { decimals: 0 })}/{sensor.unit}
+                          </span>
+                        </span>
+                      </button>
+
+                      {selected ? (
+                        <div className="ae-stepper" role="group" aria-label={sensor.name}>
                           <button
                             type="button"
-                            onClick={() => toggleSensor(sensor.id)}
-                            className="flex-1 text-left"
+                            onClick={() => setSensorQty(sensor.id, qty - 1)}
+                            aria-label="Decrease sensor quantity"
                           >
-                            <div className="text-sm font-extrabold text-[#153d2b]">
-                              {sensor.name}
-                            </div>
-                            <div className="mt-0.5 text-xs text-[#526356]">
-                              {sensor.category} ·{" "}
-                              {formatNPR(sensor.rateNPR, { decimals: 0 })}/{sensor.unit}
-                            </div>
+                            <Minus size={16} aria-hidden="true" />
                           </button>
-
-                          {selected ? (
-                            <div className="flex items-center gap-1 rounded-full bg-white px-2 py-1 border border-[#cbd9c9]">
-                              <button
-                                type="button"
-                                onClick={() => setSensorQty(sensor.id, qty - 1)}
-                                className="rounded-full p-1 text-[#506557] hover:bg-[#f1f5ed]"
-                                aria-label="Decrease sensor quantity"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="min-w-[20px] text-center text-sm font-extrabold text-[#153d2b] tabular-nums">
-                                {qty}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setSensorQty(sensor.id, qty + 1)}
-                                className="rounded-full p-1 text-[#506557] hover:bg-[#f1f5ed]"
-                                aria-label="Increase sensor quantity"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => toggleSensor(sensor.id)}
-                              className="rounded-full border border-[#cbd9c9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#244b32] hover:bg-[#153d2b] hover:text-white"
-                            >
-                              + Add
-                            </button>
-                          )}
+                          <span className="min-w-[24px] text-center" aria-live="polite">
+                            {qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSensorQty(sensor.id, qty + 1)}
+                            aria-label="Increase sensor quantity"
+                          >
+                            <Plus size={16} aria-hidden="true" />
+                          </button>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggleSensor(sensor.id)}
+                          className="ae-option-btn"
+                          aria-label={`+ Add ${sensor.name}`}
+                        >
+                          + Add
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </section>
 

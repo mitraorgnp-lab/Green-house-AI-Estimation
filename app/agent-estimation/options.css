@@ -130,6 +130,7 @@
   font-size: 14px;
   color: var(--forest);
 }
+
 .ae-options .ae-equipment {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -144,6 +145,34 @@
 .ae-options .ae-equipment .ae-field {
   width: 58px;
   padding-inline: 8px;
+}
+
+.ae-options .ae-sensor,
+.ae-options .ae-tax {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  cursor: default;
+  padding: 12px 14px;
+}
+
+.ae-options .ae-tax {
+  cursor: pointer;
+}
+
+.ae-options .ae-sensor-toggle {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ae-options .ae-sensor-toggle > svg {
+  flex: none;
+  margin-inline: 4px;
+  color: var(--forest);
 }
 
 .ae-options .ae-stepper,
@@ -165,6 +194,14 @@
   transition: background-color 150ms, border-color 150ms, color 150ms;
 }
 
+.ae-options .ae-stepper button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+}
+
 .ae-options .ae-stepper button:hover,
 .ae-options .ae-option-btn:hover {
   border-color: #a7cfb6;
@@ -176,4 +213,3 @@
   color: white;
   background: var(--forest);
 }
-
