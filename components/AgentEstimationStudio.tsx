@@ -684,53 +684,28 @@ export function AgentEstimationStudio({
                 )}
               </div>
 
-              {/* Automated Area + Pipe + M15 Strip */}
-              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 sm:grid-cols-4">
+              <dl className="ae-metrics">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    Total Area
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {result.areaSqm} m²
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {sqmToRopaniAanaString(result.areaSqm)}
-                  </p>
+                  <dt>Total Area</dt>
+                  <dd>{result.areaSqm} m²</dd>
+                  <dd>{sqmToRopaniAanaString(result.areaSqm)}</dd>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    Pipes ({pipeMaterialType})
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {result.totalPipes6mPcs} pcs
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {result.totalColumns} cols · {result.totalPipeLengthM}m
-                  </p>
+                  <dt>Terai Unit</dt>
+                  <dd>{sqmToKatthaString(result.areaSqm)}</dd>
+                  <dd>{result.areaSqft.toFixed(0)} ft²</dd>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    M15 मसला
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {result.m15FootingsCount} piers
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {result.m15ConcreteVolumeM3} m³ (~{result.m15CementBags} bags)
-                  </p>
+                  <dt>Pipes ({pipeMaterialType})</dt>
+                  <dd>{result.totalPipes6mPcs} pcs</dd>
+                  <dd>{result.totalColumns} cols · {result.totalPipeLengthM}m</dd>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    Terai Unit
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {sqmToKatthaString(result.areaSqm)}
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {result.areaSqft.toFixed(0)} ft²
-                  </p>
+                  <dt>M15 मसला</dt>
+                  <dd>{result.m15FootingsCount} piers</dd>
+                  <dd>{result.m15ConcreteVolumeM3} m³ (~{result.m15CementBags} bags)</dd>
                 </div>
-              </div>
+              </dl>
 
               {/* Dams (1m default) & Gap (40cm default) Auto-Calculator */}
               <div className="rounded-2xl border border-[#cbd9c9] bg-[#f1f5ed] p-5 space-y-4">
