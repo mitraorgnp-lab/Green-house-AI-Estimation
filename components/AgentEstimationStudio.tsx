@@ -1297,20 +1297,15 @@ export function AgentEstimationStudio({
                 </div>
               </div>
 
-              <label className="flex items-center justify-between rounded-2xl border border-[#cbd9c9] bg-[#eaf1e6] px-5 py-4 cursor-pointer">
-                <div>
-                  <span className="block text-base font-extrabold text-[#153d2b]">
-                    Include 13% Nepal VAT
-                  </span>
-                  <span className="text-sm text-[#506557]">
-                    Uncheck for VAT-exempt farmer estimates
-                  </span>
-                </div>
+              <label className="ae-choice ae-tax">
+                <span>
+                  <span className="ae-choice-title">Include 13% Nepal VAT</span>
+                  <span className="ae-choice-detail">Uncheck for VAT-exempt farmer estimates</span>
+                </span>
                 <input
                   type="checkbox"
                   checked={includeVat}
                   onChange={(e) => setIncludeVat(e.target.checked)}
-                  className="h-5 w-5 rounded accent-[#153d2b]"
                 />
               </label>
             </section>
