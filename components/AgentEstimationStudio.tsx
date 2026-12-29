@@ -358,14 +358,14 @@ export function AgentEstimationStudio({
       </div>
 
       {adminToast && (
-        <div className="no-print rounded-2xl border border-[#c0d5bc] bg-[#e4eddd] px-5 py-3.5 text-sm font-bold text-[#153d2b]">
+        <div className="no-print ae-toast" role="status">
           {adminToast}
         </div>
       )}
 
       {/* Admin Quick Default Price Editor Panel */}
       {showAdminDrawer && (
-        <section className="no-print rounded-[1.75rem] border border-[#cbd9c9] bg-[#f1f5ed] p-6 space-y-5">
+        <section className="no-print ae-section ae-rates">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce4d8] pb-3.5">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
@@ -378,16 +378,16 @@ export function AgentEstimationStudio({
             <button
               type="button"
               onClick={() => setShowAdminDrawer(false)}
-              className="text-sm font-bold text-[#506557] hover:text-[#153d2b]"
+              className="ae-button"
             >
               Close
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="ae-rate-grid">
             <div>
-              <label className={labelCls}>M15 मसला / Pier</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-0">M15 मसला / Pier</label>
+              <NumericInput id="rate-0"
                 min={0}
                 value={catalog.settings.m15RatePerFootingNPR ?? 650}
                 onValueChange={(val) =>
@@ -399,12 +399,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Install / m²</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-1">Install / m²</label>
+              <NumericInput id="rate-1"
                 min={0}
                 value={catalog.settings.laborRateNPR}
                 onValueChange={(val) =>
@@ -416,12 +416,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Polymer Extra %</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-2">Polymer Extra %</label>
+              <NumericInput id="rate-2"
                 min={0}
                 max={40}
                 value={catalog.settings.polymerExtraAllowancePct ?? 12}
@@ -434,12 +434,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Motor (NPR)</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-3">Motor (NPR)</label>
+              <NumericInput id="rate-3"
                 min={0}
                 value={catalog.settings.motorPumpRateNPR ?? 18500}
                 onValueChange={(val) =>
@@ -451,12 +451,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Auto Mix (NPR)</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-4">Auto Mix (NPR)</label>
+              <NumericInput id="rate-4"
                 min={0}
                 value={catalog.settings.autoMixtureRateNPR ?? 24000}
                 onValueChange={(val) =>
@@ -468,7 +468,7 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div className="flex items-end">
@@ -476,7 +476,7 @@ export function AgentEstimationStudio({
                 type="button"
                 disabled={savingAdmin}
                 onClick={handleSaveAdminQuickRates}
-                className="w-full rounded-full bg-[#153d2b] px-4 py-3 text-sm font-bold text-white hover:bg-[#287a50] disabled:opacity-60"
+                className="ae-button ae-primary w-full"
               >
                 {savingAdmin ? "Saving..." : "Save Defaults"}
               </button>
