@@ -1211,45 +1211,42 @@ export function AgentEstimationStudio({
             </section>
 
             {/* 05 · LUMPSUM / लमसम् & VAT */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#e5ebe0] pb-4">
-                <div>
-                  <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                    05 · Lumpsum &amp; Tax
-                  </span>
-                  <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                    Lumpsum / लमसम् (Small Irons, थाक्रा &amp; Misc)
-                  </h2>
-                </div>
-                <div className="flex gap-1.5">
-                  {[0, 5000, 10000, 20000].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setLumpsumNPR(amt)}
-                      className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3.5 py-1 text-xs font-bold text-[#153d2b] hover:bg-[#e4eddd]"
-                    >
-                      {amt === 0 ? "Clear" : `+${(amt / 1000).toFixed(0)}k`}
-                    </button>
-                  ))}
-                </div>
+            <section id="costs" className="ae-section ae-options">
+              <SectionHeading icon={CostsIcon} eyebrow="Lumpsum &amp; Tax">
+                Lumpsum / लमसम् (Small Irons, थाक्रा &amp; Misc)
+              </SectionHeading>
+
+              <div className="grid grid-cols-4 gap-2">
+                {[0, 5000, 10000, 20000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setLumpsumNPR(amt)}
+                    aria-pressed={lumpsumNPR === amt}
+                    className="ae-option-btn"
+                  >
+                    {amt === 0 ? "Clear" : `+${(amt / 1000).toFixed(0)}k`}
+                  </button>
+                ))}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="ae-choice-grid">
                 <div>
-                  <label className={labelCls}>Lumpsum Amount (NPR)</label>
+                  <label className={labelCls} htmlFor="lumpsum">Lumpsum Amount (NPR)</label>
                   <NumericInput
+                    id="lumpsum"
                     min={0}
                     allowDecimal={false}
                     fallbackValue={0}
                     value={lumpsumNPR}
                     onValueChange={setLumpsumNPR}
-                    className={`${inputCls} font-extrabold tabular-nums`}
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Short Note (Optional)</label>
+                  <label className={labelCls} htmlFor="lumpsum-note">Short Note (Optional)</label>
                   <input
+                    id="lumpsum-note"
                     type="text"
                     placeholder="Small irons, थाक्रा, ropes, nails..."
                     value={lumpsumNote}
