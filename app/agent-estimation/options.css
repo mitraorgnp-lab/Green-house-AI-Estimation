@@ -130,6 +130,22 @@
   font-size: 14px;
   color: var(--forest);
 }
+.ae-options .ae-equipment {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ae-options .ae-equipment .ae-choice-title svg {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 10px;
+  color: var(--forest);
+}
+
+.ae-options .ae-equipment .ae-field {
+  width: 58px;
+  padding-inline: 8px;
+}
+
 .ae-options .ae-stepper,
 .ae-options .ae-option-btn {
   display: flex;

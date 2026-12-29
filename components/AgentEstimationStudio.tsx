@@ -1049,100 +1049,84 @@ export function AgentEstimationStudio({
               )}
             </section>
 
-            {/* 04 · IRRIGATION, MOTOR, AUTO MIXTURE & MULTI-SELECT SENSORS */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-6">
-              <div className="border-b border-[#e5ebe0] pb-4">
-                <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                  04 · Irrigation, Equipment &amp; Sensors
-                </span>
-                <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                  Drip, Motor, Auto Mixture &amp; Multi-Select Sensors
-                </h2>
-              </div>
+            {/* 04 · IRRIGATION, MOTOR & AUTO MIXTURE */}
+            <section id="irrigation" className="ae-section ae-options">
+              <SectionHeading icon={IrrigationIcon} eyebrow="Irrigation, Equipment &amp; Sensors">
+                Drip, Motor, Auto Mixture &amp; Multi-Select Sensors
+              </SectionHeading>
 
-              <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
-                <img
-                  src="/images/sensors-automixture.jpg"
-                  alt="Irrigation 1HP motor pump, disc filter, Venturi auto-mixture dosing barrel and climate sensor"
-                  className="h-40 w-full object-cover"
-                />
-              </div>
+              <img
+                src="/images/sensors-automixture.jpg"
+                alt="Irrigation 1HP motor pump, disc filter, Venturi auto-mixture dosing barrel and climate sensor"
+                className="ae-option-photo object-[center_75%]"
+              />
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                <label className="flex flex-col justify-between rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 cursor-pointer">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      Drip Irrigation
-                    </span>
+              <div className="ae-choice-grid ae-equipment">
+                <label className="ae-choice">
+                  <span className="ae-choice-title">
+                    <span><Droplet aria-hidden="true" /> Drip Irrigation</span>
                     <input
                       type="checkbox"
                       checked={includeIrrigation}
                       onChange={(e) => setIncludeIrrigation(e.target.checked)}
-                      className="h-5 w-5 rounded accent-[#153d2b]"
                     />
-                  </div>
-                  <p className="mt-2 text-xs text-[#526356]">
+                  </span>
+                  <span className="ae-choice-detail">
                     {includeIrrigation
                       ? `${result.numDams} dams (${result.dripLateralMeters}m)`
                       : "Excluded"}
-                  </p>
+                  </span>
                   {includeIrrigation && (
-                    <div className="mt-2 flex items-center justify-between text-xs font-bold text-[#287a50]">
-                      <span>Lines/dam:</span>
+                    <span className="ae-option-row mt-auto text-[12px] font-semibold">
+                      <span id="lines-label">Lines/dam:</span>
                       <select
+                        aria-labelledby="lines-label"
                         value={dripLinesPerDam}
                         onChange={(e) => setDripLinesPerDam(Number(e.target.value))}
-                        className="rounded-lg border border-[#cbd9c9] bg-white px-2 py-1 text-sm text-[#153d2b]"
+                        className={inputCls}
                       >
                         <option value={1}>1</option>
                         <option value={2}>2</option>
                         <option value={3}>3</option>
                       </select>
-                    </div>
+                    </span>
                   )}
                 </label>
 
-                <label className="flex flex-col justify-between rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 cursor-pointer">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      Water Motor
-                    </span>
+                <label className="ae-choice">
+                  <span className="ae-choice-title">
+                    <span><Cog aria-hidden="true" /> Water Motor</span>
                     <input
                       type="checkbox"
                       checked={includeMotor}
                       onChange={(e) => setIncludeMotor(e.target.checked)}
-                      className="h-5 w-5 rounded accent-[#153d2b]"
                     />
-                  </div>
-                  <p className="mt-2 text-xs text-[#526356]">1 HP Pump Set</p>
-                  <p className="mt-2 text-sm font-extrabold text-[#153d2b] tabular-nums">
+                  </span>
+                  <span className="ae-choice-detail">1 HP Pump Set</span>
+                  <span className="ae-option-price mt-auto">
                     {formatNPR(catalog.settings.motorPumpRateNPR ?? 18500, {
                       decimals: 0,
                     })}
-                  </p>
+                  </span>
                 </label>
 
-                <label className="flex flex-col justify-between rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 cursor-pointer">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      Auto Mixture
-                    </span>
+                <label className="ae-choice">
+                  <span className="ae-choice-title">
+                    <span><FlaskConical aria-hidden="true" /> Auto Mixture</span>
                     <input
                       type="checkbox"
                       checked={includeAutoMixture}
                       onChange={(e) => setIncludeAutoMixture(e.target.checked)}
-                      className="h-5 w-5 rounded accent-[#153d2b]"
                     />
-                  </div>
-                  <p className="mt-2 text-xs text-[#526356]">Auto Nutrient Dosing</p>
-                  <p className="mt-2 text-sm font-extrabold text-[#153d2b] tabular-nums">
+                  </span>
+                  <span className="ae-choice-detail">Auto Nutrient Dosing</span>
+                  <span className="ae-option-price mt-auto">
                     {formatNPR(catalog.settings.autoMixtureRateNPR ?? 24000, {
                       decimals: 0,
                     })}
-                  </p>
+                  </span>
                 </label>
               </div>
-
               {/* Multi-Select Sensors */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
