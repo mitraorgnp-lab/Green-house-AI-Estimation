@@ -221,3 +221,58 @@
   font-size: 12px;
   font-weight: 550;
 }
+
+@container ae-options (max-width: 520px) {
+  .ae-options .ae-equipment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ae-options .ae-equipment .ae-choice {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  .ae-options .ae-equipment .ae-choice-title {
+    grid-column: 1 / -1;
+  }
+
+  .ae-options .ae-equipment .ae-choice-title svg {
+    display: inline-block;
+    margin: 0 4px 0 0;
+    vertical-align: bottom;
+  }
+
+  .ae-options .ae-equipment .ae-choice-detail {
+    margin-top: 0;
+  }
+}
+
+@container ae-options (max-width: 450px) {
+  .ae-options .ae-choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ae-options .ae-option-photo {
+    aspect-ratio: 16 / 9;
+  }
+
+  .ae-options .ae-option-btn,
+  .ae-options .ae-stepper button {
+    min-height: 44px;
+  }
+}
+
+@container ae-options (max-width: 365px) {
+  .ae-options .ae-sensor-toggle > svg {
+    display: none;
+  }
+
+  .ae-options .ae-sensor {
+    padding: 10px;
+  }
+
+  .ae-options .ae-option-btn {
+    padding-inline: 8px;
+  }
+}
