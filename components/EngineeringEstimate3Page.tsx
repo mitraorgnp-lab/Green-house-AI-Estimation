@@ -9,6 +9,7 @@ import type { CompanySettingsDTO, PipeMaterialType } from "@/lib/types";
 
 interface EngineeringEstimate3PageProps {
   customerName: string;
+  customerPan?: string;
   customerPhone: string;
   location: string;
   lengthM: number;
@@ -211,7 +212,10 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
               <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Project Location</td>
               <td className="px-2.5 py-1.5 w-[30%]">{pkg.projectLocation}</td>
               <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold w-[20%]">Client / Employer</td>
-              <td className="px-2.5 py-1.5 w-[30%]">{pkg.clientName}</td>
+              <td className="px-2.5 py-1.5 w-[30%]">
+                {pkg.clientName}
+                {props.customerPan ? ` (PAN: ${props.customerPan})` : ""}
+              </td>
             </tr>
             <tr>
               <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Contractor / Supplier</td>

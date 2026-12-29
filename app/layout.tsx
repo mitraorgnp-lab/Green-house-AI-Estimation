@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
+import { PwaManager } from "@/components/PwaManager";
 
 export const metadata: Metadata = {
   title: {
@@ -9,6 +10,25 @@ export const metadata: Metadata = {
   },
   description:
     "AAGAMI AGRICULTURE — नेपालमा ग्रीनहाउस डिजाइन, BOQ, सामग्री योजना तथा लागत अनुमानका लागि कृषि पूर्वाधार समाधान।",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Aagami Agro",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#183f2d",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -21,6 +41,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#f6f4ec] font-sans text-[#20352a] antialiased">
         <Navbar />
         {children}
+        <PwaManager />
       </body>
     </html>
   );

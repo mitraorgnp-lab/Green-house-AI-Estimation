@@ -1,0 +1,41 @@
+{
+  "id": "/",
+  "name": "Aagami Agriculture Suppliers — Greenhouse Estimation",
+  "short_name": "Aagami Agro",
+  "description": "Greenhouse & Polyhouse Estimation Agent, 3D PBR Preview, Official A4 Paper Bills & Engineering Estimates for Nepal.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8f7f1",
+  "theme_color": "#183f2d",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Estimation Agent",
+      "short_name": "Estimator",
+      "url": "/agent-estimation",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Orders & Bills",
+      "short_name": "Orders",
+      "url": "/workspace",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

@@ -77,9 +77,10 @@ export function AgentEstimationStudio({
 
   // Customer & Site Details (Practical for immediate field paper bill)
   const [customerName, setCustomerName] = useState("");
+  const [customerPan, setCustomerPan] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [location, setLocation] = useState("Kaski");
-  const [siteLocality, setSiteLocality] = useState("Pokhara");
+  const [siteLocality, setSiteLocality] = useState("Pokhara-17, Birauta");
   const [billRemarks, setBillRemarks] = useState(
     "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Civil pit digging & power supply by client."
   );
@@ -88,7 +89,8 @@ export function AgentEstimationStudio({
   const [lengthM, setLengthM] = useState(24);
   const [widthM, setWidthM] = useState(8);
   const [gutterHeightM, setGutterHeightM] = useState(3.0);
-  const [ridgeHeightM, setRidgeHeightM] = useState(4.5);
+  const [useSlope45, setUseSlope45] = useState(true);
+  const [ridgeHeightM, setRidgeHeightM] = useState(4.66);
   const [columnSpacingM, setColumnSpacingM] = useState(3.0);
   const [damWidthM, setDamWidthM] = useState(
     initialCatalog.settings.defaultDamWidthM ?? 1.0
@@ -197,6 +199,7 @@ export function AgentEstimationStudio({
           widthM,
           gutterHeightM,
           ridgeHeightM,
+          roofSlopeDeg: useSlope45 ? 45 : undefined,
           columnSpacingM,
           damWidthM,
           damGapCm,
@@ -222,6 +225,7 @@ export function AgentEstimationStudio({
       widthM,
       gutterHeightM,
       ridgeHeightM,
+      useSlope45,
       columnSpacingM,
       damWidthM,
       damGapCm,
@@ -539,6 +543,20 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
+                  <label className={labelCls}>Customer PAN No. (Optional · 9 Digits)</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={9}
+                    placeholder="Optional 9-digit PAN"
+                    value={customerPan}
+                    onChange={(e) =>
+                      setCustomerPan(e.target.value.replace(/\D/g, "").slice(0, 9))
+                    }
+                    className={`${inputCls} font-mono`}
+                  />
+                </div>
+                <div>
                   <label className={labelCls}>Customer Phone (Optional)</label>
                   <input
                     type="text"
@@ -549,7 +567,7 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>District</label>
+                  <label className={labelCls}>District (All 77 Nepal Districts)</label>
                   <select
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
@@ -562,11 +580,13 @@ export function AgentEstimationStudio({
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className={labelCls}>Locality / Ward</label>
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>
+                    Municipality / Ward / Tole (Write in text)
+                  </label>
                   <input
                     type="text"
-                    placeholder="e.g. Birauta, Pokhara-17"
+                    placeholder="e.g. Pokhara-17, Birauta Tole / Gaupalika-04"
                     value={siteLocality}
                     onChange={(e) => setSiteLocality(e.target.value)}
                     className={inputCls}
@@ -609,16 +629,64 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Ridge Ht (m)</label>
-                  <NumericInput
-                    min={2.6}
-                    max={12}
-                    fallbackValue={4.5}
-                    value={ridgeHeightM}
-                    onValueChange={setRidgeHeightM}
-                    className={`${inputCls} tabular-nums`}
-                  />
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-sm font-bold text-[#2c4234]">
+                      Ridge Ht (m)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseSlope45((prev) => {
+                          const next = !prev;
+                          if (!next) setRidgeHeightM(result.effectiveRidgeHeightM);
+                          return next;
+                        });
+                      }}
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold transition ${
+                        useSlope45
+                          ? "bg-[#153d2b] text-[#d7edc9]"
+                          : "border border-[#b9cbb9] bg-white text-[#355c3d]"
+                      }`}
+                    >
+                      {useSlope45 ? "45° Auto" : "Custom"}
+                    </button>
+                  </div>
+                  {useSlope45 ? (
+                    <div className="flex h-[50px] items-center justify-between rounded-xl border border-[#b9cbb9] bg-[#eef5ea] px-3.5 text-base font-extrabold text-[#153d2b] tabular-nums">
+                      <span>{result.effectiveRidgeHeightM}m</span>
+                      <span className="text-[11px] font-bold text-[#355c3d]">45°</span>
+                    </div>
+                  ) : (
+                    <NumericInput
+                      min={2.6}
+                      max={12}
+                      fallbackValue={result.effectiveRidgeHeightM}
+                      value={ridgeHeightM}
+                      onValueChange={setRidgeHeightM}
+                      className={`${inputCls} tabular-nums`}
+                    />
+                  )}
                 </div>
+              </div>
+
+              {/* 45° Roof Slope Calculation Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#cfe0cd] bg-[#eff5ec] px-4 py-2.5 text-xs text-[#244b32]">
+                <span>
+                  <strong>Roof Slope ({result.roofSlopeDeg}°):</strong>{" "}
+                  {topShape === "InverseV" ? "Triangular Inverse-V" : "Curved Arch"} rise{" "}
+                  <strong>{result.roofRiseM}m</strong> → Ridge{" "}
+                  <strong>{result.effectiveRidgeHeightM}m</strong> · Roof span surface{" "}
+                  <strong>{result.roofSurfaceWidthM}m</strong> (drives pipes, polymer &amp; jali)
+                </span>
+                {!useSlope45 && (
+                  <button
+                    type="button"
+                    onClick={() => setUseSlope45(true)}
+                    className="rounded-full bg-[#153d2b] px-3 py-1 text-[11px] font-bold text-white"
+                  >
+                    Lock 45° Slope
+                  </button>
+                )}
               </div>
 
               {/* Automated Area + Pipe + M15 Strip */}
@@ -1369,7 +1437,7 @@ export function AgentEstimationStudio({
                   lengthM={lengthM}
                   widthM={widthM}
                   gutterHeightM={gutterHeightM}
-                  ridgeHeightM={ridgeHeightM}
+                  ridgeHeightM={result.effectiveRidgeHeightM}
                   pipeMaterialType={pipeMaterialType}
                   includeIrrigation={includeIrrigation}
                   dripLinesPerDam={dripLinesPerDam}
@@ -1572,39 +1640,36 @@ export function AgentEstimationStudio({
               : "hidden"
         } mx-auto max-w-[860px] paper-bill-sheet p-3 sm:p-5 print-container`}
       >
-        <div className="border-2 border-[#1b2821] p-1">
-          <div className="border border-[#1b2821] p-5 sm:p-8">
+        <div className="border-2 border-[#1b2821] p-1 print:p-0.5">
+          <div className="border border-[#1b2821] p-4 sm:p-7 print:p-3">
             {/* Top Utility Row */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#2c3a32]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#2c3a32] print:text-[10px]">
               <div>Tel: {catalog.settings.companyPhone}</div>
-              <div className="rounded border border-[#1b2821] px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#111815]">
+              <div className="rounded border border-[#1b2821] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#111815] print:text-[9.5px]">
                 Estimate / Quotation Bill
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold">PAN/VAT:</span>
+                <span className="font-bold">Company PAN:</span>
                 <PanBoxes pan={catalog.settings.companyPanVat} />
               </div>
             </div>
 
             {/* Real Company Letterhead */}
-            <div className="mt-4 border-b-4 border-double border-[#1b2821] pb-4 text-center">
-              <h2 className="font-serif text-2xl font-black uppercase tracking-[0.06em] text-[#111815] sm:text-3xl">
+            <div className="mt-3 border-b-4 border-double border-[#1b2821] pb-3 text-center print:mt-1.5 print:pb-1.5">
+              <h2 className="font-serif text-2xl font-black uppercase tracking-[0.06em] text-[#111815] sm:text-3xl print:text-xl">
                 {catalog.settings.companyName}
               </h2>
-              <p className="mt-1 text-sm font-bold text-[#1f2e26]">
+              <p className="mt-0.5 text-sm font-bold text-[#1f2e26] print:text-[11px]">
                 {catalog.settings.companyAddress}
               </p>
-              <p className="mt-0.5 text-xs font-medium text-[#37473e]">
+              <p className="mt-0.5 text-xs font-medium text-[#37473e] print:text-[10px]">
                 Phone: <strong>{catalog.settings.companyPhone}</strong> &nbsp;|&nbsp; Email:{" "}
-                <strong>{catalog.settings.companyEmail}</strong>
-              </p>
-              <p className="mt-0.5 text-xs text-[#4a5a51]">
-                Opening Hours: {openingHours}
+                <strong>{catalog.settings.companyEmail}</strong> &nbsp;|&nbsp; {openingHours}
               </p>
             </div>
 
             {/* Meta & Customer Ruled Lines */}
-            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-4 text-sm">
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3 text-sm print:mt-1.5 print:text-[11px]">
               <div>
                 <span className="font-bold text-[#111815]">Estimate Ref.: </span>
                 <span className="border-b border-dotted border-[#4a5a51] px-2 font-mono font-bold">
@@ -1619,26 +1684,32 @@ export function AgentEstimationStudio({
               </div>
             </div>
 
-            <div className="mt-3.5 space-y-2.5 text-sm">
-              <div className="flex items-baseline gap-2">
-                <span className="shrink-0 font-bold text-[#111815]">
-                  M/s (Customer / Farm):
-                </span>
-                <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 font-bold text-[#111815]">
-                  {customerName.trim() || "Cash / Walk-in Greenhouse Estimate"}
+            <div className="mt-2.5 space-y-2 text-sm print:mt-1.5 print:space-y-1 print:text-[11px]">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <div className="flex items-baseline gap-2 sm:col-span-7">
+                  <span className="shrink-0 font-bold text-[#111815]">
+                    M/s (Customer / Farm):
+                  </span>
+                  <div className="flex-1 border-b border-dotted border-[#4a5a51] px-1.5 font-bold text-[#111815]">
+                    {customerName.trim() || "Cash / Walk-in Greenhouse Estimate"}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 sm:col-span-5 sm:justify-end">
+                  <span className="shrink-0 font-bold text-[#111815]">Buyer&apos;s PAN:</span>
+                  <PanBoxes pan={customerPan} />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-                <div className="flex items-baseline gap-2 sm:col-span-7">
-                  <span className="shrink-0 font-bold text-[#111815]">Site Location:</span>
-                  <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <div className="flex items-baseline gap-2 sm:col-span-8">
+                  <span className="shrink-0 font-bold text-[#111815]">Site Location (Tole / District):</span>
+                  <div className="flex-1 border-b border-dotted border-[#4a5a51] px-1.5">
                     {displayLocation}, Nepal
                   </div>
                 </div>
-                <div className="flex items-baseline gap-2 sm:col-span-5">
-                  <span className="shrink-0 font-bold text-[#111815]">Contact No.:</span>
-                  <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 font-mono">
+                <div className="flex items-baseline gap-2 sm:col-span-4">
+                  <span className="shrink-0 font-bold text-[#111815]">Contact:</span>
+                  <div className="flex-1 border-b border-dotted border-[#4a5a51] px-1.5 font-mono">
                     {customerPhone.trim() || "—"}
                   </div>
                 </div>
@@ -1646,50 +1717,52 @@ export function AgentEstimationStudio({
             </div>
 
             {/* Greenhouse Spec Summary Box */}
-            <div className="mt-4 border border-[#2b3830] bg-[#f7f5ec] px-3.5 py-2 text-xs text-[#18221d]">
-              <strong>Greenhouse Spec:</strong> Size{" "}
+            <div className="mt-3 border border-[#2b3830] bg-[#f7f5ec] px-3 py-1.5 text-xs text-[#18221d] print:mt-1.5 print:py-1 print:text-[10px]">
+              <strong>Spec:</strong>{" "}
               <strong>
-                {lengthM}m × {widthM}m ({result.areaSqm} sq.m)
+                {lengthM}m × {widthM}m ({result.areaSqm} m²)
               </strong>{" "}
-              &nbsp;|&nbsp; Top:{" "}
-              <strong>{topShape === "InverseV" ? "Inverse-V" : "Curved Arch"}</strong>{" "}
-              &nbsp;|&nbsp; Frame: <strong>{pipeMaterialType}</strong> &nbsp;|&nbsp; Dams:{" "}
+              | Top:{" "}
               <strong>
-                {result.numDams} beds ({damWidthM}m width, {damGapCm}cm gap)
+                {topShape === "InverseV" ? "Inverse-V" : "Curved Arch"} ({result.roofSlopeDeg}° slope, Ridge {result.effectiveRidgeHeightM}m)
+              </strong>{" "}
+              | Frame: <strong>{pipeMaterialType}</strong> | Dams:{" "}
+              <strong>
+                {result.numDams} ({damWidthM}m / {damGapCm}cm gap)
               </strong>
             </div>
 
-            {/* Ruled Paper Bill Ledger Table */}
-            <div className="mt-4 overflow-x-auto">
-              <table className="paper-bill-table text-xs sm:text-[13px]">
+            {/* Compact Single-Page A4 Paper Bill Ledger Table */}
+            <div className="mt-3 overflow-x-auto print:mt-1.5">
+              <table className="paper-bill-table text-xs sm:text-[12.5px] print:text-[10px]">
                 <thead>
                   <tr className="bg-[#eae7da] font-bold text-[#111815]">
-                    <th className="px-2 py-2 text-center w-10">S.N.</th>
-                    <th className="px-3 py-2 text-left">
+                    <th className="px-1.5 py-1.5 text-center w-8 print:py-1">S.N.</th>
+                    <th className="px-2.5 py-1.5 text-left print:py-1">
                       Particulars / Material &amp; Installation Details
                     </th>
-                    <th className="px-2.5 py-2 text-center w-28">Qty / Area</th>
-                    <th className="px-2.5 py-2 text-right w-28">Rate</th>
-                    <th className="px-3 py-2 text-right w-32">Amount (Rs.)</th>
+                    <th className="px-2 py-1.5 text-center w-24 print:py-1">Qty / Area</th>
+                    <th className="px-2 py-1.5 text-right w-24 print:py-1">Rate</th>
+                    <th className="px-2.5 py-1.5 text-right w-28 print:py-1">Amount (Rs.)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.lineItems.map((item, idx) => (
                     <tr key={item.id}>
-                      <td className="px-2 py-2 text-center tabular-nums">
+                      <td className="px-1.5 py-1.5 text-center tabular-nums print:py-1">
                         {idx + 1}
                       </td>
-                      <td className="px-3 py-2">
-                        <div className="font-bold text-[#111815]">{item.label}</div>
-                        <div className="text-[11.5px] text-[#4a5a51]">{item.detail}</div>
+                      <td className="px-2.5 py-1.5 print:py-1">
+                        <div className="font-bold text-[#111815] leading-snug">{item.label}</div>
+                        <div className="text-[11px] text-[#4a5a51] print:hidden">{item.detail}</div>
                       </td>
-                      <td className="px-2.5 py-2 text-center font-semibold tabular-nums">
+                      <td className="px-2 py-1.5 text-center font-semibold tabular-nums print:py-1">
                         {item.qtyLabel}
                       </td>
-                      <td className="px-2.5 py-2 text-right tabular-nums">
+                      <td className="px-2 py-1.5 text-right tabular-nums print:py-1">
                         {item.unitRateLabel}
                       </td>
-                      <td className="px-3 py-2 text-right font-bold tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right font-bold tabular-nums print:py-1">
                         {formatNPR(item.amountNPR, { decimals: 2, prefix: "" })}
                       </td>
                     </tr>
@@ -1699,9 +1772,9 @@ export function AgentEstimationStudio({
                     <td
                       colSpan={3}
                       rowSpan={3}
-                      className="p-3 align-top bg-[#fcfbf6]"
+                      className="p-2.5 align-top bg-[#fcfbf6] print:p-1.5"
                     >
-                      <div className="text-xs space-y-2">
+                      <div className="text-xs space-y-1.5 print:text-[9.5px] print:space-y-1">
                         <div>
                           <span className="font-bold uppercase text-[#111815]">
                             In Words:{" "}
@@ -1710,32 +1783,28 @@ export function AgentEstimationStudio({
                             {result.amountInWords}
                           </span>
                         </div>
-                        <div className="text-[11.5px] text-[#2c3a32]">
+                        <div className="text-[11px] text-[#2c3a32] print:text-[9.5px]">
                           <strong>Unit Cost:</strong>{" "}
-                          {formatNPR(result.costPerSqmNPR)}/sq.m &nbsp;(
-                          {formatNPR(result.costPerSqftNPR)}/sq.ft)
-                        </div>
-                        <div className="text-[11px] text-[#4a5a51]">
-                          Validity: 30 days from date of issue · Subject to site verification.
+                          {formatNPR(result.costPerSqmNPR)}/sq.m ({formatNPR(result.costPerSqftNPR)}/sq.ft) · Validity: 30 days
                         </div>
                       </div>
                     </td>
-                    <td className="px-2.5 py-2 text-right font-bold">Sub-Total</td>
-                    <td className="px-3 py-2 text-right font-bold tabular-nums">
+                    <td className="px-2 py-1.5 text-right font-bold print:py-1">Sub-Total</td>
+                    <td className="px-2.5 py-1.5 text-right font-bold tabular-nums print:py-1">
                       {formatNPR(result.subTotalNPR, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-2.5 py-2 text-right font-semibold">
+                    <td className="px-2 py-1.5 text-right font-semibold print:py-1">
                       VAT ({result.vatEnabled ? `${result.vatRatePercent}%` : "0%"})
                     </td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                    <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums print:py-1">
                       {formatNPR(result.vatAmountNPR, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
-                  <tr className="bg-[#eae7da] text-sm font-black text-[#111815]">
-                    <td className="px-2.5 py-2.5 text-right">GRAND TOTAL (NPR)</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums underline decoration-double">
+                  <tr className="bg-[#eae7da] text-sm font-black text-[#111815] print:text-[11px]">
+                    <td className="px-2 py-2 text-right print:py-1">GRAND TOTAL (NPR)</td>
+                    <td className="px-2.5 py-2 text-right tabular-nums underline decoration-double print:py-1">
                       {formatNPR(result.grandTotalNPR, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
@@ -1744,41 +1813,41 @@ export function AgentEstimationStudio({
             </div>
 
             {/* Official Ruled Remarks / कैफियत Block */}
-            <div className="mt-5 border border-[#2b3830] bg-[#fcfbf6] px-3.5 py-2.5 text-xs text-[#18221d] print-avoid-break">
+            <div className="mt-3 border border-[#2b3830] bg-[#fcfbf6] px-3 py-2 text-xs text-[#18221d] print:mt-2 print:py-1 print:text-[9.5px] print-avoid-break">
               <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815]">
                 Remarks / कैफियत:
               </p>
               {billRemarks.trim() ? (
-                <p className="mt-1 whitespace-pre-line leading-5 text-[#1f2e26]">
+                <p className="mt-0.5 whitespace-pre-line leading-snug text-[#1f2e26]">
                   {billRemarks.trim()}
                 </p>
               ) : (
-                <div className="mt-2 space-y-3 pb-1">
+                <div className="mt-1.5 space-y-2 pb-0.5">
                   <div className="border-b border-dotted border-[#4a5a51]" />
                   <div className="border-b border-dotted border-[#4a5a51]" />
                 </div>
               )}
             </div>
 
-            {/* Stamp & Signatures */}
-            <div className="mt-9 grid grid-cols-3 items-end gap-4 pt-4 text-xs text-[#18221d] print-avoid-break">
+            {/* Compact Single-Page A4 Stamp & Signatures */}
+            <div className="mt-6 grid grid-cols-3 items-end gap-4 pt-2 text-xs text-[#18221d] print:mt-3 print:pt-1 print:text-[10px] print-avoid-break">
               <div>
-                <div className="w-44 border-b border-dotted border-[#1b2821]" />
-                <p className="mt-1.5 font-bold">Customer&apos;s Signature</p>
+                <div className="w-40 border-b border-dotted border-[#1b2821]" />
+                <p className="mt-1 font-bold">Customer&apos;s Signature</p>
               </div>
               <div className="flex justify-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-[#8a948a] text-center text-[9px] font-semibold uppercase leading-tight text-[#718073]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-[#8a948a] text-center text-[8.5px] font-semibold uppercase leading-tight text-[#718073] print:h-11 print:w-11">
                   Official
                   <br />
                   Stamp
                 </div>
               </div>
               <div className="flex flex-col items-end text-right">
-                <div className="w-48 border-b border-dotted border-[#1b2821]" />
-                <p className="mt-1.5 font-bold">
+                <div className="w-44 border-b border-dotted border-[#1b2821]" />
+                <p className="mt-1 font-bold">
                   For: {catalog.settings.companyName}
                 </p>
-                <p className="text-[11px] text-[#4a5a51]">Authorized Signatory</p>
+                <p className="text-[10.5px] text-[#4a5a51] print:text-[9px]">Authorized Signatory</p>
               </div>
             </div>
           </div>
@@ -1791,12 +1860,13 @@ export function AgentEstimationStudio({
       {viewMode === "eng-estimate" && (
         <EngineeringEstimate3Page
           customerName={customerName}
+          customerPan={customerPan}
           customerPhone={customerPhone}
           location={displayLocation}
           lengthM={lengthM}
           widthM={widthM}
           gutterHeightM={gutterHeightM}
-          ridgeHeightM={ridgeHeightM}
+          ridgeHeightM={result.effectiveRidgeHeightM}
           columnSpacingM={columnSpacingM}
           pipeMaterialType={pipeMaterialType}
           sidewallNetHeightM={sidewallNetHeightM}

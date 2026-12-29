@@ -22,6 +22,7 @@ export interface AgentEstimationInput {
 
   // Top Geometry & Polymer
   topShape: AgentTopShape; // "Curve" | "InverseV"
+  roofSlopeDeg?: number; // When set (e.g. 45°), auto-computes rise, ridge height & roof surface from slope
   pipeMaterialType: PipeMaterialType; // "GI Pipe" | "MS Pipe"
   polymerId: string;
   polymerExtraAllowancePct?: number; // extra % for bending, tightening, anchoring
@@ -84,6 +85,9 @@ export interface AgentEstimationResult {
 
   // Top Polymer (Curve vs Inverse V + bending/tightening allowance)
   topShape: AgentTopShape;
+  roofSlopeDeg: number;
+  roofRiseM: number;
+  effectiveRidgeHeightM: number;
   roofSurfaceWidthM: number;
   netPolymerAreaSqm: number;
   extraBendingTighteningSqm: number;
@@ -151,13 +155,11 @@ export function calculateAgentEstimation(
   const lengthM = Math.max(2, Number(input.lengthM) || 0);
   const widthM = Math.max(2, Number(input.widthM) || 0);
   const gutterHeightM = Math.max(1.8, Number(input.gutterHeightM) || 3.0);
-  const ridgeHeightM = Math.max(gutterHeightM + 0.5, Number(input.ridgeHeightM) || 4.5);
   const columnSpacingM = Math.min(3.0, Math.max(1.5, Number(input.columnSpacingM) || 3.0));
 
   const areaSqm = round2(lengthM * widthM);
   const areaSqft = round2(sqmToSqft(areaSqm));
   const perimeterM = round2(2 * (lengthM + widthM));
-  const riseM = round2(ridgeHeightM - gutterHeightM);
 
   // =========================================================================
   // 1. DAMS (Raised Crop Beds / ड्याङ) & GAP AUTO-CALCULATION
@@ -173,7 +175,7 @@ export function calculateAgentEstimation(
   const effectivePlantingPct = round2(Math.min(100, (totalDamAreaSqm / areaSqm) * 100));
 
   // =========================================================================
-  // 2. PIPES + M15 मसला (CONCRETE FOOTINGS)
+  // 2. PIPES + M15 मसला (CONCRETE FOOTINGS) & 45° ROOF SLOPE GEOMETRY
   // =========================================================================
   const numBaysLength = Math.max(1, Math.ceil(lengthM / columnSpacingM));
   const effectiveBaySpacingM = round2(lengthM / numBaysLength);
@@ -182,21 +184,48 @@ export function calculateAgentEstimation(
   const spanWidthM = round2(widthM / numSpansWidth);
   const totalColumns = numPillarLinesLength * (numSpansWidth + 1);
 
-  // Roof span surface width (Curve arc vs Inverse V gable)
+  const halfSpan = spanWidthM / 2;
+  let riseM: number;
+  let effectiveRidgeHeightM: number;
+  let roofSlopeDeg: number;
   let roofSpanArcOrSlopeM: number;
   let gableAreaPerSpanM2: number;
-  if (input.topShape === "InverseV") {
-    const halfSpan = spanWidthM / 2;
-    roofSpanArcOrSlopeM = round2(2 * Math.hypot(halfSpan, riseM));
-    gableAreaPerSpanM2 = round2(0.5 * spanWidthM * riseM);
+
+  if (input.roofSlopeDeg && input.roofSlopeDeg > 0 && input.roofSlopeDeg < 75) {
+    // 45° (or specified angle) slope drives rise, ridge height, pipes, polymer & gable area
+    roofSlopeDeg = round2(input.roofSlopeDeg);
+    const rad = (roofSlopeDeg * Math.PI) / 180;
+    if (input.topShape === "InverseV") {
+      riseM = round2(halfSpan * Math.tan(rad));
+      effectiveRidgeHeightM = round2(gutterHeightM + riseM);
+      roofSpanArcOrSlopeM = round2(2 * Math.hypot(halfSpan, riseM));
+      gableAreaPerSpanM2 = round2(0.5 * spanWidthM * riseM);
+    } else {
+      // Circular arch with exact eave tangent slope = roofSlopeDeg (central angle = 2 * rad)
+      const R = halfSpan / Math.sin(rad);
+      const theta = 2 * rad;
+      riseM = round2(R * (1 - Math.cos(rad)));
+      effectiveRidgeHeightM = round2(gutterHeightM + riseM);
+      roofSpanArcOrSlopeM = round2(R * theta);
+      gableAreaPerSpanM2 = round2(0.5 * R * R * (theta - Math.sin(theta)));
+    }
   } else {
-    // Exact circular arch arc length from chord c and sagitta rise h
-    const c = spanWidthM;
-    const h = riseM;
-    const R = h / 2 + (c * c) / (8 * h);
-    const theta = 4 * Math.atan((2 * h) / c);
-    roofSpanArcOrSlopeM = round2(R * theta);
-    gableAreaPerSpanM2 = round2(0.5 * R * R * (theta - Math.sin(theta)));
+    const manualRidge = Math.max(gutterHeightM + 0.5, Number(input.ridgeHeightM) || 4.5);
+    effectiveRidgeHeightM = round2(manualRidge);
+    riseM = round2(effectiveRidgeHeightM - gutterHeightM);
+    if (input.topShape === "InverseV") {
+      roofSlopeDeg = round2((Math.atan2(riseM, halfSpan) * 180) / Math.PI);
+      roofSpanArcOrSlopeM = round2(2 * Math.hypot(halfSpan, riseM));
+      gableAreaPerSpanM2 = round2(0.5 * spanWidthM * riseM);
+    } else {
+      const c = spanWidthM;
+      const h = riseM;
+      const R = h / 2 + (c * c) / (8 * h);
+      const theta = 4 * Math.atan((2 * h) / c);
+      roofSlopeDeg = round2(((theta / 2) * 180) / Math.PI);
+      roofSpanArcOrSlopeM = round2(R * theta);
+      gableAreaPerSpanM2 = round2(0.5 * R * R * (theta - Math.sin(theta)));
+    }
   }
   const roofSurfaceWidthM = round2(roofSpanArcOrSlopeM * numSpansWidth);
 
@@ -522,6 +551,9 @@ export function calculateAgentEstimation(
     m15CementBags,
     m15CostNPR,
     topShape: input.topShape,
+    roofSlopeDeg,
+    roofRiseM: riseM,
+    effectiveRidgeHeightM,
     roofSurfaceWidthM,
     netPolymerAreaSqm,
     extraBendingTighteningSqm,

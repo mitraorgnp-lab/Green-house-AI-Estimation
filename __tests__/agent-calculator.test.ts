@@ -125,4 +125,24 @@ describe("Agent Estimation Calculator", () => {
     expect(res.vatAmountNPR).toBeCloseTo(res.subTotalNPR * 0.13, 2);
     expect(res.grandTotalNPR).toBeCloseTo(res.subTotalNPR + res.vatAmountNPR, 2);
   });
+
+  it("derives ridge height, roof surface, pipes, polymer & jali from 45-degree slope", () => {
+    const tri45 = calculateAgentEstimation(
+      { ...baseInput, topShape: "InverseV", widthM: 8, gutterHeightM: 3.0, roofSlopeDeg: 45 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(tri45.roofSlopeDeg).toBe(45);
+    expect(tri45.roofRiseM).toBe(4.0);
+    expect(tri45.effectiveRidgeHeightM).toBe(7.0);
+    expect(tri45.roofSurfaceWidthM).toBeCloseTo(8 * Math.SQRT2, 1);
+
+    const curve45 = calculateAgentEstimation(
+      { ...baseInput, topShape: "Curve", widthM: 8, gutterHeightM: 3.0, roofSlopeDeg: 45 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(curve45.roofSlopeDeg).toBe(45);
+    expect(curve45.roofRiseM).toBeCloseTo(1.66, 2);
+    expect(curve45.effectiveRidgeHeightM).toBeCloseTo(4.66, 2);
+    expect(curve45.roofSurfaceWidthM).toBeCloseTo(8.89, 2);
+  });
 });
