@@ -14,7 +14,7 @@ function canopy(detailed: boolean, seed: number) {
     points.push(x,y,z);
     colors.push(color.r, color.g, color.b);
   }
-  const branches = detailed ? 12 : 8;
+  const branches = detailed ? 11 : 7;
   for (let i = 0; i < branches; i++) {
     const h = i / branches;
     const a = i * 2.4 + random() * 0.6;
@@ -39,7 +39,7 @@ function canopy(detailed: boolean, seed: number) {
       const l = detailed ? 0.12 + 0.06 * random() : length + 0.09;
       const w = detailed ? l * 0.34 : 0.15;
       const start = points.length / 3;
-      const n = detailed ? 6 : 2;
+      const n = detailed ? 5 : 2;
       const shade = green.clone().multiplyScalar(0.66 + random()*0.55);
       for (let j = 0; j <= n; j++) {
         const u = j / n;
@@ -54,7 +54,9 @@ function canopy(detailed: boolean, seed: number) {
         }
         if (j > 0) {
           const v = start + (j-1)*3;
-          indices.push(v,v+1,v+3,v+3,v+1,v+4, v+1,v+2,v+4,v+4,v+2,v+5);
+          // The three vertices at either tip coincide.
+          if (j > 1) indices.push(v,v+1,v+3, v+1,v+2,v+4);
+          if (j < n) indices.push(v+3,v+1,v+4, v+4,v+2,v+5);
         }
       }
     }
@@ -98,7 +100,7 @@ export function buildPlanting(m: Layout, time: THREE.IUniform<number>) {
   for (const x of m.beds) {
     for (let i = 0; i < count; i++) {
       const z = m.bedLength / 2 - (i + 0.5) * m.bedLength / count;
-      const near = count * m.beds.length <= 400 || (i < 23 && Math.abs(x - m.aisle) < 4);
+      const near = count * m.beds.length <= 150 || (i < 21 && Math.abs(x - m.aisle) < 3.4);
       const height = 0.76 + rand()*0.34;
       const base: Point = [x, bedTop, z];
       const shape = near ? foliage[i % 2] : distant;
