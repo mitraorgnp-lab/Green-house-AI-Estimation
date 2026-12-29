@@ -889,11 +889,9 @@ export function AgentEstimationStudio({
               </div>
 
               {/* Polymer Family Switcher with Real Material Swatch Photos */}
-              <div className="space-y-3.5">
-                <label className="block text-sm font-extrabold text-[#153d2b]">
-                  Polymer Category &amp; Unit
-                </label>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-3" role="group" aria-labelledby="polymer-label">
+                <h3 className="ae-choice-title" id="polymer-label">Polymer Category &amp; Unit</h3>
+                <div className="ae-choice-grid">
                   {(
                     [
                       {
@@ -916,31 +914,26 @@ export function AgentEstimationStudio({
                         key={fam.id}
                         type="button"
                         onClick={() => handlePolymerFamilyChange(fam.id)}
-                        className={`flex items-center gap-3.5 rounded-2xl border p-2.5 text-left transition ${
-                          active
-                            ? "border-[#153d2b] bg-[#eaf1e6]"
-                            : "border-[#dce4d8] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                        }`}
+                        aria-pressed={active}
+                        className="ae-choice ae-photo-choice"
                       >
                         <img
                           src={fam.image}
                           alt={fam.label}
-                          className="h-16 w-24 shrink-0 rounded-xl object-cover"
+                          className="aspect-[2.6] w-full object-cover"
                         />
-                        <div className="min-w-0 flex-1 pr-1">
-                          <span className="block text-sm font-extrabold text-[#153d2b]">
-                            {fam.label}
+                        <span className="block w-full p-[14px]">
+                          <span className="ae-choice-title">
+                            {fam.label} <ChoiceCheck active={active} />
                           </span>
-                          <span className="mt-0.5 block text-xs leading-4 text-[#526356]">
-                            {fam.sub}
-                          </span>
-                        </div>
+                          <span className="ae-choice-detail">{fam.sub}</span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="ae-choice-grid">
                   {familyPolymers.map((poly) => {
                     const active = polymerId === poly.id;
                     const unitLabel = `${poly.specValue ?? poly.thicknessMicron} ${poly.specUnit || (polymerFamily === "Seal Polymer" ? "GSM" : "micron")}`;
@@ -949,31 +942,24 @@ export function AgentEstimationStudio({
                         key={poly.id}
                         type="button"
                         onClick={() => setPolymerId(poly.id)}
-                        className={`rounded-2xl border p-4 text-left transition ${
-                          active
-                            ? "border-[#153d2b] bg-[#eaf1e6]"
-                            : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                        }`}
+                        aria-pressed={active}
+                        className="ae-choice"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-sm font-extrabold text-[#153d2b]">
-                            {poly.name}
-                          </span>
-                          <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-[#287a50] border border-[#dce4d8]">
-                            {unitLabel}
-                          </span>
-                        </div>
-                        <div className="mt-2.5 flex items-center justify-between text-sm">
-                          <span className="text-[#526356]">
+                        <span className="ae-choice-title">
+                          {poly.name} <ChoiceCheck active={active} />
+                        </span>
+                        <span className="ae-option-row mt-auto">
+                          <span className="ae-choice-detail">
+                            <span className="block">{unitLabel}</span>
                             {formatNPR(poly.ratePerSqmNPR, { decimals: 0 })}/m²
                           </span>
-                          <span className="font-extrabold text-[#153d2b] tabular-nums">
+                          <span className="ae-option-price self-end">
                             {formatNPR(
                               result.totalPolymerAreaSqm * poly.ratePerSqmNPR,
                               { decimals: 0 }
                             )}
                           </span>
-                        </div>
+                        </span>
                       </button>
                     );
                   })}
