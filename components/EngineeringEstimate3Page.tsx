@@ -44,20 +44,20 @@ function DocHeader({
   subtitle: string;
 }) {
   return (
-    <div className="border-b-2 border-[#1b2821] pb-2.5 mb-3.5">
+    <div className="mb-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#355c3d]">
+        <div className="flex-auto basis-[360px]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#415b4a]">
             Engineering Documentation · SI Units · Nepal Protected Cultivation
           </p>
-          <h2 className="font-serif text-lg font-black uppercase tracking-[0.04em] text-[#111815] sm:text-xl">
+          <h2 className="mt-1 text-lg font-extrabold uppercase tracking-tight text-(--forest) sm:text-xl">
             {pkg.contractorName}
           </h2>
           <p className="text-[11px] text-[#37473e]">
             {pkg.contractorAddress} · Tel: {pkg.contractorPhone} · {pkg.contractorEmail}
           </p>
         </div>
-        <div className="border border-[#1b2821] bg-[#f7f5ec] px-2.5 py-1.5 text-[10.5px] leading-4 text-[#111815]">
+        <div className="border-l-2 border-(--emerald) bg-[#f0f8f2] px-3 py-1.5 text-xs print:text-[10px]">
           <div>
             <strong>Doc No.:</strong> <span className="font-mono">{pkg.docNumber}</span>
           </div>
@@ -72,7 +72,7 @@ function DocHeader({
           </div>
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 bg-[#183f2d] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 bg-(--forest) px-3 py-2 text-xs font-bold uppercase tracking-[0.04em] text-white print:border-b-2 print:border-(--forest) print:bg-white print:px-0 print:py-1 print:text-[10px] print:text-(--forest)">
         <span>{subtitle}</span>
         <span>
           Page {pageNum} / {totalPages}
@@ -143,14 +143,14 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-6 print-container">
+    <div className="engineering-doc mx-auto max-w-[1024px] space-y-5 print-container">
       {/* Screen-only Action Bar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce4d8] bg-white/95 px-5 py-3.5 shadow-sm">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--line) bg-white p-4 sm:p-5">
         <div>
-          <p className="text-sm font-extrabold text-[#153d2b]">
+          <p className="text-sm font-bold text-(--ink)">
             3-Page Engineering Estimate, Measurement Book (MB) &amp; Proposed Visual
           </p>
-          <p className="text-xs text-[#526356]">
+          <p className="mt-1 text-xs text-(--muted)">
             Formatted for A4 portrait submission (Nepal Civil/Agri Engineering standards · SI units · Zero fabricated approvals).
           </p>
         </div>
@@ -162,7 +162,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
                 onCapture3DSnapshot();
                 setVisualChoice("3d");
               }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3.5 py-2 text-xs font-bold text-[#153d2b] hover:bg-[#e4eddd]"
+              className="ae-button"
             >
               <Camera className="h-3.5 w-3.5" />
               Refresh 3D Image
@@ -173,7 +173,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             onClick={() =>
               setVisualChoice((v) => (v === "3d" ? "photo" : "3d"))
             }
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#c7d3c4] bg-white px-3.5 py-2 text-xs font-bold text-[#153d2b] hover:bg-[#f1f5ed]"
+            className="ae-button"
           >
             <ImageIcon className="h-3.5 w-3.5" />
             Page 3 Image: {visualChoice === "3d" && captured3DSnapshot ? "3D Model" : "Real Photo"}
@@ -181,7 +181,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           <button
             type="button"
             onClick={onPrintDocument}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-4 py-2 text-xs font-bold text-white hover:bg-[#287a50]"
+            className="ae-button ae-primary"
           >
             <Printer className="h-3.5 w-3.5" />
             Print 3-Page A4 Estimate
@@ -192,7 +192,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
       {/* ================================================================= */}
       {/* PAGE 1 OF 3 — PROJECT CONTROL, DATA PROVENANCE & MEASUREMENT BOOK */}
       {/* ================================================================= */}
-      <article className="paper-bill-sheet p-5 sm:p-7 print-container">
+      <article className="paper-bill-sheet print-container">
         <DocHeader
           pkg={pkg}
           pageNum={1}
@@ -200,40 +200,40 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
         />
 
         {/* Formal Project & MB Cover Metadata */}
-        <table className="paper-bill-table text-[11px] mb-3.5">
+        <table className="paper-bill-table doc-key-values mb-3.5 text-[11px]">
           <tbody>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold w-[20%]">Project Name</td>
+              <td className="px-2.5 py-1.5 font-bold w-[20%]">Project Name</td>
               <td colSpan={3} className="px-2.5 py-1.5 font-bold text-[#111815]">
                 {pkg.projectName}
               </td>
             </tr>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Project Location</td>
+              <td className="px-2.5 py-1.5 font-bold">Project Location</td>
               <td className="px-2.5 py-1.5 w-[30%]">{pkg.projectLocation}</td>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold w-[20%]">Client / Employer</td>
+              <td className="px-2.5 py-1.5 font-bold w-[20%]">Client / Employer</td>
               <td className="px-2.5 py-1.5 w-[30%]">
                 {pkg.clientName}
                 {props.customerPan ? ` (PAN: ${props.customerPan})` : ""}
               </td>
             </tr>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Contractor / Supplier</td>
+              <td className="px-2.5 py-1.5 font-bold">Contractor / Supplier</td>
               <td className="px-2.5 py-1.5">{pkg.contractorName}</td>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Consultant / Designer</td>
+              <td className="px-2.5 py-1.5 font-bold">Consultant / Designer</td>
               <td className="px-2.5 py-1.5">[To be filled if applicable]</td>
             </tr>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Contract / Ref. No.</td>
+              <td className="px-2.5 py-1.5 font-bold">Contract / Ref. No.</td>
               <td className="px-2.5 py-1.5">[To be filled upon award]</td>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Measurement Period</td>
+              <td className="px-2.5 py-1.5 font-bold">Measurement Period</td>
               <td className="px-2.5 py-1.5">Design Takeoff · {pkg.preparationDate}</td>
             </tr>
           </tbody>
         </table>
 
         {/* Data Provenance & Basis Classification */}
-        <div className="mb-3.5 border border-[#2b3830] bg-[#fcfbf6] px-3 py-2 text-[10.5px] leading-4 text-[#1f2e26]">
+        <div className="mb-3.5 border border-[#d2ded6] bg-[#f8faf7] px-3 py-2 text-xs print:text-[10.5px]">
           <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815] mb-1">
             Engineering Basis &amp; Information Classification:
           </p>
@@ -254,13 +254,13 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
         </div>
 
         {/* Section 1: Formal Measurement Book (MB) Table */}
-        <h3 className="mb-1.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
+        <h3 id="measurements-heading" className="mb-1.5 text-xs font-bold uppercase tracking-[0.04em] text-(--forest)">
           1. Measurement Book (MB) — Preliminary Quantity Takeoff Schedule
         </h3>
-        <div className="overflow-x-auto">
-          <table className="paper-bill-table text-[10.5px]">
+        <div className="overflow-x-auto" role="region" tabIndex={0} aria-labelledby="measurements-heading">
+          <table className="paper-bill-table doc-ledger doc-measurements">
             <thead>
-              <tr className="bg-[#eae7da] font-bold text-[#111815]">
+              <tr>
                 <th className="px-1.5 py-1.5 text-center w-7">S.N.</th>
                 <th className="px-1.5 py-1.5 text-center w-14">Item No.</th>
                 <th className="px-2 py-1.5 text-left">Description of Work</th>
@@ -325,20 +325,20 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
       {/* ================================================================= */}
       {/* PAGE 2 OF 3 — DETAILED ESTIMATE (BOQ), ABSTRACT & SIGN-OFFS       */}
       {/* ================================================================= */}
-      <article className="paper-bill-sheet print-page-break p-5 sm:p-7 print-container">
+      <article className="paper-bill-sheet print-page-break print-container">
         <DocHeader
           pkg={pkg}
           pageNum={2}
           subtitle="Page 2: Detailed Engineering Cost Estimate (BOQ), Abstract & Signatures"
         />
 
-        <h3 className="mb-1.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
+        <h3 id="boq-heading" className="mb-1.5 text-xs font-bold uppercase tracking-[0.04em] text-(--forest)">
           2. Item-Wise Detailed Engineering Cost Estimate (NPR)
         </h3>
-        <div className="overflow-x-auto">
-          <table className="paper-bill-table text-[11px]">
+        <div className="overflow-x-auto" role="region" tabIndex={0} aria-labelledby="boq-heading">
+          <table className="paper-bill-table doc-ledger">
             <thead>
-              <tr className="bg-[#eae7da] font-bold text-[#111815]">
+              <tr>
                 <th className="px-1.5 py-1.5 text-center w-8">S.N.</th>
                 <th className="px-1.5 py-1.5 text-center w-16">Item Code</th>
                 <th className="px-2.5 py-1.5 text-left">Description of Work &amp; Technical Specification</th>
@@ -355,7 +355,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
                 if (rows.length === 0) return null;
                 return (
                   <React.Fragment key={part}>
-                    <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
+                    <tr className="bg-[#eef6f0] font-bold text-(--forest)">
                       <td colSpan={7} className="px-2.5 py-1">
                         {partLabels[part]}
                       </td>
@@ -401,7 +401,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
 
         {/* Section 3: Abstract of Cost Summary */}
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 print-avoid-break">
-          <div className="sm:col-span-7 border border-[#2b3830] bg-[#fcfbf6] p-3 text-[11px] space-y-1.5">
+          <div className="sm:col-span-7 border border-[#d2ded6] bg-[#f8faf7] p-3 text-xs space-y-1.5 print:text-[10px]">
             <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815]">
               3. Abstract Summary, Unit Cost &amp; Remarks / कैफियत
             </p>
@@ -440,9 +440,9 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
                     {formatNPR(result.vatAmountNPR, { decimals: 2, prefix: "" })}
                   </td>
                 </tr>
-                <tr className="bg-[#eae7da] text-xs font-black text-[#111815]">
+                <tr className="quote-total text-xs">
                   <td className="px-2.5 py-2">GRAND TOTAL (NPR)</td>
-                  <td className="px-2.5 py-2 text-right tabular-nums underline decoration-double">
+                  <td className="px-2.5 py-2 text-right tabular-nums">
                     {formatNPR(result.grandTotalNPR, { decimals: 2, prefix: "" })}
                   </td>
                 </tr>
@@ -465,7 +465,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             ].map((sig) => (
               <div
                 key={sig.role}
-                className="border border-[#2b3830] bg-[#fcfbf6] p-2.5 space-y-2"
+                className="border border-[#d2ded6] p-2.5 space-y-2"
               >
                 <p className="font-extrabold text-[#111815]">{sig.role}</p>
                 <p className="text-[9.5px] text-[#4a5a51]">{sig.sub}</p>
@@ -489,7 +489,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
       {/* ================================================================= */}
       {/* PAGE 3 OF 3 — PROPOSED PROJECT IMAGE, SPECS & NEPAL QC CHECKLIST  */}
       {/* ================================================================= */}
-      <article className="paper-bill-sheet print-page-break p-5 sm:p-7 print-container">
+      <article className="paper-bill-sheet print-page-break print-container">
         <DocHeader
           pkg={pkg}
           pageNum={3}
@@ -498,7 +498,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
 
         {/* Proposed Project Visual Render */}
         <div className="mb-4 print-avoid-break">
-          <div className="mb-1.5 flex items-center justify-between">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
               5. Visual Representation of Proposed Greenhouse Project
             </h3>
@@ -509,11 +509,11 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             </span>
           </div>
 
-          <div className="border-2 border-[#1b2821] bg-white p-1.5">
+          <div className="border border-[#d2ded6] bg-white p-1.5">
             <img
               src={activeProposedImage}
               alt={`Proposed ${lengthM}m x ${widthM}m greenhouse project visual`}
-              className="max-h-[340px] w-full object-cover"
+              className="max-h-[340px] w-full object-contain"
             />
             <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#dce4d8] px-2 pt-1.5 text-[10.5px] text-[#1f2e26]">
               <span>
@@ -532,47 +532,47 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
         <h3 className="mb-1.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
           6. Engineering Design &amp; Material Specification Schedule
         </h3>
-        <table className="paper-bill-table text-[10.5px] mb-4">
+        <table className="paper-bill-table doc-key-values text-[10.5px] mb-4">
           <tbody>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold w-[24%]">Structure Geometry</td>
+              <td className="px-2.5 py-1.5 font-bold w-[24%]">Structure Geometry</td>
               <td className="px-2.5 py-1.5 w-[26%]">
                 L={lengthM}m, W={widthM}m, Gutter={gutterHeightM}m, Ridge={ridgeHeightM}m
               </td>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold w-[24%]">Structural Grid</td>
+              <td className="px-2.5 py-1.5 font-bold w-[24%]">Structural Grid</td>
               <td className="px-2.5 py-1.5 w-[26%]">
                 {result.numBaysLength} bays @ {result.effectiveBaySpacingM}m c/c (≤3.0m)
               </td>
             </tr>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Steel Frame Spec</td>
+              <td className="px-2.5 py-1.5 font-bold">Steel Frame Spec</td>
               <td className="px-2.5 py-1.5">
                 {pipeMaterialType} ({result.totalPipes6mPcs} pcs × 6m · {result.totalPipeLengthM}m)
               </td>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Foundation Spec</td>
+              <td className="px-2.5 py-1.5 font-bold">Foundation Spec</td>
               <td className="px-2.5 py-1.5">
                 {result.m15FootingsCount} nos. M15 (1:2:4) PCC piers ({result.m15ConcreteVolumeM3} m³)
               </td>
             </tr>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Roof Cladding</td>
+              <td className="px-2.5 py-1.5 font-bold">Roof Cladding</td>
               <td className="px-2.5 py-1.5">
                 {result.polymerName} ({result.polymerSpecLabel} · {result.totalPolymerAreaSqm} m²)
               </td>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Sidewall Jali</td>
+              <td className="px-2.5 py-1.5 font-bold">Sidewall Jali</td>
               <td className="px-2.5 py-1.5">
                 {result.hasJali ? `${result.jaliName} (${result.jaliAreaSqm} m²)` : "None / Open Sidewalls"}
               </td>
             </tr>
             <tr>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Irrigation &amp; Beds</td>
+              <td className="px-2.5 py-1.5 font-bold">Irrigation &amp; Beds</td>
               <td className="px-2.5 py-1.5">
                 {result.numDams} dams ·{" "}
                 {includeIrrigation
                   ? `${dripLinesPerDam} drip lines/dam (${result.dripLateralMeters}m)`
                   : "No Drip"}
               </td>
-              <td className="bg-[#f4f2e8] px-2.5 py-1.5 font-bold">Headworks &amp; Sensors</td>
+              <td className="px-2.5 py-1.5 font-bold">Headworks &amp; Sensors</td>
               <td className="px-2.5 py-1.5">
                 {[
                   includeMotor ? "1 HP Motor" : null,
@@ -589,8 +589,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
         </table>
 
         {/* Applicable Nepal Standards & Quality Control Checklist */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-[10.5px] print-avoid-break">
-          <div className="border border-[#2b3830] bg-[#fcfbf6] p-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs print:text-[10.5px] print-avoid-break">
+          <div className="border border-[#d2ded6] bg-[#f8faf7] p-3">
             <p className="font-extrabold uppercase tracking-[0.06em] text-[#111815] mb-1.5">
               7. Applicable Standards &amp; Norms
             </p>
@@ -603,7 +603,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             </ul>
           </div>
 
-          <div className="border border-[#2b3830] bg-[#fcfbf6] p-3">
+          <div className="border border-[#d2ded6] bg-[#f8faf7] p-3">
             <p className="font-extrabold uppercase tracking-[0.06em] text-[#111815] mb-1.5">
               8. Site Quality Control &amp; Handover Checklist
             </p>
