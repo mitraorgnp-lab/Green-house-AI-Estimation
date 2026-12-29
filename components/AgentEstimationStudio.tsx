@@ -870,25 +870,20 @@ export function AgentEstimationStudio({
               </div>
 
               {/* Automated Polymer Area Readout */}
-              <div className="rounded-2xl border border-[#cbd9c9] bg-[#f1f5ed] p-4 space-y-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-extrabold text-[#153d2b]">
-                    Required Polymer Top Cover Area
-                  </span>
-                  <span className="text-xl font-extrabold text-[#287a50] tabular-nums">
+              <div className="ae-option-readout">
+                <div className="ae-option-row">
+                  <span className="font-semibold">Required Polymer Top Cover Area</span>
+                  <span className="text-[18px] font-bold">
                     {result.totalPolymerAreaSqm} sq.m
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#506557]">
+                <div className="ae-option-row">
                   <span>
                     Net roof cover: <strong>{result.netPolymerAreaSqm} m²</strong>
                   </span>
-                  <span>·</span>
                   <span>
                     Bending &amp; C-profile tightening extra:{" "}
-                    <strong className="text-[#153d2b]">
-                      +{result.extraBendingTighteningSqm} m²
-                    </strong>
+                    <strong>+{result.extraBendingTighteningSqm} m²</strong>
                   </span>
                 </div>
               </div>
