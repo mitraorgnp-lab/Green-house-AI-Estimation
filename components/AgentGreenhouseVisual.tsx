@@ -1129,10 +1129,9 @@ export function AgentGreenhouseVisual({
   ]);
 
   return (
-    <div className="space-y-3">
-      {/* Top Practical Controls Bar: Camera Views + Daylight/Dusk Bloom Mode */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 rounded-full border border-[#dce4d8] bg-[#f8f7f1] p-1">
+    <div className="ae-model">
+      <div className="ae-model-tools">
+        <div className="ae-cameras">
           {(
             [
               { id: "cutaway", label: "3/4 Cutaway" },
@@ -1144,11 +1143,7 @@ export function AgentGreenhouseVisual({
               key={btn.id}
               type="button"
               onClick={() => handlePresetClick(btn.id)}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                cameraPreset === btn.id
-                  ? "bg-[#153d2b] text-white"
-                  : "text-[#4a5c4e] hover:text-[#153d2b]"
-              }`}
+              aria-pressed={cameraPreset === btn.id}
             >
               <Camera className="h-3 w-3" />
               {btn.label}
@@ -1159,7 +1154,7 @@ export function AgentGreenhouseVisual({
         <button
           type="button"
           onClick={() => setLightMode((m) => (m === "day" ? "dusk" : "day"))}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#c7d3c4] bg-white px-3 py-1.5 text-[11px] font-bold text-[#153d2b] transition hover:bg-[#eaf1e6]"
+          className="ae-light"
         >
           {lightMode === "day" ? (
             <>
@@ -1176,7 +1171,7 @@ export function AgentGreenhouseVisual({
       </div>
 
       {/* Live WebGL PBR Viewport */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#cbd9c9] bg-[#162721] shadow-inner">
+      <div className="ae-canvas">
         {webglError ? (
           <img
             src={
@@ -1185,17 +1180,17 @@ export function AgentGreenhouseVisual({
                 : "/images/roof-curve.jpg"
             }
             alt="Greenhouse architectural preview"
-            className="h-[360px] w-full object-cover"
+            className="ae-scene object-cover"
           />
         ) : (
           <div
             ref={mountRef}
-            className="h-[360px] w-full cursor-grab active:cursor-grabbing sm:h-[395px]"
+            className="ae-scene cursor-grab active:cursor-grabbing"
           />
         )}
 
         {/* Crisp Architectural Spec Overlay */}
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
+        <div className="ae-model-spec">
           <span className="rounded-full bg-[#153d2b]/85 px-2.5 py-1 text-[11px] font-bold text-[#dce9c7] backdrop-blur-xs">
             {result.topShape === "InverseV" ? "Inverse-V Truss" : "Curve Arch"} ·{" "}
             {pipeMaterialType}
@@ -1205,31 +1200,31 @@ export function AgentGreenhouseVisual({
           </span>
         </div>
 
-        <div className="pointer-events-none absolute bottom-2.5 right-3 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-xs">
+        <div className="ae-hint">
           Drag to orbit · Scroll to zoom · {location}
         </div>
       </div>
 
       {/* Quick Structural Readout Strip */}
-      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
-          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+      <div className="ae-readout">
+        <div>
+          <span>
             Pipes &amp; M15
           </span>
           <strong className="text-[#153d2b] tabular-nums">
             {result.totalPipes6mPcs} pcs · {result.m15FootingsCount} piers
           </strong>
         </div>
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
-          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+        <div>
+          <span>
             Polymer ({result.polymerSpecLabel})
           </span>
           <strong className="text-[#153d2b] tabular-nums">
             {result.totalPolymerAreaSqm} m²
           </strong>
         </div>
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
-          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+        <div>
+          <span>
             Dams &amp; Jali
           </span>
           <strong className="text-[#153d2b] tabular-nums">

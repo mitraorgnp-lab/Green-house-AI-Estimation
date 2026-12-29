@@ -2,6 +2,10 @@ import { getMasterCatalog } from "@/lib/master-data";
 import { DEFAULT_AGENT_CATALOG } from "@/lib/default-agent-catalog";
 import { AgentEstimationStudio } from "@/components/AgentEstimationStudio";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
+import "./estimation.css";
+import "./options.css";
+import "./viewer.css";
+import "./engineering.css";
 
 export const dynamic = "force-dynamic";
 

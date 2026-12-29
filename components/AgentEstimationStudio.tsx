@@ -3,15 +3,37 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Box,
   Check,
+  ChevronRight,
   ClipboardList,
+  Cog,
+  Cpu,
+  Droplet,
+  Droplets as IrrigationIcon,
   FileText,
+  FlaskConical,
+  Grid2X2 as NetIcon,
+  Images,
+  LandPlot,
+  Leaf,
+  MapPin,
   Minus,
   Plus,
   Printer,
+  RadioTower as EquipmentIcon,
+  ReceiptText as CostsIcon,
   RotateCcw,
+  Ruler,
   Settings2,
   SlidersHorizontal,
+  Sprout as SoilIcon,
+  Sun as LightIcon,
+  Thermometer,
+  UserRound,
+  Warehouse as RoofIcon,
+  Wind as AirIcon,
+  type LucideIcon,
 } from "lucide-react";
 import {
   calculateAgentEstimation,
@@ -30,15 +52,120 @@ import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
 import { EngineeringEstimate3Page } from "./EngineeringEstimate3Page";
 import { NumericInput } from "./NumericInput";
 
+const sensorIcons = new Map([
+  ["TEMP_SENSOR", Thermometer],
+  ["HUMIDITY_SENSOR", Droplet],
+  ["SOIL_MOISTURE", SoilIcon],
+  ["LIGHT_LUX", LightIcon],
+  ["CO2_SENSOR", AirIcon],
+  ["CLIMATE_HUB", Cpu],
+]);
+
+function ChoiceCheck({ active }: { active: boolean }) {
+  return (
+    <span className="ae-choice-check" aria-hidden="true">
+      {active && <Check size={12} strokeWidth={3} />}
+    </span>
+  );
+}
+
 interface AgentEstimationStudioProps {
   initialCatalog: MasterCatalog;
   databaseConnected: boolean;
 }
 
-const inputCls =
-  "w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none";
+const inputCls = "ae-field";
+const labelCls = "ae-label";
 
-const labelCls = "block text-sm font-bold text-[#2c4234] mb-1.5";
+function SectionHeading({
+  icon: Icon, eyebrow, children, action,
+}: {
+  icon: LucideIcon;
+  eyebrow?: React.ReactNode;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="ae-heading">
+      <span className="ae-heading-icon"><Icon size={20} aria-hidden /></span>
+      <div>
+        {eyebrow && <p>{eyebrow}</p>}
+        <h2>{children}</h2>
+      </div>
+      {action && <div className="ae-heading-action">{action}</div>}
+    </div>
+  );
+}
+
+const sections = [
+  { id: "customer", label: "Customer & Site", icon: UserRound },
+  { id: "dimensions", label: "Dimensions & Beds", icon: Ruler },
+  { id: "roof", label: "Roof & Polymer", icon: RoofIcon },
+  { id: "net", label: "Sidewall & Net", icon: NetIcon },
+  { id: "irrigation", label: "Irrigation & Automation", icon: IrrigationIcon },
+  { id: "sensors", label: "Sensors & Equipment", icon: EquipmentIcon },
+  { id: "costs", label: "Misc. Costs & VAT", icon: CostsIcon },
+  { id: "quotation", label: "Quotation", icon: FileText },
+];
+
+function SectionNavigation({ total }: { total: string }) {
+  const [active, setActive] = useState("customer");
+  const index = React.useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = index.current;
+    const link = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (nav && link && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
+    }
+  }, [active]);
+
+  useEffect(() => {
+    const targets = sections.map(({ id }) => document.getElementById(id));
+    // The desktop quotation scrolls inside the preview, independently of the form.
+    const update = () => {
+      const current = targets.filter((el) =>
+        el && (el.id !== "quotation" || window.innerWidth < 960) &&
+        el.getBoundingClientRect().top <= Math.max(180, window.innerHeight * 0.26)
+      ).pop();
+      setActive(current?.id ?? "customer");
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  return (
+    <div className="ae-rail">
+      <nav ref={index} aria-label="Configuration sections" className="ae-index">
+        <h2>Configuration</h2>
+        {sections.map(({ id, label, icon: Icon }) => (
+          <a key={id} href={"#" + id} aria-current={active === id ? "location" : undefined}>
+            <Icon size={18} aria-hidden />
+            {label}
+            <ChevronRight className="ae-current" size={15} aria-hidden />
+          </a>
+        ))}
+      </nav>
+      <a className="ae-mobile-total" href="#quotation">
+        <span>Total Price</span>
+        <strong>{total}</strong>
+        <ChevronRight size={17} aria-hidden />
+      </a>
+      <div className="ae-guide">
+        <h2><Leaf size={17} aria-hidden />Field Agent Estimator</h2>
+        <p>
+          Enter site size to auto-calculate dams (ड्याङ), steel pipes, M15 मसला piers,
+          polymer cover (GSM/micron), jali, sensors, lumpsum, and print an official Aagami paper bill.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function PanBoxes({ pan }: { pan?: string }) {
   const digits = (pan || "").trim().slice(0, 9).padEnd(9, " ").split("");
@@ -289,97 +416,43 @@ export function AgentEstimationStudio({
     "Sunday to Friday, 7 am to 8 pm · Closed on Saturday";
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Header */}
-      <div className="no-print flex flex-col justify-between gap-5 border-b border-[#dce4d8] pb-7 lg:flex-row lg:items-end">
-        <div className="max-w-2xl">
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#5c785e]">
-            Field Agent Estimator
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#153d2b] sm:text-4xl">
-            Agent Greenhouse Estimation
-          </h1>
-          <p className="mt-2.5 text-base leading-7 text-[#526356]">
-            Enter site size to auto-calculate dams (ड्याङ), steel pipes, M15 मसला piers, polymer cover (GSM/micron), jali, sensors, lumpsum, and print an official Aagami paper bill.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#c7d3c4] bg-white p-1 sm:inline-flex sm:rounded-full">
-            <button
-              type="button"
-              onClick={() => setViewMode("estimator")}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold transition sm:px-4 sm:py-2 sm:text-sm ${
-                viewMode === "estimator"
-                  ? "bg-[#153d2b] text-white"
-                  : "text-[#506557] hover:text-[#153d2b]"
-              }`}
-            >
-              Estimator &amp; 3D
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("paper-bill")}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:gap-1.5 sm:px-4 sm:py-2 sm:text-sm ${
-                viewMode === "paper-bill"
-                  ? "bg-[#153d2b] text-white"
-                  : "text-[#506557] hover:text-[#153d2b]"
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              Paper Bill
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("eng-estimate")}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition sm:gap-1.5 sm:px-4 sm:py-2 sm:text-sm ${
-                viewMode === "eng-estimate"
-                  ? "bg-[#153d2b] text-white"
-                  : "text-[#506557] hover:text-[#153d2b]"
-              }`}
-            >
-              <ClipboardList className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              3-Page Eng. Estimate
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowAdminDrawer((s) => !s)}
-            className="inline-flex items-center gap-2 rounded-full border border-[#b9cbb9] bg-white px-4 py-2.5 text-sm font-bold text-[#244b32] transition hover:bg-[#f1f5ed]"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            Default Rates
+    <div className="agent-studio">
+      <div className="ae-toolbar no-print">
+        <h1>Agent Greenhouse Estimation</h1>
+        <div className="ae-modes" role="group" aria-label="Estimation views">
+          <button type="button" onClick={() => setViewMode("estimator")} aria-pressed={viewMode === "estimator"}>
+            <Box size={16} /> Estimator &amp; 3D
           </button>
-
-          <Link
-            href="/master-data"
-            className="inline-flex items-center gap-2 rounded-full border border-[#dce4d8] bg-[#f1f5ed] px-4 py-2.5 text-sm font-bold text-[#244b32] transition hover:bg-[#e4eddd]"
-          >
-            <Settings2 className="h-4 w-4" />
-            Rate Master
+          <button type="button" onClick={() => setViewMode("paper-bill")} aria-pressed={viewMode === "paper-bill"}>
+            <FileText size={16} /> Paper Bill
+          </button>
+          <button type="button" onClick={() => setViewMode("eng-estimate")} aria-pressed={viewMode === "eng-estimate"}>
+            <ClipboardList size={16} /> 3-Page Eng. Estimate
+          </button>
+        </div>
+        <div className="ae-tools">
+          <button type="button" onClick={() => setShowAdminDrawer((s) => !s)}
+            aria-expanded={showAdminDrawer} className="ae-button">
+            <SlidersHorizontal size={16} /> Default Rates
+          </button>
+          <Link href="/master-data" className="ae-button">
+            <Settings2 size={16} /> Rate Master
           </Link>
-
-          <button
-            type="button"
-            onClick={handlePrintPaperBill}
-            className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#287a50]"
-          >
-            <Printer className="h-4 w-4" />
-            Print Bill
+          <button type="button" onClick={handlePrintPaperBill} className="ae-button ae-primary">
+            <Printer size={16} /> Print Bill
           </button>
         </div>
       </div>
 
       {adminToast && (
-        <div className="no-print rounded-2xl border border-[#c0d5bc] bg-[#e4eddd] px-5 py-3.5 text-sm font-bold text-[#153d2b]">
+        <div className="no-print ae-toast" role="status">
           {adminToast}
         </div>
       )}
 
       {/* Admin Quick Default Price Editor Panel */}
       {showAdminDrawer && (
-        <section className="no-print rounded-[1.75rem] border border-[#cbd9c9] bg-[#f1f5ed] p-6 space-y-5">
+        <section className="no-print ae-section ae-rates">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce4d8] pb-3.5">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
@@ -392,16 +465,16 @@ export function AgentEstimationStudio({
             <button
               type="button"
               onClick={() => setShowAdminDrawer(false)}
-              className="text-sm font-bold text-[#506557] hover:text-[#153d2b]"
+              className="ae-button"
             >
               Close
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="ae-rate-grid">
             <div>
-              <label className={labelCls}>M15 मसला / Pier</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-0">M15 मसला / Pier</label>
+              <NumericInput id="rate-0"
                 min={0}
                 value={catalog.settings.m15RatePerFootingNPR ?? 650}
                 onValueChange={(val) =>
@@ -413,12 +486,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Install / m²</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-1">Install / m²</label>
+              <NumericInput id="rate-1"
                 min={0}
                 value={catalog.settings.laborRateNPR}
                 onValueChange={(val) =>
@@ -430,12 +503,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Polymer Extra %</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-2">Polymer Extra %</label>
+              <NumericInput id="rate-2"
                 min={0}
                 max={40}
                 value={catalog.settings.polymerExtraAllowancePct ?? 12}
@@ -448,12 +521,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Motor (NPR)</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-3">Motor (NPR)</label>
+              <NumericInput id="rate-3"
                 min={0}
                 value={catalog.settings.motorPumpRateNPR ?? 18500}
                 onValueChange={(val) =>
@@ -465,12 +538,12 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>Auto Mix (NPR)</label>
-              <NumericInput
+              <label className={labelCls} htmlFor="rate-4">Auto Mix (NPR)</label>
+              <NumericInput id="rate-4"
                 min={0}
                 value={catalog.settings.autoMixtureRateNPR ?? 24000}
                 onValueChange={(val) =>
@@ -482,7 +555,7 @@ export function AgentEstimationStudio({
                     },
                   }))
                 }
-                className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold tabular-nums"
+                className={inputCls}
               />
             </div>
             <div className="flex items-end">
@@ -490,7 +563,7 @@ export function AgentEstimationStudio({
                 type="button"
                 disabled={savingAdmin}
                 onClick={handleSaveAdminQuickRates}
-                className="w-full rounded-full bg-[#153d2b] px-4 py-3 text-sm font-bold text-white hover:bg-[#287a50] disabled:opacity-60"
+                className="ae-button ae-primary w-full"
               >
                 {savingAdmin ? "Saving..." : "Save Defaults"}
               </button>
@@ -503,38 +576,18 @@ export function AgentEstimationStudio({
       {/* VIEW 1: INTERACTIVE FIELD ESTIMATOR + REALISTIC 3D RENDER */}
       {/* ================================================================= */}
       {viewMode === "estimator" && (
-        <div className="no-print grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          {/* LEFT COLUMN: Field Agent Inputs */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* 01 · LOCATION, CUSTOMER, AREA & DAMS */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-6">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e5ebe0] pb-4">
+        <div className="no-print ae-workspace">
+          <SectionNavigation total={formatNPR(result.grandTotalNPR, { decimals: 0 })} />
+          <div className="ae-config">
+            <section id="customer" className="ae-section">
+              <SectionHeading icon={UserRound}>Customer &amp; Site Details</SectionHeading>
+              <div className="ae-customer-grid">
                 <div>
-                  <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                    01 · Site, Area &amp; Dams
-                  </span>
-                  <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                    Location, Size &amp; Dam Layout (ड्याङ)
-                  </h2>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {[100, 200, 300, 500].map((sqm) => (
-                    <button
-                      key={sqm}
-                      type="button"
-                      onClick={() => applyAreaPreset(sqm)}
-                      className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3.5 py-1 text-xs font-bold text-[#153d2b] hover:bg-[#e4eddd]"
-                    >
-                      {sqm} m²
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={labelCls}>Customer / Farm Name (for Bill)</label>
+                  <label className={labelCls} htmlFor="customerName">
+                    Customer / Farm Name <span>(for Bill)</span>
+                  </label>
                   <input
+                    id="customerName"
                     type="text"
                     placeholder="e.g. Gandaki Krishi Farm"
                     value={customerName}
@@ -543,8 +596,11 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Customer PAN No. (Optional · 9 Digits)</label>
+                  <label className={labelCls} htmlFor="customerPan">
+                    Customer PAN No. <span>(Optional · 9 Digits)</span>
+                  </label>
                   <input
+                    id="customerPan"
                     type="text"
                     inputMode="numeric"
                     maxLength={9}
@@ -553,12 +609,15 @@ export function AgentEstimationStudio({
                     onChange={(e) =>
                       setCustomerPan(e.target.value.replace(/\D/g, "").slice(0, 9))
                     }
-                    className={`${inputCls} font-mono`}
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Customer Phone (Optional)</label>
+                  <label className={labelCls} htmlFor="customerPhone">
+                    Customer Phone <span>(Optional)</span>
+                  </label>
                   <input
+                    id="customerPhone"
                     type="text"
                     placeholder="e.g. 98560-XXXXX"
                     value={customerPhone}
@@ -567,8 +626,11 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>District (All 77 Nepal Districts)</label>
+                  <label className={labelCls} htmlFor="location">
+                    District <span>(All 77 Nepal Districts)</span>
+                  </label>
                   <select
+                    id="location"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className={inputCls}
@@ -580,11 +642,12 @@ export function AgentEstimationStudio({
                     ))}
                   </select>
                 </div>
-                <div className="sm:col-span-2">
-                  <label className={labelCls}>
-                    Municipality / Ward / Tole (Write in text)
+                <div className="ae-locality">
+                  <label className={labelCls} htmlFor="siteLocality">
+                    Municipality / Ward / Tole <span>(Write in text)</span>
                   </label>
                   <input
+                    id="siteLocality"
                     type="text"
                     placeholder="e.g. Pokhara-17, Birauta Tole / Gaupalika-04"
                     value={siteLocality}
@@ -593,46 +656,64 @@ export function AgentEstimationStudio({
                   />
                 </div>
               </div>
+            </section>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <section id="dimensions" className="ae-section">
+              <SectionHeading icon={Ruler}>Location, Size &amp; Dam Layout (ड्याङ)</SectionHeading>
+              <div className="ae-presets">
+                <span>Area presets</span>
+                {[100, 200, 300, 500].map((sqm) => (
+                  <button key={sqm} type="button" onClick={() => applyAreaPreset(sqm)}>
+                    {sqm} m²
+                  </button>
+                ))}
+              </div>
+              <div className="ae-measures">
                 <div>
-                  <label className={labelCls}>Length (m)</label>
-                  <NumericInput
-                    min={4}
-                    max={150}
-                    fallbackValue={24}
-                    value={lengthM}
-                    onValueChange={setLengthM}
-                    className={`${inputCls} font-bold tabular-nums`}
-                  />
+                  <label className={labelCls} htmlFor="lengthM">Length<span className="sr-only"> (m)</span></label>
+                  <div className="ae-measure">
+                    <NumericInput id="lengthM"
+                      min={4}
+                      max={150}
+                      fallbackValue={24}
+                      value={lengthM}
+                      onValueChange={setLengthM}
+                      className={inputCls}
+                    />
+                    <span>m</span>
+                  </div>
                 </div>
                 <div>
-                  <label className={labelCls}>Width (m)</label>
-                  <NumericInput
-                    min={3}
-                    max={60}
-                    fallbackValue={8}
-                    value={widthM}
-                    onValueChange={setWidthM}
-                    className={`${inputCls} font-bold tabular-nums`}
-                  />
+                  <label className={labelCls} htmlFor="widthM">Width<span className="sr-only"> (m)</span></label>
+                  <div className="ae-measure">
+                    <NumericInput id="widthM"
+                      min={3}
+                      max={60}
+                      fallbackValue={8}
+                      value={widthM}
+                      onValueChange={setWidthM}
+                      className={inputCls}
+                    />
+                    <span>m</span>
+                  </div>
                 </div>
                 <div>
-                  <label className={labelCls}>Gutter Ht (m)</label>
-                  <NumericInput
-                    min={2}
-                    max={8}
-                    fallbackValue={3.0}
-                    value={gutterHeightM}
-                    onValueChange={setGutterHeightM}
-                    className={`${inputCls} tabular-nums`}
-                  />
+                  <label className={labelCls} htmlFor="gutterHeightM">Gutter Ht<span className="sr-only"> (m)</span></label>
+                  <div className="ae-measure">
+                    <NumericInput id="gutterHeightM"
+                      min={2}
+                      max={8}
+                      fallbackValue={3.0}
+                      value={gutterHeightM}
+                      onValueChange={setGutterHeightM}
+                      className={inputCls}
+                    />
+                    <span>m</span>
+                  </div>
                 </div>
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-sm font-bold text-[#2c4234]">
-                      Ridge Ht (m)
-                    </label>
+                  <div className="ae-ridge-label">
+                    <label className={labelCls} htmlFor="ridgeHeightM">Ridge Ht<span className="sr-only"> (m)</span></label>
                     <button
                       type="button"
                       onClick={() => {
@@ -642,35 +723,36 @@ export function AgentEstimationStudio({
                           return next;
                         });
                       }}
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold transition ${
-                        useSlope45
-                          ? "bg-[#153d2b] text-[#d7edc9]"
-                          : "border border-[#b9cbb9] bg-white text-[#355c3d]"
-                      }`}
+                      className="ae-slope-mode"
+                      aria-pressed={useSlope45}
                     >
                       {useSlope45 ? "45° Auto" : "Custom"}
                     </button>
                   </div>
                   {useSlope45 ? (
-                    <div className="flex h-[50px] items-center justify-between rounded-xl border border-[#b9cbb9] bg-[#eef5ea] px-3.5 text-base font-extrabold text-[#153d2b] tabular-nums">
-                      <span>{result.effectiveRidgeHeightM}m</span>
-                      <span className="text-[11px] font-bold text-[#355c3d]">45°</span>
-                    </div>
+                    <output id="ridgeHeightM" className="ae-measure ae-auto">
+                      {result.effectiveRidgeHeightM}<span>m</span>
+                    </output>
                   ) : (
-                    <NumericInput
-                      min={2.6}
-                      max={12}
-                      fallbackValue={result.effectiveRidgeHeightM}
-                      value={ridgeHeightM}
-                      onValueChange={setRidgeHeightM}
-                      className={`${inputCls} tabular-nums`}
-                    />
+                    <div className="ae-measure">
+                      <NumericInput
+                        id="ridgeHeightM"
+                        min={2.6}
+                        max={12}
+                        fallbackValue={result.effectiveRidgeHeightM}
+                        value={ridgeHeightM}
+                        onValueChange={setRidgeHeightM}
+                        className={inputCls}
+                      />
+                      <span>m</span>
+                    </div>
                   )}
                 </div>
               </div>
 
               {/* 45° Roof Slope Calculation Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#cfe0cd] bg-[#eff5ec] px-4 py-2.5 text-xs text-[#244b32]">
+              <div className="ae-slope-note">
+                <RoofIcon size={18} aria-hidden />
                 <span>
                   <strong>Roof Slope ({result.roofSlopeDeg}°):</strong>{" "}
                   {topShape === "InverseV" ? "Triangular Inverse-V" : "Curved Arch"} rise{" "}
@@ -682,107 +764,80 @@ export function AgentEstimationStudio({
                   <button
                     type="button"
                     onClick={() => setUseSlope45(true)}
-                    className="rounded-full bg-[#153d2b] px-3 py-1 text-[11px] font-bold text-white"
+                    className="ae-button ae-primary"
                   >
                     Lock 45° Slope
                   </button>
                 )}
               </div>
 
-              {/* Automated Area + Pipe + M15 Strip */}
-              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 sm:grid-cols-4">
+              <dl className="ae-metrics">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    Total Area
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {result.areaSqm} m²
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {sqmToRopaniAanaString(result.areaSqm)}
-                  </p>
+                  <dt>Total Area</dt>
+                  <dd>{result.areaSqm} m²</dd>
+                  <dd>{sqmToRopaniAanaString(result.areaSqm)}</dd>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    Pipes ({pipeMaterialType})
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {result.totalPipes6mPcs} pcs
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {result.totalColumns} cols · {result.totalPipeLengthM}m
-                  </p>
+                  <dt>Terai Unit</dt>
+                  <dd>{sqmToKatthaString(result.areaSqm)}</dd>
+                  <dd>{result.areaSqft.toFixed(0)} ft²</dd>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    M15 मसला
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {result.m15FootingsCount} piers
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {result.m15ConcreteVolumeM3} m³ (~{result.m15CementBags} bags)
-                  </p>
+                  <dt>Pipes ({pipeMaterialType})</dt>
+                  <dd>{result.totalPipes6mPcs} pcs</dd>
+                  <dd>{result.totalColumns} cols · {result.totalPipeLengthM}m</dd>
                 </div>
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#5c785e]">
-                    Terai Unit
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-[#153d2b] tabular-nums">
-                    {sqmToKatthaString(result.areaSqm)}
-                  </p>
-                  <p className="text-xs text-[#526356]">
-                    {result.areaSqft.toFixed(0)} ft²
-                  </p>
+                  <dt>M15 मसला</dt>
+                  <dd>{result.m15FootingsCount} piers</dd>
+                  <dd>{result.m15ConcreteVolumeM3} m³ (~{result.m15CementBags} bags)</dd>
                 </div>
-              </div>
+              </dl>
 
               {/* Dams (1m default) & Gap (40cm default) Auto-Calculator */}
-              <div className="rounded-2xl border border-[#cbd9c9] bg-[#f1f5ed] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-base font-extrabold text-[#153d2b]">
-                      Dams (Raised Beds / ड्याङ) &amp; Walkway Gap
-                    </p>
-                    <p className="text-sm text-[#526356]">
-                      Default 1.0m dam width &amp; 40 cm gap — change either to update dam count live
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-[#153d2b] px-4 py-1.5 text-base font-extrabold text-[#d7edc9] tabular-nums">
-                    {result.numDams} Dams
-                  </span>
+              <div id="beds" className="ae-beds">
+                <div className="ae-bed-heading">
+                  <LandPlot size={20} aria-hidden />
+                  <h3>Dams (Raised Beds / ड्याङ) &amp; Walkway Gap</h3>
+                  <strong>{result.numDams} Dams</strong>
                 </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <p>Default 1.0m dam width &amp; 40 cm gap — change either to update dam count live</p>
+                <div className="ae-bed-fields">
                   <div>
-                    <label className={labelCls}>Dam Width (m)</label>
-                    <NumericInput
-                      min={0.5}
-                      max={2.5}
-                      fallbackValue={1.0}
-                      value={damWidthM}
-                      onValueChange={setDamWidthM}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-4 py-2.5 text-base font-bold tabular-nums"
-                    />
+                    <label className={labelCls} htmlFor="damWidthM">Dam Width<span className="sr-only"> (m)</span></label>
+                    <div className="ae-measure">
+                      <NumericInput id="damWidthM"
+                        min={0.5}
+                        max={2.5}
+                        fallbackValue={1.0}
+                        value={damWidthM}
+                        onValueChange={setDamWidthM}
+                        className={inputCls}
+                      />
+                      <span>m</span>
+                    </div>
                   </div>
                   <div>
-                    <label className={labelCls}>Gap Between Dams (cm)</label>
-                    <NumericInput
-                      min={20}
-                      max={120}
-                      allowDecimal={false}
-                      fallbackValue={40}
-                      value={damGapCm}
-                      onValueChange={setDamGapCm}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-4 py-2.5 text-base font-bold tabular-nums"
-                    />
+                    <label className={labelCls} htmlFor="damGapCm">Gap Between Dams<span className="sr-only"> (cm)</span></label>
+                    <div className="ae-measure">
+                      <NumericInput id="damGapCm"
+                        min={20}
+                        max={120}
+                        allowDecimal={false}
+                        fallbackValue={40}
+                        value={damGapCm}
+                        onValueChange={setDamGapCm}
+                        className={inputCls}
+                      />
+                      <span>cm</span>
+                    </div>
                   </div>
                   <div>
-                    <label className={labelCls}>Bay Spacing (≤ 3.0m)</label>
-                    <select
+                    <label className={labelCls} htmlFor="baySpacing">Bay Spacing (≤ 3.0m)</label>
+                    <select id="baySpacing"
                       value={columnSpacingM}
                       onChange={(e) => setColumnSpacingM(Number(e.target.value))}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold"
+                      className={inputCls}
                     >
                       <option value={2.0}>2.0m (High Wind)</option>
                       <option value={2.5}>2.5m (Reinforced)</option>
@@ -791,29 +846,29 @@ export function AgentEstimationStudio({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-white p-3.5 border border-[#dce4d8] space-y-3">
-                  <div className="overflow-hidden rounded-xl border border-[#dce4d8]">
+                <div className="ae-planting">
+                  <div className="ae-bed-photo">
                     <img
                       src="/images/interior-dams-drip.jpg"
                       alt="Raised soil dams with 40cm walkways and 16mm drip irrigation laterals"
                       className="h-36 w-full object-cover"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 overflow-hidden">
+                  <div className="ae-diagram" tabIndex={0} role="region" aria-label="Raised bed layout">
                     {Array.from({ length: Math.min(result.numDams, 9) }, (_, idx) => (
                       <React.Fragment key={idx}>
-                        <div className="flex-1 rounded-md bg-[#6b523c] py-2 text-center text-xs font-bold text-white min-w-[40px]">
+                        <div className="ae-bed">
                           D{idx + 1} ({damWidthM}m)
                         </div>
                         {idx < Math.min(result.numDams, 9) - 1 && (
-                          <div className="shrink-0 text-xs font-bold text-[#526356] px-0.5">
+                          <div className="ae-walkway">
                             {damGapCm}cm
                           </div>
                         )}
                       </React.Fragment>
                     ))}
                   </div>
-                  <p className="text-sm text-[#526356]">
+                  <p>
                     Dam length: <strong>{result.damLengthM}m</strong> · Net planting bed area:{" "}
                     <strong className="text-[#153d2b]">
                       {result.totalDamAreaSqm} m² ({result.effectivePlantingPct}% utilization)
@@ -824,17 +879,12 @@ export function AgentEstimationStudio({
             </section>
 
             {/* 02 · TOP SHAPE & POLYMER */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-6">
-              <div className="border-b border-[#e5ebe0] pb-4">
-                <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                  02 · Roof Structure &amp; Polymer Cover
-                </span>
-                <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                  Top Shape (Curve or Inverse V) &amp; Polymer Type
-                </h2>
-              </div>
+            <section id="roof" className="ae-section ae-options">
+              <SectionHeading icon={RoofIcon} eyebrow="Roof Structure &amp; Polymer Cover">
+                Top Shape (Curve or Inverse V) &amp; Polymer Type
+              </SectionHeading>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="ae-choice-grid">
                 {(
                   [
                     {
@@ -857,52 +907,40 @@ export function AgentEstimationStudio({
                       key={opt.id}
                       type="button"
                       onClick={() => setTopShape(opt.id)}
-                      className={`overflow-hidden rounded-2xl border text-left transition ${
-                        active
-                          ? "border-[#153d2b] bg-[#eaf1e6] ring-2 ring-[#153d2b]/20"
-                          : "border-[#dce4d8] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                      }`}
+                      aria-pressed={active}
+                      className="ae-choice ae-photo-choice"
                     >
-                      <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#dce4d8]">
+                      <span className="relative block aspect-video w-full">
                         <img
                           src={opt.image}
                           alt={opt.title}
                           className="h-full w-full object-cover"
                         />
                         {active && (
-                          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#153d2b] px-2.5 py-1 text-xs font-bold text-[#d7edc9]">
-                            <Check className="h-3.5 w-3.5" /> Selected
+                          <span className="ae-choice-tag">
+                            <Check size={14} aria-hidden="true" /> Selected
                           </span>
                         )}
-                      </div>
-                      <div className="p-4">
-                        <span className="block text-base font-extrabold text-[#153d2b]">
-                          {opt.title}
-                        </span>
-                        <p className="mt-1 text-sm leading-5 text-[#526356]">
-                          {opt.desc}
-                        </p>
-                      </div>
+                      </span>
+                      <span className="block p-[14px]">
+                        <span className="ae-choice-title">{opt.title}</span>
+                        <span className="ae-choice-detail">{opt.desc}</span>
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f8f7f1] px-4 py-3.5 border border-[#e0e7dc]">
-                <span className="text-sm font-extrabold text-[#153d2b]">
-                  Steel Pipe Material
-                </span>
-                <div className="flex gap-2">
+              <div className="ae-option-row">
+                <span className="ae-choice-title" id="pipe-label">Steel Pipe Material</span>
+                <div className="flex gap-2" role="group" aria-labelledby="pipe-label">
                   {(["GI Pipe", "MS Pipe"] as const).map((mat) => (
                     <button
                       key={mat}
                       type="button"
                       onClick={() => setPipeMaterialType(mat)}
-                      className={`rounded-full px-4 py-1.5 text-sm font-bold transition ${
-                        pipeMaterialType === mat
-                          ? "bg-[#153d2b] text-white"
-                          : "bg-white text-[#506557] border border-[#dce4d8]"
-                      }`}
+                      aria-pressed={pipeMaterialType === mat}
+                      className="ae-option-btn"
                     >
                       {mat}
                     </button>
@@ -911,35 +949,28 @@ export function AgentEstimationStudio({
               </div>
 
               {/* Automated Polymer Area Readout */}
-              <div className="rounded-2xl border border-[#cbd9c9] bg-[#f1f5ed] p-4 space-y-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm font-extrabold text-[#153d2b]">
-                    Required Polymer Top Cover Area
-                  </span>
-                  <span className="text-xl font-extrabold text-[#287a50] tabular-nums">
+              <div className="ae-option-readout">
+                <div className="ae-option-row">
+                  <span className="font-semibold">Required Polymer Top Cover Area</span>
+                  <span className="text-[18px] font-bold">
                     {result.totalPolymerAreaSqm} sq.m
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#506557]">
+                <div className="ae-option-row">
                   <span>
                     Net roof cover: <strong>{result.netPolymerAreaSqm} m²</strong>
                   </span>
-                  <span>·</span>
                   <span>
                     Bending &amp; C-profile tightening extra:{" "}
-                    <strong className="text-[#153d2b]">
-                      +{result.extraBendingTighteningSqm} m²
-                    </strong>
+                    <strong>+{result.extraBendingTighteningSqm} m²</strong>
                   </span>
                 </div>
               </div>
 
               {/* Polymer Family Switcher with Real Material Swatch Photos */}
-              <div className="space-y-3.5">
-                <label className="block text-sm font-extrabold text-[#153d2b]">
-                  Polymer Category &amp; Unit
-                </label>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-3" role="group" aria-labelledby="polymer-label">
+                <h3 className="ae-choice-title" id="polymer-label">Polymer Category &amp; Unit</h3>
+                <div className="ae-choice-grid">
                   {(
                     [
                       {
@@ -962,31 +993,26 @@ export function AgentEstimationStudio({
                         key={fam.id}
                         type="button"
                         onClick={() => handlePolymerFamilyChange(fam.id)}
-                        className={`flex items-center gap-3.5 rounded-2xl border p-2.5 text-left transition ${
-                          active
-                            ? "border-[#153d2b] bg-[#eaf1e6]"
-                            : "border-[#dce4d8] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                        }`}
+                        aria-pressed={active}
+                        className="ae-choice ae-photo-choice"
                       >
                         <img
                           src={fam.image}
                           alt={fam.label}
-                          className="h-16 w-24 shrink-0 rounded-xl object-cover"
+                          className="aspect-[2.6] w-full object-cover"
                         />
-                        <div className="min-w-0 flex-1 pr-1">
-                          <span className="block text-sm font-extrabold text-[#153d2b]">
-                            {fam.label}
+                        <span className="block w-full p-[14px]">
+                          <span className="ae-choice-title">
+                            {fam.label} <ChoiceCheck active={active} />
                           </span>
-                          <span className="mt-0.5 block text-xs leading-4 text-[#526356]">
-                            {fam.sub}
-                          </span>
-                        </div>
+                          <span className="ae-choice-detail">{fam.sub}</span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="ae-choice-grid">
                   {familyPolymers.map((poly) => {
                     const active = polymerId === poly.id;
                     const unitLabel = `${poly.specValue ?? poly.thicknessMicron} ${poly.specUnit || (polymerFamily === "Seal Polymer" ? "GSM" : "micron")}`;
@@ -995,31 +1021,24 @@ export function AgentEstimationStudio({
                         key={poly.id}
                         type="button"
                         onClick={() => setPolymerId(poly.id)}
-                        className={`rounded-2xl border p-4 text-left transition ${
-                          active
-                            ? "border-[#153d2b] bg-[#eaf1e6]"
-                            : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                        }`}
+                        aria-pressed={active}
+                        className="ae-choice"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-sm font-extrabold text-[#153d2b]">
-                            {poly.name}
-                          </span>
-                          <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-[#287a50] border border-[#dce4d8]">
-                            {unitLabel}
-                          </span>
-                        </div>
-                        <div className="mt-2.5 flex items-center justify-between text-sm">
-                          <span className="text-[#526356]">
+                        <span className="ae-choice-title">
+                          {poly.name} <ChoiceCheck active={active} />
+                        </span>
+                        <span className="ae-option-row mt-auto">
+                          <span className="ae-choice-detail">
+                            <span className="block">{unitLabel}</span>
                             {formatNPR(poly.ratePerSqmNPR, { decimals: 0 })}/m²
                           </span>
-                          <span className="font-extrabold text-[#153d2b] tabular-nums">
+                          <span className="ae-option-price self-end">
                             {formatNPR(
                               result.totalPolymerAreaSqm * poly.ratePerSqmNPR,
                               { decimals: 0 }
                             )}
                           </span>
-                        </div>
+                        </span>
                       </button>
                     );
                   })}
@@ -1028,60 +1047,46 @@ export function AgentEstimationStudio({
             </section>
 
             {/* 03 · JALI / MESH TYPE */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e5ebe0] pb-4">
-                <div>
-                  <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                    03 · Sidewall Jali (Optional)
-                  </span>
-                  <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                    Insect &amp; Shade Net (जाली)
-                  </h2>
-                </div>
-                {result.hasJali && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-[#506557]">
-                      Side Net Ht (m)
+            <section id="net" className="ae-section ae-options">
+              <SectionHeading
+                icon={NetIcon}
+                eyebrow="Sidewall Jali (Optional)"
+                action={result.hasJali && (
+                  <label className="flex items-center gap-2 text-[13px] font-semibold">
+                    Side Net Ht (m)
+                    <span className="w-[80px]">
+                      <NumericInput
+                        min={0.5}
+                        max={gutterHeightM}
+                        fallbackValue={2.0}
+                        value={sidewallNetHeightM}
+                        onValueChange={setSidewallNetHeightM}
+                        className={inputCls}
+                      />
                     </span>
-                    <NumericInput
-                      min={0.5}
-                      max={gutterHeightM}
-                      fallbackValue={2.0}
-                      value={sidewallNetHeightM}
-                      onValueChange={setSidewallNetHeightM}
-                      className="w-24 rounded-xl border border-[#cbd9c9] bg-[#fcfbf7] px-3 py-2 text-sm font-bold tabular-nums"
-                    />
-                  </div>
+                  </label>
                 )}
-              </div>
+              >
+                Insect &amp; Shade Net (जाली)
+              </SectionHeading>
 
-              <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
-                <img
-                  src="/images/jali-mesh.jpg"
-                  alt="40-Mesh UV Insect Net with bottom apron and manual roll-up crank handle"
-                  className="h-36 w-full object-cover"
-                />
-              </div>
+              <img
+                src="/images/jali-mesh.jpg"
+                alt="40-Mesh UV Insect Net with bottom apron and manual roll-up crank handle"
+                className="ae-option-photo"
+              />
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="ae-choice-grid">
                 <button
                   type="button"
                   onClick={() => setJaliId("NONE")}
-                  className={`rounded-2xl border p-4 text-left transition ${
-                    jaliId === "NONE"
-                      ? "border-[#153d2b] bg-[#eaf1e6]"
-                      : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                  }`}
+                  aria-pressed={jaliId === "NONE"}
+                  className="ae-choice col-span-full"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      None (Open Sides / No Jali)
-                    </span>
-                    {jaliId === "NONE" && <Check className="h-5 w-5 text-[#287a50]" />}
-                  </div>
-                  <p className="mt-1 text-xs text-[#526356]">
-                    Optional — 0 sq.m · NPR 0
-                  </p>
+                  <span className="ae-choice-title">
+                    None (Open Sides / No Jali) <ChoiceCheck active={jaliId === "NONE"} />
+                  </span>
+                  <span className="ae-choice-detail">Optional — 0 sq.m · NPR 0</span>
                 </button>
 
                 {catalog.meshes.map((mesh) => {
@@ -1091,252 +1096,227 @@ export function AgentEstimationStudio({
                       key={mesh.id}
                       type="button"
                       onClick={() => setJaliId(mesh.id)}
-                      className={`rounded-2xl border p-4 text-left transition ${
-                        active
-                          ? "border-[#153d2b] bg-[#eaf1e6]"
-                          : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                      }`}
+                      aria-pressed={active}
+                      className="ae-choice"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-extrabold text-[#153d2b]">
-                          {mesh.name}
+                      <span className="ae-choice-title">
+                        {mesh.name} <ChoiceCheck active={active} />
+                      </span>
+                      <span className="ae-option-row mt-auto">
+                        <span className="ae-choice-detail">{mesh.meshCategory}</span>
+                        <span aria-hidden="true" className="ae-choice-detail">·</span>
+                        <span className="ae-option-price">
+                          {formatNPR(mesh.ratePerSqmNPR, { decimals: 0 })}/m²
                         </span>
-                        {active && <Check className="h-5 w-5 text-[#287a50]" />}
-                      </div>
-                      <p className="mt-1 text-xs text-[#526356]">
-                        {mesh.meshCategory} · {formatNPR(mesh.ratePerSqmNPR, { decimals: 0 })}/m²
-                      </p>
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
               {result.hasJali && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#f1f5ed] px-4 py-3.5 text-sm text-[#244b32] border border-[#dce4d8]">
-                  <span>
-                    Calculated Jali Area: <strong>{result.jaliAreaSqm} sq.m</strong>
-                  </span>
-                  <strong className="text-base text-[#153d2b] tabular-nums">
-                    {formatNPR(result.jaliCostNPR, { decimals: 0 })}
-                  </strong>
+                <div className="ae-option-readout">
+                  <div className="ae-option-row">
+                    <span>
+                      Calculated Jali Area: <strong>{result.jaliAreaSqm} sq.m</strong>
+                    </span>
+                    <strong className="ae-option-price">
+                      {formatNPR(result.jaliCostNPR, { decimals: 0 })}
+                    </strong>
+                  </div>
                 </div>
               )}
             </section>
 
-            {/* 04 · IRRIGATION, MOTOR, AUTO MIXTURE & MULTI-SELECT SENSORS */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-6">
-              <div className="border-b border-[#e5ebe0] pb-4">
-                <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                  04 · Irrigation, Equipment &amp; Sensors
-                </span>
-                <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                  Drip, Motor, Auto Mixture &amp; Multi-Select Sensors
-                </h2>
-              </div>
+            {/* 04 · IRRIGATION, MOTOR & AUTO MIXTURE */}
+            <section id="irrigation" className="ae-section ae-options">
+              <SectionHeading icon={IrrigationIcon} eyebrow="Irrigation, Equipment &amp; Sensors">
+                Drip, Motor, Auto Mixture &amp; Multi-Select Sensors
+              </SectionHeading>
 
-              <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
-                <img
-                  src="/images/sensors-automixture.jpg"
-                  alt="Irrigation 1HP motor pump, disc filter, Venturi auto-mixture dosing barrel and climate sensor"
-                  className="h-40 w-full object-cover"
-                />
-              </div>
+              <img
+                src="/images/sensors-automixture.jpg"
+                alt="Irrigation 1HP motor pump, disc filter, Venturi auto-mixture dosing barrel and climate sensor"
+                className="ae-option-photo object-[center_75%]"
+              />
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                <label className="flex flex-col justify-between rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 cursor-pointer">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      Drip Irrigation
-                    </span>
+              <div className="ae-choice-grid ae-equipment">
+                <label className="ae-choice">
+                  <span className="ae-choice-title">
+                    <span><Droplet aria-hidden="true" /> Drip Irrigation</span>
                     <input
                       type="checkbox"
                       checked={includeIrrigation}
                       onChange={(e) => setIncludeIrrigation(e.target.checked)}
-                      className="h-5 w-5 rounded accent-[#153d2b]"
                     />
-                  </div>
-                  <p className="mt-2 text-xs text-[#526356]">
+                  </span>
+                  <span className="ae-choice-detail">
                     {includeIrrigation
                       ? `${result.numDams} dams (${result.dripLateralMeters}m)`
                       : "Excluded"}
-                  </p>
+                  </span>
                   {includeIrrigation && (
-                    <div className="mt-2 flex items-center justify-between text-xs font-bold text-[#287a50]">
-                      <span>Lines/dam:</span>
+                    <span className="ae-option-row mt-auto text-[12px] font-semibold">
+                      <span id="lines-label">Lines/dam:</span>
                       <select
+                        aria-labelledby="lines-label"
                         value={dripLinesPerDam}
                         onChange={(e) => setDripLinesPerDam(Number(e.target.value))}
-                        className="rounded-lg border border-[#cbd9c9] bg-white px-2 py-1 text-sm text-[#153d2b]"
+                        className={inputCls}
                       >
                         <option value={1}>1</option>
                         <option value={2}>2</option>
                         <option value={3}>3</option>
                       </select>
-                    </div>
+                    </span>
                   )}
                 </label>
 
-                <label className="flex flex-col justify-between rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 cursor-pointer">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      Water Motor
-                    </span>
+                <label className="ae-choice">
+                  <span className="ae-choice-title">
+                    <span><Cog aria-hidden="true" /> Water Motor</span>
                     <input
                       type="checkbox"
                       checked={includeMotor}
                       onChange={(e) => setIncludeMotor(e.target.checked)}
-                      className="h-5 w-5 rounded accent-[#153d2b]"
                     />
-                  </div>
-                  <p className="mt-2 text-xs text-[#526356]">1 HP Pump Set</p>
-                  <p className="mt-2 text-sm font-extrabold text-[#153d2b] tabular-nums">
+                  </span>
+                  <span className="ae-choice-detail">1 HP Pump Set</span>
+                  <span className="ae-option-price mt-auto">
                     {formatNPR(catalog.settings.motorPumpRateNPR ?? 18500, {
                       decimals: 0,
                     })}
-                  </p>
+                  </span>
                 </label>
 
-                <label className="flex flex-col justify-between rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 cursor-pointer">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-extrabold text-[#153d2b]">
-                      Auto Mixture
-                    </span>
+                <label className="ae-choice">
+                  <span className="ae-choice-title">
+                    <span><FlaskConical aria-hidden="true" /> Auto Mixture</span>
                     <input
                       type="checkbox"
                       checked={includeAutoMixture}
                       onChange={(e) => setIncludeAutoMixture(e.target.checked)}
-                      className="h-5 w-5 rounded accent-[#153d2b]"
                     />
-                  </div>
-                  <p className="mt-2 text-xs text-[#526356]">Auto Nutrient Dosing</p>
-                  <p className="mt-2 text-sm font-extrabold text-[#153d2b] tabular-nums">
+                  </span>
+                  <span className="ae-choice-detail">Auto Nutrient Dosing</span>
+                  <span className="ae-option-price mt-auto">
                     {formatNPR(catalog.settings.autoMixtureRateNPR ?? 24000, {
                       decimals: 0,
                     })}
-                  </p>
+                  </span>
                 </label>
               </div>
+            </section>
 
-              {/* Multi-Select Sensors */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-extrabold text-[#153d2b]">
-                    Sensors (Select Any Combination)
-                  </label>
-                  {result.sensorsSubtotalNPR > 0 && (
-                    <span className="text-sm font-extrabold text-[#287a50] tabular-nums">
-                      Sensors: {formatNPR(result.sensorsSubtotalNPR, { decimals: 0 })}
-                    </span>
-                  )}
-                </div>
+            {/* Multi-Select Sensors */}
+            <section id="sensors" className="ae-section ae-options">
+              <SectionHeading
+                icon={EquipmentIcon}
+                action={result.sensorsSubtotalNPR > 0 && (
+                  <span className="ae-option-price">
+                    Sensors: {formatNPR(result.sensorsSubtotalNPR, { decimals: 0 })}
+                  </span>
+                )}
+              >
+                Sensors (Select Any Combination)
+              </SectionHeading>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {sensorList.map((sensor) => {
-                    const qty = getSensorQty(sensor.id);
-                    const selected = qty > 0;
-                    return (
-                      <div
-                        key={sensor.id}
-                        className={`rounded-2xl border p-4 transition ${
-                          selected
-                            ? "border-[#153d2b] bg-[#eaf1e6]"
-                            : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                        }`}
+              <div className="grid gap-[10px]">
+                {sensorList.map((sensor) => {
+                  const qty = getSensorQty(sensor.id);
+                  const selected = qty > 0;
+                  const SensorIcon = sensorIcons.get(sensor.code) ?? EquipmentIcon;
+                  return (
+                    <div key={sensor.id} className="ae-choice ae-sensor">
+                      <button
+                        type="button"
+                        onClick={() => toggleSensor(sensor.id)}
+                        aria-pressed={selected}
+                        className="ae-sensor-toggle"
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <SensorIcon size={22} strokeWidth={1.75} aria-hidden="true" />
+                        <span>
+                          <span className="ae-choice-title">{sensor.name}</span>
+                          <span className="ae-choice-detail">
+                            {sensor.category} ·{" "}
+                            {formatNPR(sensor.rateNPR, { decimals: 0 })}/{sensor.unit}
+                          </span>
+                        </span>
+                      </button>
+
+                      {selected ? (
+                        <div className="ae-stepper" role="group" aria-label={sensor.name}>
                           <button
                             type="button"
-                            onClick={() => toggleSensor(sensor.id)}
-                            className="flex-1 text-left"
+                            onClick={() => setSensorQty(sensor.id, qty - 1)}
+                            aria-label="Decrease sensor quantity"
                           >
-                            <div className="text-sm font-extrabold text-[#153d2b]">
-                              {sensor.name}
-                            </div>
-                            <div className="mt-0.5 text-xs text-[#526356]">
-                              {sensor.category} ·{" "}
-                              {formatNPR(sensor.rateNPR, { decimals: 0 })}/{sensor.unit}
-                            </div>
+                            <Minus size={16} aria-hidden="true" />
                           </button>
-
-                          {selected ? (
-                            <div className="flex items-center gap-1 rounded-full bg-white px-2 py-1 border border-[#cbd9c9]">
-                              <button
-                                type="button"
-                                onClick={() => setSensorQty(sensor.id, qty - 1)}
-                                className="rounded-full p-1 text-[#506557] hover:bg-[#f1f5ed]"
-                                aria-label="Decrease sensor quantity"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="min-w-[20px] text-center text-sm font-extrabold text-[#153d2b] tabular-nums">
-                                {qty}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setSensorQty(sensor.id, qty + 1)}
-                                className="rounded-full p-1 text-[#506557] hover:bg-[#f1f5ed]"
-                                aria-label="Increase sensor quantity"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => toggleSensor(sensor.id)}
-                              className="rounded-full border border-[#cbd9c9] bg-white px-3.5 py-1.5 text-xs font-bold text-[#244b32] hover:bg-[#153d2b] hover:text-white"
-                            >
-                              + Add
-                            </button>
-                          )}
+                          <span className="min-w-[24px] text-center" aria-live="polite">
+                            {qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSensorQty(sensor.id, qty + 1)}
+                            aria-label="Increase sensor quantity"
+                          >
+                            <Plus size={16} aria-hidden="true" />
+                          </button>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggleSensor(sensor.id)}
+                          className="ae-option-btn"
+                          aria-label={`+ Add ${sensor.name}`}
+                        >
+                          + Add
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
             {/* 05 · LUMPSUM / लमसम् & VAT */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#e5ebe0] pb-4">
-                <div>
-                  <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                    05 · Lumpsum &amp; Tax
-                  </span>
-                  <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                    Lumpsum / लमसम् (Small Irons, थाक्रा &amp; Misc)
-                  </h2>
-                </div>
-                <div className="flex gap-1.5">
-                  {[0, 5000, 10000, 20000].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setLumpsumNPR(amt)}
-                      className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3.5 py-1 text-xs font-bold text-[#153d2b] hover:bg-[#e4eddd]"
-                    >
-                      {amt === 0 ? "Clear" : `+${(amt / 1000).toFixed(0)}k`}
-                    </button>
-                  ))}
-                </div>
+            <section id="costs" className="ae-section ae-options">
+              <SectionHeading icon={CostsIcon} eyebrow="Lumpsum &amp; Tax">
+                Lumpsum / लमसम् (Small Irons, थाक्रा &amp; Misc)
+              </SectionHeading>
+
+              <div className="grid grid-cols-4 gap-2">
+                {[0, 5000, 10000, 20000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setLumpsumNPR(amt)}
+                    aria-pressed={lumpsumNPR === amt}
+                    className="ae-option-btn"
+                  >
+                    {amt === 0 ? "Clear" : `+${(amt / 1000).toFixed(0)}k`}
+                  </button>
+                ))}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="ae-choice-grid">
                 <div>
-                  <label className={labelCls}>Lumpsum Amount (NPR)</label>
+                  <label className={labelCls} htmlFor="lumpsum">Lumpsum Amount (NPR)</label>
                   <NumericInput
+                    id="lumpsum"
                     min={0}
                     allowDecimal={false}
                     fallbackValue={0}
                     value={lumpsumNPR}
                     onValueChange={setLumpsumNPR}
-                    className={`${inputCls} font-extrabold tabular-nums`}
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Short Note (Optional)</label>
+                  <label className={labelCls} htmlFor="lumpsum-note">Short Note (Optional)</label>
                   <input
+                    id="lumpsum-note"
                     type="text"
                     placeholder="Small irons, थाक्रा, ropes, nails..."
                     value={lumpsumNote}
@@ -1346,18 +1326,19 @@ export function AgentEstimationStudio({
                 </div>
               </div>
 
-              <div className="space-y-2.5">
-                <label className={labelCls}>
+              <div>
+                <label className={labelCls} htmlFor="estimator-remarks">
                   Bill Remarks / कैफियत (Printed on Official Paper Bill)
                 </label>
                 <textarea
+                  id="estimator-remarks"
                   rows={3}
                   placeholder="Write payment schedule, delivery terms, site conditions, or special notes..."
                   value={billRemarks}
                   onChange={(e) => setBillRemarks(e.target.value)}
                   className={inputCls}
                 />
-                <div className="flex flex-wrap gap-1.5">
+                <div className="ae-choice-grid ae-snippets mt-3">
                   {[
                     "50% advance, 40% on delivery, 10% on completion.",
                     "Civil pit digging & electricity by client.",
@@ -1376,7 +1357,9 @@ export function AgentEstimationStudio({
                               : snippet
                         )
                       }
-                      className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3 py-1 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
+                      className="ae-option-btn"
+                      title={snippet}
+                      aria-label={`+ ${snippet}`}
                     >
                       + {snippet.slice(0, 34)}…
                     </button>
@@ -1384,50 +1367,29 @@ export function AgentEstimationStudio({
                 </div>
               </div>
 
-              <label className="flex items-center justify-between rounded-2xl border border-[#cbd9c9] bg-[#eaf1e6] px-5 py-4 cursor-pointer">
-                <div>
-                  <span className="block text-base font-extrabold text-[#153d2b]">
-                    Include 13% Nepal VAT
-                  </span>
-                  <span className="text-sm text-[#506557]">
-                    Uncheck for VAT-exempt farmer estimates
-                  </span>
-                </div>
+              <label className="ae-choice ae-tax">
+                <span>
+                  <span className="ae-choice-title">Include 13% Nepal VAT</span>
+                  <span className="ae-choice-detail">Uncheck for VAT-exempt farmer estimates</span>
+                </span>
                 <input
                   type="checkbox"
                   checked={includeVat}
                   onChange={(e) => setIncludeVat(e.target.checked)}
-                  className="h-5 w-5 rounded accent-[#153d2b]"
                 />
               </label>
             </section>
           </div>
 
           {/* RIGHT COLUMN: Realistic 3D View / Real Photo + Total Installation Ledger */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-[92px] space-y-6">
-            <div className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/95 p-5 shadow-sm space-y-4">
-              <div className="flex items-center gap-1.5 rounded-full border border-[#dce4d8] bg-[#f6f4ec] p-1">
-                <button
-                  type="button"
-                  onClick={() => setVisualTab("3d")}
-                  className={`flex-1 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                    visualTab === "3d"
-                      ? "bg-[#153d2b] text-white"
-                      : "text-[#506557] hover:text-[#153d2b]"
-                  }`}
-                >
-                  Live 3D Structural Model
+          <aside className="ae-review" aria-label="Visualization and estimate">
+            <div className="ae-preview" id="preview">
+              <div className="ae-tabs">
+                <button type="button" onClick={() => setVisualTab("3d")} aria-pressed={visualTab === "3d"}>
+                  <Box size={17} /> Live 3D Structural Model
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setVisualTab("photo")}
-                  className={`flex-1 rounded-full px-3.5 py-2 text-xs font-bold transition ${
-                    visualTab === "photo"
-                      ? "bg-[#153d2b] text-white"
-                      : "text-[#506557] hover:text-[#153d2b]"
-                  }`}
-                >
-                  Real Reference Photos
+                <button type="button" onClick={() => setVisualTab("photo")} aria-pressed={visualTab === "photo"}>
+                  <Images size={17} /> Real Reference Photos
                 </button>
               </div>
 
@@ -1447,7 +1409,7 @@ export function AgentEstimationStudio({
                   onSnapshotReady={setCaptured3DSnapshot}
                 />
               ) : (
-                <div className="space-y-3">
+                <div className="ae-photos space-y-3">
                   <div className="overflow-hidden rounded-2xl border border-[#dce4d8]">
                     <img
                       src={
@@ -1498,85 +1460,40 @@ export function AgentEstimationStudio({
               )}
             </div>
 
-            <div className="rounded-[1.75rem] bg-[#153d2b] p-6 text-white shadow-xl shadow-[#153d2b]/10 space-y-5">
-              <div className="flex items-baseline justify-between border-b border-white/15 pb-3.5">
+            <section className="ae-ledger" id="quotation">
+              <div className="ae-total">
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#a9cba5]">
-                    {displayLocation}
-                  </p>
-                  <h3 className="mt-1 text-xl font-extrabold text-white">
-                    Total Installation Cost
-                  </h3>
+                  <h3>Total Installation Cost</h3>
+                  <strong aria-label="Total Price">{formatNPR(result.grandTotalNPR, { decimals: 0 })}</strong>
                 </div>
-                <span className="rounded-full bg-white/10 px-3.5 py-1 text-sm font-bold text-[#d7edc9] tabular-nums">
-                  {result.areaSqm} m²
-                </span>
+                <div>
+                  <span>{formatNPR(result.costPerSqmNPR, { decimals: 0 })}/m²</span>
+                  <span>{formatNPR(result.costPerSqftNPR, { decimals: 0 })}/ft²</span>
+                </div>
               </div>
-
-              <div className="space-y-3 text-sm">
-                {result.lineItems.map((line) => (
-                  <div
-                    key={line.id}
-                    className="flex items-start justify-between gap-3 border-b border-white/10 pb-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-white">{line.label}</p>
-                      <p className="text-xs text-[#b8cbb9] leading-5 mt-0.5">
-                        {line.qtyLabel} · {line.detail}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-extrabold text-[#e4eddd] tabular-nums">
-                      {formatNPR(line.amountNPR, { decimals: 0 })}
-                    </span>
+              <div className="ae-site">
+                <MapPin size={15} /><span>{displayLocation}</span><b>{result.areaSqm} m²</b>
+              </div>
+              {result.lineItems.map((line) => (
+                <div key={line.id} className="ae-line">
+                  <div>
+                    <p>{line.label}</p>
+                    <small>{line.qtyLabel} · {line.detail}</small>
                   </div>
-                ))}
-
-                <div className="flex justify-between pt-1 font-semibold text-white">
-                  <span>Sub-Total</span>
-                  <span className="tabular-nums">
-                    {formatNPR(result.subTotalNPR, { decimals: 0 })}
-                  </span>
+                  <b>{formatNPR(line.amountNPR, { decimals: 0 })}</b>
                 </div>
-
-                <div className="flex justify-between text-[#c2d2c3]">
-                  <span>
-                    VAT ({result.vatEnabled ? `${result.vatRatePercent}%` : "Exempt"})
-                  </span>
-                  <span className="tabular-nums">
-                    {formatNPR(result.vatAmountNPR, { decimals: 0 })}
-                  </span>
-                </div>
+              ))}
+              <div className="ae-line">
+                <span>Sub-Total</span><b>{formatNPR(result.subTotalNPR, { decimals: 0 })}</b>
               </div>
-
-              <div className="rounded-2xl bg-[#d7edc9] p-4 text-[#153d2b]">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-extrabold uppercase tracking-[0.14em]">
-                    Total Price
-                  </span>
-                  <span className="text-2xl font-extrabold tracking-tight tabular-nums">
-                    {formatNPR(result.grandTotalNPR, { decimals: 0 })}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex items-center justify-between text-sm font-bold text-[#28563a]">
-                  <span>
-                    {formatNPR(result.costPerSqmNPR, { decimals: 0 })}/m²
-                  </span>
-                  <span>
-                    {formatNPR(result.costPerSqftNPR, { decimals: 0 })}/ft²
-                  </span>
-                </div>
-                <p className="mt-2.5 border-t border-[#153d2b]/15 pt-2 text-xs leading-5 text-[#244b32]">
-                  {result.amountInWords}
-                </p>
+              <div className="ae-line">
+                <span>VAT ({result.vatEnabled ? result.vatRatePercent + "%" : "Exempt"})</span>
+                <b>{formatNPR(result.vatAmountNPR, { decimals: 0 })}</b>
               </div>
-
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("paper-bill")}
-                  className="flex-1 rounded-full bg-white px-4 py-2.5 text-sm font-extrabold text-[#153d2b] transition hover:bg-[#e4eddd]"
-                >
-                  Open Paper Bill
+              <p className="ae-words"><b>Total Price</b> · {result.amountInWords}</p>
+              <div className="ae-ledger-actions">
+                <button type="button" onClick={() => setViewMode("paper-bill")} className="ae-button ae-primary">
+                  <FileText size={16} /> Open Paper Bill
                 </button>
                 <button
                   type="button"
@@ -1592,12 +1509,12 @@ export function AgentEstimationStudio({
                     setIncludeMotor(false);
                     setIncludeAutoMixture(false);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/10"
+                  className="ae-button"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" /> Reset
+                  <RotateCcw size={15} /> Reset
                 </button>
               </div>
-            </div>
+            </section>
           </aside>
         </div>
       )}
@@ -1608,7 +1525,7 @@ export function AgentEstimationStudio({
       {/* ================================================================= */}
       {/* Quick Remarks Editor Bar above Paper Bill (Hidden on Print) */}
       {viewMode === "paper-bill" && (
-        <div className="no-print mx-auto max-w-[860px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm">
+        <div className="no-print mx-auto mb-8 font-sans max-w-[860px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <label className="text-sm font-extrabold text-[#153d2b]">
               Remarks / कैफियत (Updates live on the printable paper bill below)
@@ -1626,7 +1543,7 @@ export function AgentEstimationStudio({
             value={billRemarks}
             onChange={(e) => setBillRemarks(e.target.value)}
             placeholder="Add special payment terms, delivery instructions, warranty or site remarks..."
-            className={inputCls}
+            className="w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none"
           />
         </div>
       )}
@@ -1638,7 +1555,7 @@ export function AgentEstimationStudio({
             : viewMode === "estimator"
               ? "hidden print:block"
               : "hidden"
-        } mx-auto max-w-[860px] paper-bill-sheet p-3 sm:p-5 print-container`}
+        } mx-auto max-w-[860px] paper-bill-sheet font-sans text-[1rem] leading-[1.55] p-3 sm:p-5 print-container`}
       >
         <div className="border-2 border-[#1b2821] p-1 print:p-0.5">
           <div className="border border-[#1b2821] p-4 sm:p-7 print:p-3">

@@ -1,0 +1,105 @@
+.agent-studio .engineering-doc .paper-bill-sheet {
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--forest);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(23 37 27 / 5%);
+  padding: clamp(14px, 3vw, 34px);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-studio .engineering-doc .paper-bill-table :is(th, td) {
+  border-color: #d2ded6;
+  line-height: 1.45;
+}
+
+.agent-studio .engineering-doc .paper-bill-table thead {
+  background: var(--forest);
+  color: white;
+}
+
+.agent-studio .engineering-doc .paper-bill-table .quote-total {
+  background: var(--mint);
+  color: var(--forest);
+  font-weight: 800;
+}
+
+.agent-studio .engineering-doc .paper-bill-table .quote-total td:last-child {
+  white-space: nowrap;
+  font-size: 1.1em;
+}
+
+.agent-studio .engineering-doc .doc-ledger .tabular-nums {
+  white-space: nowrap;
+}
+
+.agent-studio .engineering-doc .doc-key-values td:nth-child(odd) {
+  background: #eef6f0;
+  color: var(--forest);
+}
+
+@media screen {
+  .agent-studio .engineering-doc .paper-bill-table {
+    font-size: 12px;
+  }
+
+  .agent-studio .engineering-doc .doc-ledger {
+    min-width: 820px;
+  }
+}
+
+@media screen and (max-width: 720px) {
+  .agent-studio .engineering-doc .doc-key-values tr {
+    display: grid;
+    grid-template-columns: minmax(100px, 36%) 1fr;
+  }
+
+  .agent-studio .engineering-doc .doc-key-values,
+  .agent-studio .engineering-doc .doc-key-values tbody {
+    display: block;
+  }
+
+  .agent-studio .engineering-doc .doc-key-values td {
+    width: auto;
+  }
+}
+
+@media print {
+  .agent-studio .engineering-doc .paper-bill-sheet {
+    border-radius: 0;
+    line-height: 1.35;
+  }
+
+  .agent-studio .engineering-doc .paper-bill-table thead {
+    color: var(--ink);
+    background: #e7f3eb;
+  }
+
+  .agent-studio .engineering-doc .paper-bill-table :is(th, td) {
+    border-color: #829489;
+    padding: 3px 5px;
+    line-height: 1.25;
+  }
+
+  .agent-studio .engineering-doc .overflow-x-auto {
+    overflow: visible;
+  }
+
+  .agent-studio .engineering-doc .doc-ledger :is(th, td) {
+    padding: 3px;
+    font-size: 10px;
+  }
+
+  .agent-studio .engineering-doc .doc-measurements th:last-child {
+    width: 21%;
+  }
+
+  /* Reserve space for sign-off when the optional equipment rows are present. */
+  .agent-studio .engineering-doc .doc-ledger:has(tbody > tr:nth-child(12)) :is(th, td) {
+    padding-block: 2px;
+    font-size: 9.5px;
+    line-height: 1.18;
+  }
+}
