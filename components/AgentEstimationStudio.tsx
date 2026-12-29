@@ -52,6 +52,14 @@ import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
 import { EngineeringEstimate3Page } from "./EngineeringEstimate3Page";
 import { NumericInput } from "./NumericInput";
 
+function ChoiceCheck({ active }: { active: boolean }) {
+  return (
+    <span className="ae-choice-check" aria-hidden="true">
+      {active && <Check size={12} strokeWidth={3} />}
+    </span>
+  );
+}
+
 interface AgentEstimationStudioProps {
   initialCatalog: MasterCatalog;
   databaseConnected: boolean;
@@ -792,17 +800,12 @@ export function AgentEstimationStudio({
             </section>
 
             {/* 02 · TOP SHAPE & POLYMER */}
-            <section className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/90 p-6 shadow-sm sm:p-7 space-y-6">
-              <div className="border-b border-[#e5ebe0] pb-4">
-                <span className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                  02 · Roof Structure &amp; Polymer Cover
-                </span>
-                <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                  Top Shape (Curve or Inverse V) &amp; Polymer Type
-                </h2>
-              </div>
+            <section id="roof" className="ae-section ae-options">
+              <SectionHeading icon={RoofIcon} eyebrow="Roof Structure &amp; Polymer Cover">
+                Top Shape (Curve or Inverse V) &amp; Polymer Type
+              </SectionHeading>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="ae-choice-grid">
                 {(
                   [
                     {
@@ -825,32 +828,25 @@ export function AgentEstimationStudio({
                       key={opt.id}
                       type="button"
                       onClick={() => setTopShape(opt.id)}
-                      className={`overflow-hidden rounded-2xl border text-left transition ${
-                        active
-                          ? "border-[#153d2b] bg-[#eaf1e6] ring-2 ring-[#153d2b]/20"
-                          : "border-[#dce4d8] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                      }`}
+                      aria-pressed={active}
+                      className="ae-choice ae-photo-choice"
                     >
-                      <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#dce4d8]">
+                      <span className="relative block aspect-video w-full">
                         <img
                           src={opt.image}
                           alt={opt.title}
                           className="h-full w-full object-cover"
                         />
                         {active && (
-                          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#153d2b] px-2.5 py-1 text-xs font-bold text-[#d7edc9]">
-                            <Check className="h-3.5 w-3.5" /> Selected
+                          <span className="ae-choice-tag">
+                            <Check size={14} aria-hidden="true" /> Selected
                           </span>
                         )}
-                      </div>
-                      <div className="p-4">
-                        <span className="block text-base font-extrabold text-[#153d2b]">
-                          {opt.title}
-                        </span>
-                        <p className="mt-1 text-sm leading-5 text-[#526356]">
-                          {opt.desc}
-                        </p>
-                      </div>
+                      </span>
+                      <span className="block p-[14px]">
+                        <span className="ae-choice-title">{opt.title}</span>
+                        <span className="ae-choice-detail">{opt.desc}</span>
+                      </span>
                     </button>
                   );
                 })}

@@ -1,0 +1,132 @@
+/* Size to the configuration column, including when the viewer sits beside it. */
+.agent-studio .ae-options {
+  container: ae-options / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+
+.ae-options .ae-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ae-options .ae-choice {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms, box-shadow 150ms;
+}
+
+.ae-options .ae-choice:hover {
+  border-color: #92b9a0;
+}
+
+.ae-options .ae-choice:is([aria-pressed="true"], :has(input:checked), :has(button[aria-pressed="true"])) {
+  border-color: var(--emerald);
+  background: #f2fcf5;
+  box-shadow: inset 0 0 0 0.5px var(--emerald);
+}
+
+.ae-options .ae-choice-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.ae-options .ae-choice-detail {
+  display: block;
+  margin-top: 4px;
+  color: #52645c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ae-options .ae-choice-check,
+.ae-options .ae-choice input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--forest);
+  cursor: pointer;
+}
+
+.ae-options .ae-choice-check {
+  display: grid;
+  place-items: center;
+  background: white;
+  border: 1px solid #a7b8ad;
+  border-radius: 50%;
+}
+
+.ae-options [aria-pressed="true"] .ae-choice-check,
+.ae-options .ae-choice-tag {
+  background: var(--forest);
+  color: white;
+  border-color: var(--forest);
+}
+
+.ae-options .ae-photo-choice {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+.ae-options .ae-choice-tag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ae-options .ae-option-photo {
+  width: 100%;
+  aspect-ratio: 2.45;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.ae-options .ae-option-readout {
+  display: grid;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 13px 15px;
+  background: #f1f8f3;
+  font-size: 13px;
+  color: var(--forest);
+}
+
+.ae-options .ae-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.ae-options .ae-option-price {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--forest);
+}
