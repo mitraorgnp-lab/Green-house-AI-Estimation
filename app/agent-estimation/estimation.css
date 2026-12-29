@@ -10,3 +10,20 @@
   font-weight: 100 900;
   font-display: swap;
 }
+
+/* Keep shared workspace chrome changes local to this route. */
+body:has(.agent-studio) {
+  --forest: #14532d;
+  --emerald: #16a34a;
+  --mint: #dcfce7;
+  --muted: #64748b;
+  --ink: #17251b;
+  --line: #e2e8e4;
+  --canvas: #f8faf7;
+  --gutter: clamp(18px, 2.6vw, 52px);
+  --gap: clamp(16px, 1.45vw, 26px);
+  --offset: 86px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Inter, "Noto Sans Devanagari", sans-serif;
+}
