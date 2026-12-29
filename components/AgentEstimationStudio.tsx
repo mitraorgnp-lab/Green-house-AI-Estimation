@@ -57,10 +57,28 @@ interface AgentEstimationStudioProps {
   databaseConnected: boolean;
 }
 
-const inputCls =
-  "w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none";
+const inputCls = "ae-field";
+const labelCls = "ae-label";
 
-const labelCls = "block text-sm font-bold text-[#2c4234] mb-1.5";
+function SectionHeading({
+  icon: Icon, eyebrow, children, action,
+}: {
+  icon: LucideIcon;
+  eyebrow?: React.ReactNode;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="ae-heading">
+      <span className="ae-heading-icon"><Icon size={20} aria-hidden /></span>
+      <div>
+        {eyebrow && <p>{eyebrow}</p>}
+        <h2>{children}</h2>
+      </div>
+      {action && <div className="ae-heading-action">{action}</div>}
+    </div>
+  );
+}
 
 function PanBoxes({ pan }: { pan?: string }) {
   const digits = (pan || "").trim().slice(0, 9).padEnd(9, " ").split("");
@@ -1576,7 +1594,7 @@ export function AgentEstimationStudio({
       {/* ================================================================= */}
       {/* Quick Remarks Editor Bar above Paper Bill (Hidden on Print) */}
       {viewMode === "paper-bill" && (
-        <div className="no-print mx-auto max-w-[860px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm">
+        <div className="no-print mx-auto mb-8 font-sans max-w-[860px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <label className="text-sm font-extrabold text-[#153d2b]">
               Remarks / कैफियत (Updates live on the printable paper bill below)
@@ -1594,7 +1612,7 @@ export function AgentEstimationStudio({
             value={billRemarks}
             onChange={(e) => setBillRemarks(e.target.value)}
             placeholder="Add special payment terms, delivery instructions, warranty or site remarks..."
-            className={inputCls}
+            className="w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none"
           />
         </div>
       )}
@@ -1606,7 +1624,7 @@ export function AgentEstimationStudio({
             : viewMode === "estimator"
               ? "hidden print:block"
               : "hidden"
-        } mx-auto max-w-[860px] paper-bill-sheet p-3 sm:p-5 print-container`}
+        } mx-auto max-w-[860px] paper-bill-sheet font-sans text-[1rem] leading-[1.55] p-3 sm:p-5 print-container`}
       >
         <div className="border-2 border-[#1b2821] p-1 print:p-0.5">
           <div className="border border-[#1b2821] p-4 sm:p-7 print:p-3">

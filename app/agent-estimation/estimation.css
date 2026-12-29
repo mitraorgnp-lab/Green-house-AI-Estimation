@@ -109,3 +109,43 @@ body:has(.agent-studio) {
 .ae-modes button:hover, .ae-button:hover, .ae-presets button:hover, .ae-index a:hover { background: #f0f8f1; color: var(--forest); border-color: #a7cdb0; }
 .ae-primary { background: var(--forest); border-color: var(--forest); color: white; }
 .ae-primary:hover { background: #19653a; color: white; }
+.ae-rate-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 14px; align-items: end; }
+.ae-toast, .ae-rates { margin-bottom: var(--gap); }
+.ae-toast { color: var(--forest); padding: 12px; background: var(--mint); }
+.ae-index, .ae-section, .ae-preview, .ae-ledger, .ae-guide {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 13px;
+  box-shadow: 0 2px 4px #183e2110;
+  min-width: 0;
+}
+.ae-section { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; padding: 22px; }
+.ae-heading { gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.ae-heading-icon { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 10px; background: #e4f7e9; color: #15683b; }
+.ae-heading h2 { font-size: 18px; font-weight: 660; letter-spacing: -.025em; line-height: 1.35; }
+.ae-heading-action { margin-left: auto; }
+.ae-customer-grid, .ae-measures, .ae-bed-fields, .ae-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.ae-locality { grid-column: 1/-1; }
+.ae-label, .ae-presets > span { display: block; font-size: 13px; color: #314338; font-weight: 580; margin-bottom: 6px; }
+.ae-label span { color: #647367; font-weight: 430; font-size: 12px; }
+.ae-field, .ae-auto {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid #d5dfd8;
+  background: white;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px #17251b06;
+}
+.ae-field::placeholder { color: #758178; }
+.ae-field:hover { border-color: #94b59f; }
+.agent-studio .ae-field:focus { border-color: #168246; box-shadow: 0 0 0 3px #16a34a1d; outline: none; }
+@media print {
+  .agent-studio { padding: 0; font-size: inherit; }
+}
