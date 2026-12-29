@@ -168,6 +168,10 @@ body:has(.agent-studio) {
 .ae-bed-heading strong { margin-left: auto; white-space: nowrap; }
 .ae-beds p { color: #53645a; font-size: 13px; margin-top: 8px; }
 .ae-bed-fields { grid-template-columns: 1fr 1.1fr 1.2fr; margin: 16px 0; align-items: end; }
+.ae-bed-photo { overflow: hidden; border-radius: 9px; }
+.ae-diagram { display: flex; gap: 6px; align-items: center; margin: 12px 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: 5px; font-size: 12px; text-align: center; }
+.ae-bed { flex: 1 0 54px; color: white; border-radius: 6px; background: #67513c; padding: 10px; }
+.ae-walkway { color: #51665a; }
 @media print {
   .agent-studio { padding: 0; font-size: inherit; }
 }

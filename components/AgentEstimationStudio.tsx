@@ -759,29 +759,29 @@ export function AgentEstimationStudio({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-white p-3.5 border border-[#dce4d8] space-y-3">
-                  <div className="overflow-hidden rounded-xl border border-[#dce4d8]">
+                <div className="ae-planting">
+                  <div className="ae-bed-photo">
                     <img
                       src="/images/interior-dams-drip.jpg"
                       alt="Raised soil dams with 40cm walkways and 16mm drip irrigation laterals"
                       className="h-36 w-full object-cover"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 overflow-hidden">
+                  <div className="ae-diagram" tabIndex={0} role="region" aria-label="Raised bed layout">
                     {Array.from({ length: Math.min(result.numDams, 9) }, (_, idx) => (
                       <React.Fragment key={idx}>
-                        <div className="flex-1 rounded-md bg-[#6b523c] py-2 text-center text-xs font-bold text-white min-w-[40px]">
+                        <div className="ae-bed">
                           D{idx + 1} ({damWidthM}m)
                         </div>
                         {idx < Math.min(result.numDams, 9) - 1 && (
-                          <div className="shrink-0 text-xs font-bold text-[#526356] px-0.5">
+                          <div className="ae-walkway">
                             {damGapCm}cm
                           </div>
                         )}
                       </React.Fragment>
                     ))}
                   </div>
-                  <p className="text-sm text-[#526356]">
+                  <p>
                     Dam length: <strong>{result.damLengthM}m</strong> · Net planting bed area:{" "}
                     <strong className="text-[#153d2b]">
                       {result.totalDamAreaSqm} m² ({result.effectivePlantingPct}% utilization)
