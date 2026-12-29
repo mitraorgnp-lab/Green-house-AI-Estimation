@@ -163,6 +163,11 @@ body:has(.agent-studio) {
 .ae-metrics > div { padding: 12px 10px; background: var(--canvas); border: 1px solid var(--line); border-radius: 10px; color: #57675d; font-size: 12px; }
 .ae-metrics dt { font-weight: 550; }
 .ae-metrics dd:first-of-type { font-weight: 670; font-size: 17px; letter-spacing: -.03em; color: var(--forest); margin: 4px 0; }
+.ae-beds { padding-top: 18px; border-top: 1px solid var(--line); }
+.ae-bed-heading { color: var(--forest); font-size: 15px; font-weight: 650; }
+.ae-bed-heading strong { margin-left: auto; white-space: nowrap; }
+.ae-beds p { color: #53645a; font-size: 13px; margin-top: 8px; }
+.ae-bed-fields { grid-template-columns: 1fr 1.1fr 1.2fr; margin: 16px 0; align-items: end; }
 @media print {
   .agent-studio { padding: 0; font-size: inherit; }
 }

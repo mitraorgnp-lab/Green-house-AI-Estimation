@@ -708,51 +708,49 @@ export function AgentEstimationStudio({
               </dl>
 
               {/* Dams (1m default) & Gap (40cm default) Auto-Calculator */}
-              <div className="rounded-2xl border border-[#cbd9c9] bg-[#f1f5ed] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-base font-extrabold text-[#153d2b]">
-                      Dams (Raised Beds / ड्याङ) &amp; Walkway Gap
-                    </p>
-                    <p className="text-sm text-[#526356]">
-                      Default 1.0m dam width &amp; 40 cm gap — change either to update dam count live
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-[#153d2b] px-4 py-1.5 text-base font-extrabold text-[#d7edc9] tabular-nums">
-                    {result.numDams} Dams
-                  </span>
+              <div id="beds" className="ae-beds">
+                <div className="ae-bed-heading">
+                  <LandPlot size={20} aria-hidden />
+                  <h3>Dams (Raised Beds / ड्याङ) &amp; Walkway Gap</h3>
+                  <strong>{result.numDams} Dams</strong>
                 </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <p>Default 1.0m dam width &amp; 40 cm gap — change either to update dam count live</p>
+                <div className="ae-bed-fields">
                   <div>
-                    <label className={labelCls}>Dam Width (m)</label>
-                    <NumericInput
-                      min={0.5}
-                      max={2.5}
-                      fallbackValue={1.0}
-                      value={damWidthM}
-                      onValueChange={setDamWidthM}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-4 py-2.5 text-base font-bold tabular-nums"
-                    />
+                    <label className={labelCls} htmlFor="damWidthM">Dam Width<span className="sr-only"> (m)</span></label>
+                    <div className="ae-measure">
+                      <NumericInput id="damWidthM"
+                        min={0.5}
+                        max={2.5}
+                        fallbackValue={1.0}
+                        value={damWidthM}
+                        onValueChange={setDamWidthM}
+                        className={inputCls}
+                      />
+                      <span>m</span>
+                    </div>
                   </div>
                   <div>
-                    <label className={labelCls}>Gap Between Dams (cm)</label>
-                    <NumericInput
-                      min={20}
-                      max={120}
-                      allowDecimal={false}
-                      fallbackValue={40}
-                      value={damGapCm}
-                      onValueChange={setDamGapCm}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-4 py-2.5 text-base font-bold tabular-nums"
-                    />
+                    <label className={labelCls} htmlFor="damGapCm">Gap Between Dams<span className="sr-only"> (cm)</span></label>
+                    <div className="ae-measure">
+                      <NumericInput id="damGapCm"
+                        min={20}
+                        max={120}
+                        allowDecimal={false}
+                        fallbackValue={40}
+                        value={damGapCm}
+                        onValueChange={setDamGapCm}
+                        className={inputCls}
+                      />
+                      <span>cm</span>
+                    </div>
                   </div>
                   <div>
-                    <label className={labelCls}>Bay Spacing (≤ 3.0m)</label>
-                    <select
+                    <label className={labelCls} htmlFor="baySpacing">Bay Spacing (≤ 3.0m)</label>
+                    <select id="baySpacing"
                       value={columnSpacingM}
                       onChange={(e) => setColumnSpacingM(Number(e.target.value))}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-base font-bold"
+                      className={inputCls}
                     >
                       <option value={2.0}>2.0m (High Wind)</option>
                       <option value={2.5}>2.5m (Reinforced)</option>
