@@ -1190,7 +1190,7 @@ export function AgentGreenhouseVisual({
         )}
 
         {/* Crisp Architectural Spec Overlay */}
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
+        <div className="ae-model-spec">
           <span className="rounded-full bg-[#153d2b]/85 px-2.5 py-1 text-[11px] font-bold text-[#dce9c7] backdrop-blur-xs">
             {result.topShape === "InverseV" ? "Inverse-V Truss" : "Curve Arch"} ·{" "}
             {pipeMaterialType}
@@ -1200,31 +1200,31 @@ export function AgentGreenhouseVisual({
           </span>
         </div>
 
-        <div className="pointer-events-none absolute bottom-2.5 right-3 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-semibold text-white/90 backdrop-blur-xs">
+        <div className="ae-hint">
           Drag to orbit · Scroll to zoom · {location}
         </div>
       </div>
 
       {/* Quick Structural Readout Strip */}
-      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
-          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+      <div className="ae-readout">
+        <div>
+          <span>
             Pipes &amp; M15
           </span>
           <strong className="text-[#153d2b] tabular-nums">
             {result.totalPipes6mPcs} pcs · {result.m15FootingsCount} piers
           </strong>
         </div>
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
-          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+        <div>
+          <span>
             Polymer ({result.polymerSpecLabel})
           </span>
           <strong className="text-[#153d2b] tabular-nums">
             {result.totalPolymerAreaSqm} m²
           </strong>
         </div>
-        <div className="rounded-xl border border-[#dce4d8] bg-[#f8f7f1] px-2.5 py-2">
-          <span className="block text-[10px] font-bold uppercase text-[#5c785e]">
+        <div>
+          <span>
             Dams &amp; Jali
           </span>
           <strong className="text-[#153d2b] tabular-nums">
