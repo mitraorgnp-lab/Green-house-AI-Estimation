@@ -210,6 +210,23 @@ body:has(.agent-studio) {
 .ae-diagram { display: flex; gap: 6px; align-items: center; margin: 12px 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: 5px; font-size: 12px; text-align: center; }
 .ae-bed { flex: 1 0 54px; color: white; border-radius: 6px; background: #67513c; padding: 10px; }
 .ae-walkway { color: #51665a; }
+@container config (max-width: 615px) {
+  .ae-measures, .ae-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ae-bed-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ae-bed-fields > :last-child { grid-column: 1/-1; }
+  .ae-heading { flex-wrap: wrap; }
+  .ae-heading > div:first-of-type { flex: 1 1 200px; }
+  .ae-heading-action { margin-left: 0; }
+}
+@container config (max-width: 545px) {
+  .ae-section { padding: 16px; gap: 16px; }
+  .ae-customer-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .ae-heading h2 { font-size: 16px; }
+  .ae-presets { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+  .ae-presets > span { grid-column: 1/-1; }
+  .ae-bed-fields { align-items: end; }
+  .ae-slope-mode { min-height: 32px; }
+}
 @media print {
   .agent-studio { padding: 0; font-size: inherit; }
 }
