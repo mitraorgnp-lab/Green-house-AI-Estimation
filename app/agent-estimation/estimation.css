@@ -112,6 +112,16 @@ body:has(.agent-studio) {
 .ae-rate-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 14px; align-items: end; }
 .ae-toast, .ae-rates { margin-bottom: var(--gap); }
 .ae-toast { color: var(--forest); padding: 12px; background: var(--mint); }
+
+.ae-workspace {
+  display: grid;
+  grid-template-columns: minmax(226px,18fr) minmax(0,47fr) minmax(0,35fr);
+  align-items: start;
+  gap: var(--gap);
+}
+.ae-rail, .ae-review { position: sticky; top: var(--offset); max-height: calc(100dvh - var(--offset) - 10px); overflow: auto; scrollbar-width: thin; scrollbar-color: #cedad1 transparent; }
+.ae-rail, .ae-review, .ae-config { display: grid; gap: var(--gap); min-width: 0; grid-template-columns: minmax(0,1fr); }
+.ae-config { container: config / inline-size; }
 .ae-index, .ae-section, .ae-preview, .ae-ledger, .ae-guide {
   border: 1px solid var(--line);
   background: white;
@@ -119,6 +129,34 @@ body:has(.agent-studio) {
   box-shadow: 0 2px 4px #183e2110;
   min-width: 0;
 }
+.ae-index { padding: 12px; }
+.ae-index h2, .ae-heading p { text-transform: uppercase; font-size: 11px; letter-spacing: .1em; font-weight: 670; color: #607468; }
+.ae-index h2 { padding: 8px 12px 13px; }
+.ae-index a {
+  padding: 12px 10px;
+  border-radius: 8px;
+  gap: 11px;
+  font-weight: 510;
+  font-size: clamp(13px,.94vw,15px);
+  color: #46564d;
+  line-height: 1.35;
+}
+.ae-index a + a { margin-top: 4px; }
+.ae-index a:last-child { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 16px; border-radius: 0; }
+.ae-index svg { color: #657b6e; }
+.ae-index a[aria-current] { color: var(--forest); background: #e6f6eb; font-weight: 650; }
+.ae-index a[aria-current] svg { color: #157440; }
+.ae-mobile-total, .ae-current { display: none; margin-left: auto; }
+.ae-index a[aria-current] .ae-current { display: block; }
+.ae-guide {
+  padding: 18px 18px 130px;
+  background: linear-gradient(#f0f7ef 0%, #f0f7ef 45%, transparent 86%) bottom / 100% 190px no-repeat,
+    url("/images/roof-curve.jpg") center bottom / 100% 123px no-repeat #f0f7ef;
+  font-size: 12.5px;
+  color: #465f50;
+  line-height: 1.65;
+}
+.ae-guide h2 { color: var(--forest); margin-bottom: 7px; font-size: 14px; font-weight: 660; }
 .ae-section { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; padding: 22px; }
 .ae-heading { gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .ae-heading-icon { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 10px; background: #e4f7e9; color: #15683b; }

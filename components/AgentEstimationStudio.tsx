@@ -97,6 +97,76 @@ function SectionHeading({
   );
 }
 
+const sections = [
+  { id: "customer", label: "Customer & Site", icon: UserRound },
+  { id: "dimensions", label: "Dimensions & Beds", icon: Ruler },
+  { id: "roof", label: "Roof & Polymer", icon: RoofIcon },
+  { id: "net", label: "Sidewall & Net", icon: NetIcon },
+  { id: "irrigation", label: "Irrigation & Automation", icon: IrrigationIcon },
+  { id: "sensors", label: "Sensors & Equipment", icon: EquipmentIcon },
+  { id: "costs", label: "Misc. Costs & VAT", icon: CostsIcon },
+  { id: "quotation", label: "Quotation", icon: FileText },
+];
+
+function SectionNavigation({ total }: { total: string }) {
+  const [active, setActive] = useState("customer");
+  const index = React.useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = index.current;
+    const link = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (nav && link && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
+    }
+  }, [active]);
+
+  useEffect(() => {
+    const targets = sections.map(({ id }) => document.getElementById(id));
+    // The desktop quotation scrolls inside the preview, independently of the form.
+    const update = () => {
+      const current = targets.filter((el) =>
+        el && (el.id !== "quotation" || window.innerWidth < 960) &&
+        el.getBoundingClientRect().top <= Math.max(180, window.innerHeight * 0.26)
+      ).pop();
+      setActive(current?.id ?? "customer");
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  return (
+    <div className="ae-rail">
+      <nav ref={index} aria-label="Configuration sections" className="ae-index">
+        <h2>Configuration</h2>
+        {sections.map(({ id, label, icon: Icon }) => (
+          <a key={id} href={"#" + id} aria-current={active === id ? "location" : undefined}>
+            <Icon size={18} aria-hidden />
+            {label}
+            <ChevronRight className="ae-current" size={15} aria-hidden />
+          </a>
+        ))}
+      </nav>
+      <a className="ae-mobile-total" href="#quotation">
+        <span>Total Price</span>
+        <strong>{total}</strong>
+        <ChevronRight size={17} aria-hidden />
+      </a>
+      <div className="ae-guide">
+        <h2><Leaf size={17} aria-hidden />Field Agent Estimator</h2>
+        <p>
+          Enter site size to auto-calculate dams (ड्याङ), steel pipes, M15 मसला piers,
+          polymer cover (GSM/micron), jali, sensors, lumpsum, and print an official Aagami paper bill.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function PanBoxes({ pan }: { pan?: string }) {
   const digits = (pan || "").trim().slice(0, 9).padEnd(9, " ").split("");
   return (
@@ -506,9 +576,9 @@ export function AgentEstimationStudio({
       {/* VIEW 1: INTERACTIVE FIELD ESTIMATOR + REALISTIC 3D RENDER */}
       {/* ================================================================= */}
       {viewMode === "estimator" && (
-        <div className="no-print grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          {/* LEFT COLUMN: Field Agent Inputs */}
-          <div className="lg:col-span-7 space-y-6">
+        <div className="no-print ae-workspace">
+          <SectionNavigation total={formatNPR(result.grandTotalNPR, { decimals: 0 })} />
+          <div className="ae-config">
             <section id="customer" className="ae-section">
               <SectionHeading icon={UserRound}>Customer &amp; Site Details</SectionHeading>
               <div className="ae-customer-grid">
@@ -1312,7 +1382,7 @@ export function AgentEstimationStudio({
           </div>
 
           {/* RIGHT COLUMN: Realistic 3D View / Real Photo + Total Installation Ledger */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-[92px] space-y-6">
+          <aside className="ae-review" aria-label="Visualization and estimate">
             <div className="ae-preview" id="preview">
               <div className="ae-tabs">
                 <button type="button" onClick={() => setVisualTab("3d")} aria-pressed={visualTab === "3d"}>
