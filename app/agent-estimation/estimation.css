@@ -241,6 +241,49 @@ body:has(.agent-studio) {
   .ae-index h2, .ae-index a[aria-current] .ae-current { display: none; }
   .ae-guide { order: 5; grid-column: 1/-1; background: #eef6ed; padding-bottom: 18px; }
 }
+@media (max-width: 959px) {
+  body:has(.agent-studio) { --offset: 66px; }
+  body:has(.agent-studio) > header { position: static; }
+  body:has(.agent-studio) > header > div { justify-content: center; padding-block: 12px; }
+  .ae-workspace { grid-template-columns: minmax(0,1fr); container: config / inline-size; }
+  .ae-mobile-total {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: fixed;
+    z-index: 30;
+    inset: auto 66px 12px 12px;
+    padding: 12px 14px;
+    background: var(--forest);
+    border-radius: 10px;
+    box-shadow: 0 3px 14px #17251b26;
+    color: white;
+    font-size: 13px;
+  }
+  .ae-mobile-total strong { margin-left: auto; font-size: 16px; }
+  .agent-studio :where(input,select,textarea,button,a) { scroll-margin-bottom: 84px; }
+  .ae-index { top: 0; }
+  .ae-config, .ae-review { display: contents; container: normal; }
+  .ae-preview { grid-row: 3; }
+  .ae-toolbar { grid-template-columns: 1fr; gap: 12px; }
+  .ae-toolbar h1 { font-size: 23px; }
+  .ae-tools, .ae-modes { justify-self: stretch; }
+  .ae-tools > *, .ae-modes > * { flex: 1 1 auto; }
+  .ae-field { font-size: 16px; }
+  .ae-presets button, .ae-button, .ae-modes button { min-height: 44px; }
+}
+@media (max-width: 620px) {
+  body:has(.agent-studio) { --gutter: 12px; --gap: 14px; }
+  body:has(.agent-studio) > header nav { width: 100%; justify-content: space-between; gap: 0; }
+  body:has(.agent-studio) > header nav a { padding: 6px; flex-direction: column; font-size: 11.5px; gap: 4px; }
+  .ae-tools, .ae-modes { gap: 4px; }
+  .ae-tools > *, .ae-modes button { padding: 5px 3px; gap: 4px; font-size: 12px; line-height: 1.3; }
+  .ae-toolbar h1 { font-size: 21px; }
+  .ae-modes button { flex: 1 1 0; }
+  .ae-modes svg { display: none; }
+  .ae-rates { padding: 14px; }
+  .ae-rate-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 @media print {
   .agent-studio { padding: 0; font-size: inherit; }
 }

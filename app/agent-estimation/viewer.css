@@ -75,3 +75,21 @@
 .ae-words { font-size: 12px; padding: 14px 18px; color: #46584e; }
 .ae-ledger-actions { padding: 0 18px 18px; }
 .ae-ledger-actions .ae-primary { flex: 1; }
+@container review (max-width: 470px) {
+  .ae-cameras svg { display: none; }
+  .ae-tabs button { font-size: 12px; gap: 4px; }
+}
+@media (max-width: 959px) {
+  .ae-ledger { scroll-margin-top: var(--offset); }
+  .ae-model-tools button { min-height: 42px; }
+}
+@media (max-width: 480px) {
+  .ae-cameras { width: 100%; }
+  .ae-cameras svg { display: none; }
+  .ae-scene { aspect-ratio: 1.25; }
+  .ae-total { padding: 14px; }
+  .ae-tabs button { font-size: 12px; }
+  .ae-total span { font-size: 11px; }
+  .ae-readout strong { font-size: 11px; }
+  .ae-model-spec span { font-size: 10px; padding: 4px 5px; }
+}
