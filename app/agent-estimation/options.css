@@ -213,3 +213,11 @@
   color: white;
   background: var(--forest);
 }
+
+.ae-options .ae-snippets .ae-option-btn {
+  justify-content: flex-start;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 550;
+}

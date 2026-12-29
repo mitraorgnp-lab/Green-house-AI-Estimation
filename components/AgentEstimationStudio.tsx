@@ -1256,18 +1256,19 @@ export function AgentEstimationStudio({
                 </div>
               </div>
 
-              <div className="space-y-2.5">
-                <label className={labelCls}>
+              <div>
+                <label className={labelCls} htmlFor="estimator-remarks">
                   Bill Remarks / कैफियत (Printed on Official Paper Bill)
                 </label>
                 <textarea
+                  id="estimator-remarks"
                   rows={3}
                   placeholder="Write payment schedule, delivery terms, site conditions, or special notes..."
                   value={billRemarks}
                   onChange={(e) => setBillRemarks(e.target.value)}
                   className={inputCls}
                 />
-                <div className="flex flex-wrap gap-1.5">
+                <div className="ae-choice-grid ae-snippets mt-3">
                   {[
                     "50% advance, 40% on delivery, 10% on completion.",
                     "Civil pit digging & electricity by client.",
@@ -1286,7 +1287,9 @@ export function AgentEstimationStudio({
                               : snippet
                         )
                       }
-                      className="rounded-full border border-[#c7d3c4] bg-[#f6f4ec] px-3 py-1 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
+                      className="ae-option-btn"
+                      title={snippet}
+                      aria-label={`+ ${snippet}`}
                     >
                       + {snippet.slice(0, 34)}…
                     </button>
