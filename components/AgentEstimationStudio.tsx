@@ -581,45 +581,52 @@ export function AgentEstimationStudio({
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="ae-measures">
                 <div>
-                  <label className={labelCls}>Length (m)</label>
-                  <NumericInput
-                    min={4}
-                    max={150}
-                    fallbackValue={24}
-                    value={lengthM}
-                    onValueChange={setLengthM}
-                    className={`${inputCls} font-bold tabular-nums`}
-                  />
+                  <label className={labelCls} htmlFor="lengthM">Length<span className="sr-only"> (m)</span></label>
+                  <div className="ae-measure">
+                    <NumericInput id="lengthM"
+                      min={4}
+                      max={150}
+                      fallbackValue={24}
+                      value={lengthM}
+                      onValueChange={setLengthM}
+                      className={inputCls}
+                    />
+                    <span>m</span>
+                  </div>
                 </div>
                 <div>
-                  <label className={labelCls}>Width (m)</label>
-                  <NumericInput
-                    min={3}
-                    max={60}
-                    fallbackValue={8}
-                    value={widthM}
-                    onValueChange={setWidthM}
-                    className={`${inputCls} font-bold tabular-nums`}
-                  />
+                  <label className={labelCls} htmlFor="widthM">Width<span className="sr-only"> (m)</span></label>
+                  <div className="ae-measure">
+                    <NumericInput id="widthM"
+                      min={3}
+                      max={60}
+                      fallbackValue={8}
+                      value={widthM}
+                      onValueChange={setWidthM}
+                      className={inputCls}
+                    />
+                    <span>m</span>
+                  </div>
                 </div>
                 <div>
-                  <label className={labelCls}>Gutter Ht (m)</label>
-                  <NumericInput
-                    min={2}
-                    max={8}
-                    fallbackValue={3.0}
-                    value={gutterHeightM}
-                    onValueChange={setGutterHeightM}
-                    className={`${inputCls} tabular-nums`}
-                  />
+                  <label className={labelCls} htmlFor="gutterHeightM">Gutter Ht<span className="sr-only"> (m)</span></label>
+                  <div className="ae-measure">
+                    <NumericInput id="gutterHeightM"
+                      min={2}
+                      max={8}
+                      fallbackValue={3.0}
+                      value={gutterHeightM}
+                      onValueChange={setGutterHeightM}
+                      className={inputCls}
+                    />
+                    <span>m</span>
+                  </div>
                 </div>
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-sm font-bold text-[#2c4234]">
-                      Ridge Ht (m)
-                    </label>
+                  <div className="ae-ridge-label">
+                    <label className={labelCls} htmlFor="ridgeHeightM">Ridge Ht<span className="sr-only"> (m)</span></label>
                     <button
                       type="button"
                       onClick={() => {
@@ -629,35 +636,36 @@ export function AgentEstimationStudio({
                           return next;
                         });
                       }}
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold transition ${
-                        useSlope45
-                          ? "bg-[#153d2b] text-[#d7edc9]"
-                          : "border border-[#b9cbb9] bg-white text-[#355c3d]"
-                      }`}
+                      className="ae-slope-mode"
+                      aria-pressed={useSlope45}
                     >
                       {useSlope45 ? "45° Auto" : "Custom"}
                     </button>
                   </div>
                   {useSlope45 ? (
-                    <div className="flex h-[50px] items-center justify-between rounded-xl border border-[#b9cbb9] bg-[#eef5ea] px-3.5 text-base font-extrabold text-[#153d2b] tabular-nums">
-                      <span>{result.effectiveRidgeHeightM}m</span>
-                      <span className="text-[11px] font-bold text-[#355c3d]">45°</span>
-                    </div>
+                    <output id="ridgeHeightM" className="ae-measure ae-auto">
+                      {result.effectiveRidgeHeightM}<span>m</span>
+                    </output>
                   ) : (
-                    <NumericInput
-                      min={2.6}
-                      max={12}
-                      fallbackValue={result.effectiveRidgeHeightM}
-                      value={ridgeHeightM}
-                      onValueChange={setRidgeHeightM}
-                      className={`${inputCls} tabular-nums`}
-                    />
+                    <div className="ae-measure">
+                      <NumericInput
+                        id="ridgeHeightM"
+                        min={2.6}
+                        max={12}
+                        fallbackValue={result.effectiveRidgeHeightM}
+                        value={ridgeHeightM}
+                        onValueChange={setRidgeHeightM}
+                        className={inputCls}
+                      />
+                      <span>m</span>
+                    </div>
                   )}
                 </div>
               </div>
 
               {/* 45° Roof Slope Calculation Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#cfe0cd] bg-[#eff5ec] px-4 py-2.5 text-xs text-[#244b32]">
+              <div className="ae-slope-note">
+                <RoofIcon size={18} aria-hidden />
                 <span>
                   <strong>Roof Slope ({result.roofSlopeDeg}°):</strong>{" "}
                   {topShape === "InverseV" ? "Triangular Inverse-V" : "Curved Arch"} rise{" "}
@@ -669,7 +677,7 @@ export function AgentEstimationStudio({
                   <button
                     type="button"
                     onClick={() => setUseSlope45(true)}
-                    className="rounded-full bg-[#153d2b] px-3 py-1 text-[11px] font-bold text-white"
+                    className="ae-button ae-primary"
                   >
                     Lock 45° Slope
                   </button>

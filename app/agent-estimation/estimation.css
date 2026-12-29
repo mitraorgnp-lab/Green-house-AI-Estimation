@@ -149,6 +149,16 @@ body:has(.agent-studio) {
 .ae-presets { display: grid; align-items: center; grid-template-columns: auto repeat(4,minmax(0,1fr)); gap: 9px; }
 .ae-presets > span { margin: 0 6px 0 0; }
 .ae-presets button { padding: 6px 2px; min-height: 36px; color: var(--forest); background: #f7faf7; }
+.ae-measures { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; align-items: end; }
+.ae-measure { position: relative; }
+.ae-measure input { padding-right: 34px; font-weight: 560; }
+.ae-measure > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--muted); font-weight: 450; }
+.ae-ridge-label { gap: 4px; justify-content: space-between; margin-bottom: 6px; }
+.ae-ridge-label label { margin: 0; }
+.ae-slope-mode { color: #145f33; font-size: 11px; white-space: nowrap; font-weight: 620; border-radius: 5px; background: var(--mint); padding: 3px 5px; }
+.ae-auto { display: block; background: #f2f8f3; color: var(--forest); font-weight: 600; }
+.ae-slope-note { align-items: start; padding: 11px 13px; font-size: 12.5px; color: #355b42; background: #eff8f1; border-radius: 8px; flex-wrap: wrap; }
+.ae-slope-note span { flex: 1 1 180px; }
 @media print {
   .agent-studio { padding: 0; font-size: inherit; }
 }
