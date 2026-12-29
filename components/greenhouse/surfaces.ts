@@ -61,8 +61,21 @@ export function steelFinish(layer: Layer, galvanized: boolean) {
     return [gray, gray, gray, 255];
   });
   grain.repeat.set(2, 8);
-  const steel = layer.surface(galvanized ? "#c2ccd0" : "#454b51", galvanized ? 0.43 : 0.58, 0.76);
+  const steel = layer.surface(galvanized ? "#a9b7bf" : "#414851", galvanized ? 0.38 : 0.56, 0.76);
   steel.roughnessMap = grain;
+  // Keep a subpixel edge visible at overview distances. This affects only
+  // the rasterized outline, never the member diameters or joint coordinates.
+  const buffer = new THREE.Vector2();
+  steel.onBeforeRender = renderer => { renderer.getDrawingBufferSize(buffer); };
+  steel.onBeforeCompile = shader => {
+    shader.uniforms.viewportPixels = { value: buffer };
+    shader.vertexShader = "uniform vec2 viewportPixels;\n" + shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+       float edge = smoothstep(6., 30., -mvPosition.z);
+       gl_Position.xy += normalize(transformedNormal).xy * edge * 0.92 * gl_Position.w / viewportPixels;`
+    );
+  };
   return steel;
 }
 
