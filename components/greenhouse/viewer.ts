@@ -27,7 +27,7 @@ export function createViewer(container: HTMLElement, snapshot: (image: string) =
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.04, 1200);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI / 2 - 0.026;
+  controls.maxPolarAngle = Math.PI / 2 - 0.002;
   controls.minDistance = 1.5;
   controls.zoomSpeed = 0.85;
   const motion = createCameraMotion(camera, controls);
@@ -102,6 +102,17 @@ export function createViewer(container: HTMLElement, snapshot: (image: string) =
     }
   }
 
+  // The configuration form can scroll independently of the viewer on phones.
+  // Keep the existing engineering image current without running an invisible loop.
+  function settleSnapshot() {
+    if (!pendingSnapshot) return;
+    motion.update(0, true);
+    controls.update();
+    glow = lightTarget;
+    draw();
+    capture();
+  }
+
   function tick(now: number) {
     const elapsed = now - last;
     const moving = motion.active || glow !== lightTarget;
@@ -110,7 +121,7 @@ export function createViewer(container: HTMLElement, snapshot: (image: string) =
       raf = requestAnimationFrame(tick);
       return;
     }
-    const dt = last ? Math.min(elapsed/1000, 0.1) : 1/60;
+    const dt = last ? Math.min(elapsed/1000, 0.25) : 1/60;
     last = now;
     if (intro && current) {
       intro = false;
@@ -156,12 +167,15 @@ export function createViewer(container: HTMLElement, snapshot: (image: string) =
       capture();
     } else {
       const resizeFrame = m.width !== previous.width || m.length !== previous.length ||
-        m.ridge !== previous.ridge || m.eave !== previous.eave;
+        m.ridge !== previous.ridge || m.eave !== previous.eave ||
+        (!manual && preset === "cutaway" && !!(m.motor || m.dosing || m.lines) !==
+          !!(previous.motor || previous.dosing || previous.lines));
       if (resizeFrame || (!manual && preset === "interior" && m.aisle !== previous.aisle)) {
         intro = false;
         goTo(preset, 0.48);
       }
       pendingSnapshot = true;
+      if (!visible) settleSnapshot();
     }
     invalidate();
   }
@@ -177,6 +191,7 @@ export function createViewer(container: HTMLElement, snapshot: (image: string) =
     } else {
       cancelAnimationFrame(raf);
       raf = 0;
+      settleSnapshot();
     }
   });
   visibility.observe(container);
@@ -191,6 +206,7 @@ export function createViewer(container: HTMLElement, snapshot: (image: string) =
       goTo(next, next === "interior" || preset === "interior" ? 1.95 : 1.35);
     },
     dispose() {
+      settleSnapshot();
       cancelAnimationFrame(raf);
       visibility.disconnect();
       observer.disconnect();
