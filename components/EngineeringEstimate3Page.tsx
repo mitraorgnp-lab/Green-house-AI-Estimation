@@ -12,6 +12,8 @@ import { buildGreenhouseDxf } from "@/lib/dxf-export";
 import { buildEngineeringEstimatePackage } from "@/lib/engineering-estimate";
 import { formatNPR, sqmToKatthaString, sqmToRopaniAanaString } from "@/lib/nepal-format";
 import type { CompanySettingsDTO, PipeMaterialType, StructuralGeometry } from "@/lib/types";
+import { GreenhouseBlueprint } from "./GreenhouseBlueprint";
+import { StructuralCalcSheet } from "./StructuralCalcSheet";
 
 interface EngineeringEstimate3PageProps {
   customerName: string;
@@ -745,6 +747,78 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
         </div>
       </article>
 
+      {/* ================================================================= */}
+      {/* PAGE 4 OF 5 — CAD-STANDARD STRUCTURAL BLUEPRINTS & DETAILS        */}
+      {/* ================================================================= */}
+      <div className="print-page-break">
+        <GreenhouseBlueprint
+          geometry={blueprintGeometry}
+          pipeMaterialType={pipeMaterialType}
+          sidewallVentHeightM={props.sidewallNetHeightM}
+          apronHeightM={0.7}
+          includeDrip={includeIrrigation}
+          dripLinesPerBed={dripLinesPerDam}
+          bedSpacingM={result.damWidthM + result.damGapCm / 100}
+          mode="full"
+          blueprintMeta={blueprintMeta}
+          members={blueprintMembers}
+          bedWidthM={result.damWidthM}
+          walkwayGapM={result.damGapCm / 100}
+          hasJali={result.hasJali}
+          polymerName={result.polymerName}
+          meshName={result.jaliName}
+          pitSizeM={t.pitLengthM}
+          pierSizeM={t.pierLengthM}
+          sheetLabel="Page 4 of 5"
+          onPrintBlueprints={onPrintDocument}
+        />
+      </div>
+
+      {/* ================================================================= */}
+      {/* PAGE 5 OF 5 — PRELIMINARY STRUCTURAL DESIGN BASIS & CHECK SHEET   */}
+      {/* ================================================================= */}
+      <div className="print-page-break">
+        <StructuralCalcSheet
+          input={{
+            lengthM,
+            widthM,
+            gutterHeightM,
+            ridgeHeightM: result.effectiveRidgeHeightM,
+            roofShape: roofShapeMapped,
+            effectiveBaySpacingM: result.effectiveBaySpacingM,
+            numSpansWidth: result.numSpansWidth,
+            spanWidthM: result.spanWidthM,
+            roofSpanSurfaceLengthM: t.roofSpanArcOrSlopeM,
+            purlinLinesPerSpan: Math.max(4, Math.ceil(t.purlinLinesCount / Math.max(1, result.numSpansWidth))),
+            foundationDepthM: t.pitDepthM,
+            pierSizeM: t.pierLengthM,
+            pitSizeM: t.pitLengthM,
+            columnPipe: {
+              name: t.columnPipeName,
+              odMm: t.columnPipeOdMm,
+              thicknessMm: t.columnPipeThicknessMm,
+            },
+            trussPipe: {
+              name: t.trussPipeName,
+              odMm: t.trussPipeOdMm,
+              thicknessMm: t.trussPipeThicknessMm,
+            },
+            purlinPipe: {
+              name: t.purlinPipeName,
+              odMm: t.purlinPipeOdMm,
+              thicknessMm: t.purlinPipeThicknessMm,
+            },
+            pipeMaterialType,
+            district: derivedDistrict,
+            hasSidewallCladding: result.hasJali,
+          }}
+          docNumber={pkg.docNumber}
+          projectName={pkg.projectName}
+          clientName={pkg.clientName}
+          companyName={pkg.contractorName}
+          sheetLabel="Page 5 of 5"
+        />
+      </div>
     </div>
   );
 }
