@@ -1,16 +1,23 @@
 "use client";
 
 import React, { useState } from "react";
-import { Camera, Image as ImageIcon, Printer } from "lucide-react";
+import { Camera, FileCode2, Image as ImageIcon, Printer } from "lucide-react";
 import type { AgentEstimationResult } from "@/lib/agent-calculator";
+import {
+  type BlueprintInput,
+  type BlueprintMember,
+  type BlueprintTitleMeta,
+} from "@/lib/blueprint-geometry";
+import { buildGreenhouseDxf } from "@/lib/dxf-export";
 import { buildEngineeringEstimatePackage } from "@/lib/engineering-estimate";
 import { formatNPR, sqmToKatthaString, sqmToRopaniAanaString } from "@/lib/nepal-format";
-import type { CompanySettingsDTO, PipeMaterialType } from "@/lib/types";
+import type { CompanySettingsDTO, PipeMaterialType, StructuralGeometry } from "@/lib/types";
 
 interface EngineeringEstimate3PageProps {
   customerName: string;
   customerPan?: string;
   customerPhone: string;
+  district?: string;
   location: string;
   lengthM: number;
   widthM: number;
@@ -35,7 +42,7 @@ interface EngineeringEstimate3PageProps {
 function DocHeader({
   pkg,
   pageNum,
-  totalPages = 3,
+  totalPages = 5,
   subtitle,
 }: {
   pkg: ReturnType<typeof buildEngineeringEstimatePackage>;
@@ -134,6 +141,111 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
       ? captured3DSnapshot
       : referencePhoto;
 
+  const t = result.structuralTakeoff;
+  const roofShapeMapped: "V" | "Curve" = result.topShape === "InverseV" ? "V" : "Curve";
+  const stdLabel =
+    pipeMaterialType === "GI Pipe"
+      ? "IS 1161 / NS (Hot-Dip GI)"
+      : "IS 1161 / NS (Painted MS)";
+
+  const blueprintMembers: BlueprintMember[] = [
+    { tag: "C1", role: "Main Column", spec: `${t.columnPipeName} (${t.columnPipeOdMm}×${t.columnPipeThicknessMm}mm)`, odMm: t.columnPipeOdMm, thicknessMm: t.columnPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
+    { tag: "R1", role: "Arch / Rafter", spec: `${t.trussPipeName} (${t.trussPipeOdMm}×${t.trussPipeThicknessMm}mm)`, odMm: t.trussPipeOdMm, thicknessMm: t.trussPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
+    { tag: "T1", role: "Tie Chord / King Post", spec: `${t.trussPipeName} (${t.trussPipeOdMm}×${t.trussPipeThicknessMm}mm)`, odMm: t.trussPipeOdMm, thicknessMm: t.trussPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
+    { tag: "P1", role: "Longitudinal Purlin", spec: `${t.purlinPipeName} (${t.purlinPipeOdMm}×${t.purlinPipeThicknessMm}mm)`, odMm: t.purlinPipeOdMm, thicknessMm: t.purlinPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
+    { tag: "B1", role: "Wind Bracing", spec: `${t.bracingPipeName} (${t.bracingPipeOdMm}×${t.bracingPipeThicknessMm}mm)`, odMm: t.bracingPipeOdMm, thicknessMm: t.bracingPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
+    { tag: "D1", role: "Door Frame", spec: `${t.doorPipeName} (${t.doorPipeOdMm}×${t.doorPipeThicknessMm}mm)`, odMm: t.doorPipeOdMm, thicknessMm: t.doorPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
+  ];
+
+  const blueprintGeometry: StructuralGeometry = {
+    lengthM,
+    widthM,
+    areaSqm: result.areaSqm,
+    areaSqft: result.areaSqft,
+    gutterHeightM,
+    ridgeHeightM: result.effectiveRidgeHeightM,
+    archRiseM: result.roofRiseM,
+    foundationDepthM: t.pitDepthM,
+    roofShape: roofShapeMapped,
+    requestedSpacingM: props.columnSpacingM,
+    numBaysLength: result.numBaysLength,
+    effectiveBaySpacingM: result.effectiveBaySpacingM,
+    numPillarLinesLength: t.numFrames,
+    numSpansWidth: result.numSpansWidth,
+    spanWidthM: result.spanWidthM,
+    numPillarLinesWidth: result.numSpansWidth + 1,
+    totalColumns: result.totalColumns,
+    roofSpanSurfaceLengthM: t.roofSpanArcOrSlopeM,
+    totalRoofSurfaceWidthM: result.roofSurfaceWidthM,
+    gableAreaPerSpanM2: 0,
+    archRadiusM:
+      roofShapeMapped === "Curve" && result.roofRiseM > 0
+        ? Math.round((result.roofRiseM / 2 + (result.spanWidthM * result.spanWidthM) / (8 * result.roofRiseM)) * 100) / 100
+        : null,
+    roofSlopeAngleDeg: result.roofSlopeDeg,
+    perimeterM: Math.round(2 * (lengthM + widthM) * 100) / 100,
+    bracingFactor: 1.0,
+    numDripBeds: result.numDams,
+    totalDripLines: includeIrrigation ? result.numDams * dripLinesPerDam : 0,
+  };
+
+  const derivedDistrict =
+    props.district ||
+    (props.location.includes(",") ? props.location.split(",").pop()!.trim() : props.location.trim()) ||
+    "Kaski";
+
+  const blueprintMeta: BlueprintTitleMeta = {
+    docNumber: pkg.docNumber,
+    revision: pkg.revision,
+    date: pkg.preparationDate,
+    projectName: pkg.projectName,
+    clientName: pkg.clientName,
+    siteLocation: pkg.projectLocation,
+    district: derivedDistrict,
+    companyName: pkg.contractorName,
+    companyAddress: pkg.contractorAddress,
+    companyPhone: pkg.contractorPhone,
+    fieldType: "Open Plain Field",
+  };
+
+  const handleDownloadDxf = () => {
+    const bpInput: BlueprintInput = {
+      lengthM,
+      widthM,
+      gutterHeightM,
+      ridgeHeightM: result.effectiveRidgeHeightM,
+      roofShape: roofShapeMapped,
+      numBaysLength: result.numBaysLength,
+      effectiveBaySpacingM: result.effectiveBaySpacingM,
+      numSpansWidth: result.numSpansWidth,
+      spanWidthM: result.spanWidthM,
+      foundationDepthM: t.pitDepthM,
+      pitSizeM: t.pitLengthM,
+      pierSizeM: t.pierLengthM,
+      pipeMaterialType,
+      apronHeightM: 0.7,
+      sidewallVentHeightM: props.sidewallNetHeightM,
+      hasJali: result.hasJali,
+      polymerName: result.polymerName,
+      meshName: result.jaliName,
+      includeDrip: includeIrrigation,
+      numBeds: result.numDams,
+      bedWidthM: result.damWidthM,
+      walkwayGapM: result.damGapCm / 100,
+      dripLinesPerBed: dripLinesPerDam,
+      members: blueprintMembers,
+      meta: blueprintMeta,
+    };
+    const dxf = buildGreenhouseDxf(bpInput);
+    const blob = new Blob([dxf], { type: "application/dxf;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${pkg.docNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}-blueprint.dxf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const partLabels: Record<"A" | "B" | "C" | "D" | "E", string> = {
     A: "Part A · Civil & M15 Foundation Works",
     B: "Part B · Structural Steel Pipe Works",
@@ -148,13 +260,21 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--line) bg-white p-4 sm:p-5">
         <div>
           <p className="text-sm font-bold text-(--ink)">
-            3-Page Engineering Estimate, Measurement Book (MB) &amp; Proposed Visual
+            5-Page Engineering Package: MB, BOQ, Visual, CAD Blueprints &amp; Structural Check
           </p>
           <p className="mt-1 text-xs text-(--muted)">
-            Formatted for A4 portrait submission (Nepal Civil/Agri Engineering standards · SI units · Zero fabricated approvals).
+            A4 portrait submission · SI units · Uniform-scale CAD drawings + AutoCAD .DXF + preliminary IS 875/800/456 checks.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadDxf}
+            className="ae-button"
+          >
+            <FileCode2 className="h-3.5 w-3.5" />
+            Export .DXF
+          </button>
           {onCapture3DSnapshot && (
             <button
               type="button"
@@ -184,7 +304,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             className="ae-button ae-primary"
           >
             <Printer className="h-3.5 w-3.5" />
-            Print 3-Page A4 Estimate
+            Print 5-Page A4 Package
           </button>
         </div>
       </div>
@@ -318,7 +438,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
 
         <div className="mt-3 flex items-center justify-between border-t border-[#2b3830] pt-1.5 text-[10px] text-[#4a5a51]">
           <span>{pkg.docNumber} · Measurement Book Takeoff</span>
-          <span className="font-bold text-[#111815]">Page 1 of 3</span>
+          <span className="font-bold text-[#111815]">Page 1 of 5</span>
         </div>
       </article>
 
@@ -482,7 +602,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
 
         <div className="mt-4 flex items-center justify-between border-t border-[#2b3830] pt-1.5 text-[10px] text-[#4a5a51]">
           <span>{pkg.docNumber} · Detailed Engineering Estimate &amp; Abstract</span>
-          <span className="font-bold text-[#111815]">Page 2 of 3</span>
+          <span className="font-bold text-[#111815]">Page 2 of 5</span>
         </div>
       </article>
 
@@ -620,10 +740,11 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-[#2b3830] pt-1.5 text-[10px] text-[#4a5a51]">
-          <span>{pkg.docNumber} · Proposed Visual &amp; Engineering Specifications · End of Document</span>
-          <span className="font-bold text-[#111815]">Page 3 of 3</span>
+          <span>{pkg.docNumber} · Proposed Visual &amp; Engineering Specifications</span>
+          <span className="font-bold text-[#111815]">Page 3 of 5</span>
         </div>
       </article>
+
     </div>
   );
 }
