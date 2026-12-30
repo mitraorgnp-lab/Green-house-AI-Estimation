@@ -262,3 +262,22 @@ export function computeBlueprintPlanLayout(input: BlueprintInput): BlueprintPlan
     bedLengthM,
   };
 }
+
+/**
+ * Extracts numeric outer diameter & wall thickness (mm) from formatted pipeSpec strings
+ * like 'GI Pipe 2" (60mm OD, B-Class) (60.3mm × 2.5mm)'.
+ */
+export function parsePipeOdThickness(
+  pipeSpec: string,
+  fallbackOdMm: number,
+  fallbackThicknessMm: number
+): { odMm: number; thicknessMm: number } {
+  const match = pipeSpec.match(/(\d+(?:\.\d+)?)\s*mm\s*[×x]\s*(\d+(?:\.\d+)?)\s*mm/i);
+  if (match) {
+    return {
+      odMm: Number(match[1]) || fallbackOdMm,
+      thicknessMm: Number(match[2]) || fallbackThicknessMm,
+    };
+  }
+  return { odMm: fallbackOdMm, thicknessMm: fallbackThicknessMm };
+}
