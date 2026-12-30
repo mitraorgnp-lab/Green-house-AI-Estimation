@@ -43,6 +43,7 @@ import type {
   StructureBoqItem,
 } from "@/lib/types";
 import { GreenhouseBlueprint } from "./GreenhouseBlueprint";
+import { StructuralCalcSheet } from "./StructuralCalcSheet";
 
 interface OrderViewModel {
   id: string;
@@ -1300,6 +1301,48 @@ export function OrderDetailView({
             sheetLabel="Sheet 1 of 2"
             onPrintBlueprints={() => window.print()}
           />
+
+          <div className="print-page-break">
+            <StructuralCalcSheet
+              input={{
+                lengthM: order.lengthM,
+                widthM: order.widthM,
+                gutterHeightM: order.gutterHeightM,
+                ridgeHeightM: order.ridgeHeightM,
+                roofShape: order.roofShape,
+                effectiveBaySpacingM: geometry.effectiveBaySpacingM,
+                numSpansWidth: geometry.numSpansWidth,
+                spanWidthM: geometry.spanWidthM,
+                roofSpanSurfaceLengthM: geometry.roofSpanSurfaceLengthM,
+                foundationDepthM: geometry.foundationDepthM,
+                totalSteelWeightKg: summary.totalSteelWeightKg,
+                columnPipe: {
+                  name: blueprintMembers[0].spec,
+                  odMm: blueprintMembers[0].odMm ?? 60.3,
+                  thicknessMm: blueprintMembers[0].thicknessMm ?? 2.5,
+                },
+                trussPipe: {
+                  name: blueprintMembers[1].spec,
+                  odMm: blueprintMembers[1].odMm ?? 48.3,
+                  thicknessMm: blueprintMembers[1].thicknessMm ?? 2.0,
+                },
+                purlinPipe: {
+                  name: blueprintMembers[3].spec,
+                  odMm: blueprintMembers[3].odMm ?? 33.7,
+                  thicknessMm: blueprintMembers[3].thicknessMm ?? 1.8,
+                },
+                pipeMaterialType: order.pipeMaterialType,
+                district: order.clientDistrict,
+                fieldType: order.fieldType,
+                hasSidewallCladding: Boolean(order.meshName),
+              }}
+              docNumber={order.quoteNumber}
+              projectName={blueprintMeta.projectName}
+              clientName={order.clientName}
+              companyName={settings.companyName}
+              sheetLabel="Sheet 2 of 2"
+            />
+          </div>
         </div>
       )}
 
