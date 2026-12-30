@@ -296,14 +296,59 @@ export function runPreliminaryStructuralChecks(
     1.2 * (deadLoadKpa + cropLiveLoadKpa + windRoofPressureKpa)
   );
 
-  void gammaM0;
-  void youngsModulusMpa;
   void roofSpanSurfaceLengthM;
   void purlinLinesPerSpan;
   void foundationDepthM;
-  void factoredRoofLoadKpa;
 
-  const checks: StructuralCheckItem[] = [];
+  // -------------------------------------------------------------------------
+  // CHK-01: Column Slenderness & Combined Axial + Wind Bending (IS 800)
+  // -------------------------------------------------------------------------
+  const klMm = 1.0 * gutterHeightM * 1000;
+  const slenderness = klMm / colSec.radiusOfGyrationMm;
+  const alphaB = 0.34; // Buckling Class 'b' for hot-finished/cold-formed CHS (IS 800 Table 10)
+  const fccMpa = (Math.PI * Math.PI * youngsModulusMpa) / (slenderness * slenderness);
+  const lambdaBar = Math.sqrt(steelFyMpa / fccMpa);
+  const phi = 0.5 * (1 + alphaB * (lambdaBar - 0.2) + lambdaBar * lambdaBar);
+  const chi = Math.min(
+    1,
+    1 / (phi + Math.sqrt(Math.max(0, phi * phi - lambdaBar * lambdaBar)))
+  );
+  const fcdMpa = (chi * steelFyMpa) / gammaM0;
+  const colPdKn = (colSec.areaMm2 * fcdMpa) / 1000;
+  const colMdKnm = (colSec.plasticModulusMm3 * steelFyMpa) / gammaM0 / 1e6;
+
+  const colPuKn = factoredRoofLoadKpa * tributaryAreaM2;
+  const wallWindLineLoadKnm = windWallPressureKpa * effectiveBaySpacingM; // kN/m on perimeter column
+  const colMuKnm = (1.2 * wallWindLineLoadKnm * gutterHeightM * gutterHeightM) / 8;
+
+  const colInteraction = colPuKn / colPdKn + colMuKnm / colMdKnm;
+  const slendernessRatio = slenderness / 180;
+  const chk01Ratio = Math.max(colInteraction, slendernessRatio);
+  const chk01Pass = slenderness <= 180 && colInteraction <= 1.0;
+
+  const checks: StructuralCheckItem[] = [
+    {
+      id: "chk-column",
+      code: "CHK-01",
+      title: "Column Slenderness & Combined Axial + Wind Bending",
+      standardRef: "IS 800:2007 Cl. 7.1.2 & 9.3",
+      formula: "λ = KL/r ≤ 180; Pu/Pd + Mu/Md ≤ 1.0 (Class b, α=0.34)",
+      demandLabel: `λ=${r2(slenderness)}, Pu=${r2(colPuKn)} kN, Mu=${r2(colMuKnm)} kN·m`,
+      capacityLabel: `λ≤180, Pd=${r2(colPdKn)} kN, Md=${r2(colMdKnm)} kN·m`,
+      ratio: r2(chk01Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk01Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk01Pass
+        ? undefined
+        : slenderness > 180
+          ? "Upgrade column OD/thickness (e.g., 76.1mm OD), reduce gutter height, or add mid-height horizontal girts/bracing."
+          : "Upgrade column section (e.g., 76.1mm OD), add knee braces, or reduce bay spacing to ≤ 2.5m.",
+    },
+  ];
+
+  const passedCount = checks.filter((c) => c.status === "PASS").length;
+  const reviewCount = checks.length - passedCount;
 
   return {
     basis: {
@@ -339,9 +384,9 @@ export function runPreliminaryStructuralChecks(
       tributaryAreaM2: r2(tributaryAreaM2),
     },
     checks,
-    passedCount: 0,
-    reviewCount: 0,
-    overallStatus: "PRELIMINARY_PASS",
+    passedCount,
+    reviewCount,
+    overallStatus: reviewCount === 0 ? "PRELIMINARY_PASS" : "REVIEW_REQUIRED",
     disclaimers: [],
   };
 }
