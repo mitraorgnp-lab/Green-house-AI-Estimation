@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Download, RefreshCw, Share, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -17,10 +17,16 @@ export function PwaManager() {
   const [isIosSafari, setIsIosSafari] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showIosGuide, setShowIosGuide] = useState(false);
-  const [updatingBanner, setUpdatingBanner] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [reloadingUpdate, setReloadingUpdate] = useState(false);
+
+  const waitingWorkerRef = useRef<ServiceWorker | null>(null);
+  const userRequestedReloadRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let disposed = false;
 
     // 1. Detect if already running as an installed app (Mobile or Laptop)
     const checkInstalled = async (): Promise<boolean> => {
@@ -51,7 +57,7 @@ export function PwaManager() {
     };
 
     checkInstalled().then((installed) => {
-      setIsInstalled(installed);
+      if (!disposed) setIsInstalled(installed);
     });
 
     // Check if user dismissed install pill for this session
@@ -85,17 +91,23 @@ export function PwaManager() {
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
 
-    // 3. Register Service Worker + Auto-Update on Code Push
+    // 3. Register Service Worker + Non-destructive Update Prompt
     let updateInterval: number | undefined;
+    let onVisible: (() => void) | undefined;
     let refreshing = false;
 
+    const notifyWaitingWorker = (worker: ServiceWorker | null) => {
+      if (!worker || disposed) return;
+      waitingWorkerRef.current = worker;
+      setUpdateAvailable(true);
+      setUpdateDismissed(false);
+    };
+
     const onControllerChange = () => {
-      if (refreshing) return;
+      // Only reload when the user explicitly clicked "Reload now" to avoid losing form work.
+      if (!userRequestedReloadRef.current || refreshing) return;
       refreshing = true;
-      setUpdatingBanner(true);
-      window.setTimeout(() => {
-        window.location.reload();
-      }, 650);
+      window.location.reload();
     };
 
     if ("serviceWorker" in navigator) {
@@ -104,17 +116,13 @@ export function PwaManager() {
       navigator.serviceWorker
         .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then((reg) => {
+          if (disposed) return;
+
           // Check immediately for newer deployment
           reg.update().catch(() => undefined);
 
-          const activateWaiting = (worker: ServiceWorker | null) => {
-            if (worker) {
-              worker.postMessage({ type: "SKIP_WAITING" });
-            }
-          };
-
           if (reg.waiting) {
-            activateWaiting(reg.waiting);
+            notifyWaitingWorker(reg.waiting);
           }
 
           reg.addEventListener("updatefound", () => {
@@ -125,7 +133,7 @@ export function PwaManager() {
                 nextWorker.state === "installed" &&
                 navigator.serviceWorker.controller
               ) {
-                activateWaiting(nextWorker);
+                notifyWaitingWorker(nextWorker);
               }
             });
           });
@@ -135,7 +143,7 @@ export function PwaManager() {
             reg.update().catch(() => undefined);
           }, 10 * 60 * 1000);
 
-          const onVisible = () => {
+          onVisible = () => {
             if (document.visibilityState === "visible") {
               reg.update().catch(() => undefined);
             }
@@ -146,8 +154,12 @@ export function PwaManager() {
     }
 
     return () => {
+      disposed = true;
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
+      if (onVisible) {
+        document.removeEventListener("visibilitychange", onVisible);
+      }
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener(
           "controllerchange",
@@ -157,6 +169,17 @@ export function PwaManager() {
       if (updateInterval) window.clearInterval(updateInterval);
     };
   }, []);
+
+  const handleReloadUpdate = () => {
+    const waiting = waitingWorkerRef.current;
+    userRequestedReloadRef.current = true;
+    setReloadingUpdate(true);
+    if (waiting) {
+      waiting.postMessage({ type: "SKIP_WAITING" });
+    } else {
+      window.location.reload();
+    }
+  };
 
   const handleInstallClick = async () => {
     if (deferredPrompt) {
@@ -183,12 +206,43 @@ export function PwaManager() {
     }
   };
 
-  // Show auto-update toast briefly when a new version activates
-  if (updatingBanner) {
+  // Non-destructive update banner — never wipes unsaved estimator/order state automatically.
+  if (updateAvailable && !updateDismissed) {
     return (
-      <div className="no-print fixed top-4 left-1/2 z-[60] -translate-x-1/2 inline-flex items-center gap-2 rounded-full bg-[#183f2d] px-4 py-2 text-xs font-bold text-[#dce9c7] shadow-xl">
-        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-        Updating Aagami App to latest version…
+      <div
+        role="status"
+        className="no-print fixed top-4 left-1/2 z-[60] flex w-[min(92vw,420px)] -translate-x-1/2 items-center justify-between gap-2 rounded-full bg-[#183f2d] py-1.5 pl-4 pr-2 text-xs font-semibold text-white shadow-xl ring-1 ring-[#dce9c7]/50"
+      >
+        <span className="inline-flex items-center gap-2">
+          <RefreshCw
+            className={`h-3.5 w-3.5 shrink-0 text-[#dce9c7] ${
+              reloadingUpdate ? "animate-spin" : ""
+            }`}
+          />
+          {reloadingUpdate
+            ? "Updating Aagami Agro…"
+            : "A newer version of Aagami Agro is ready."}
+        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            disabled={reloadingUpdate}
+            onClick={handleReloadUpdate}
+            className="rounded-full bg-[#dce9c7] px-3 py-1.5 text-[11px] font-extrabold text-[#183f2d] transition hover:bg-white disabled:opacity-70"
+          >
+            Reload now
+          </button>
+          <button
+            type="button"
+            disabled={reloadingUpdate}
+            onClick={() => setUpdateDismissed(true)}
+            aria-label="Later"
+            title="Later"
+            className="rounded-full px-2 py-1 text-[11px] font-semibold text-white/80 hover:bg-white/10 hover:text-white"
+          >
+            Later
+          </button>
+        </div>
       </div>
     );
   }

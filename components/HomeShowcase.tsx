@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -359,7 +360,21 @@ export function HomeShowcase() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<MaterialCategory>("all");
   const [heroIdx, setHeroIdx] = useState(0);
+  const [loadedSlides, setLoadedSlides] = useState<Set<number>>(() => new Set([0, 1]));
   const [carouselPaused, setCarouselPaused] = useState(false);
+
+  useEffect(() => {
+    setLoadedSlides((prev) => {
+      const nextIdx = (heroIdx + 1) % HERO_SLIDES.length;
+      const prevIdx = (heroIdx - 1 + HERO_SLIDES.length) % HERO_SLIDES.length;
+      if (prev.has(heroIdx) && prev.has(nextIdx) && prev.has(prevIdx)) return prev;
+      const next = new Set(prev);
+      next.add(heroIdx);
+      next.add(nextIdx);
+      next.add(prevIdx);
+      return next;
+    });
+  }, [heroIdx]);
 
   useEffect(() => {
     try {
@@ -569,10 +584,13 @@ export function HomeShowcase() {
         >
           {/* Subtle atmospheric greenhouse backdrop matching reference */}
           <div className="absolute inset-0 -z-10">
-            <img
+            <Image
               src="/images/ref/aagami-farmer-1.jpg"
               alt=""
-              className="h-full w-full object-cover object-center opacity-[0.42]"
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-center opacity-[0.42]"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-[#f8f7f1]/95 via-[#f8f7f1]/80 to-[#f8f7f1]/30" />
           </div>
@@ -654,18 +672,24 @@ export function HomeShowcase() {
             >
               <div className="relative overflow-hidden rounded-[28px] border-[5px] border-white bg-[#dce4d8] shadow-2xl shadow-[#173b2b]/18">
                 <div className="relative aspect-[4/4.2] w-full overflow-hidden sm:aspect-[4/3.9]">
-                  {HERO_SLIDES.map((slide, idx) => (
-                    <img
-                      key={slide.image}
-                      src={slide.image}
-                      alt={isNe ? slide.title.ne : slide.title.en}
-                      className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${
-                        idx === heroIdx
-                          ? "opacity-100 scale-100"
-                          : "pointer-events-none opacity-0 scale-105"
-                      }`}
-                    />
-                  ))}
+                  {HERO_SLIDES.map((slide, idx) => {
+                    if (!loadedSlides.has(idx)) return null;
+                    return (
+                      <Image
+                        key={slide.image}
+                        src={slide.image}
+                        alt={isNe ? slide.title.ne : slide.title.en}
+                        fill
+                        priority={idx === 0}
+                        sizes="(max-width: 768px) 100vw, 540px"
+                        className={`object-cover transition-all duration-700 ${
+                          idx === heroIdx
+                            ? "opacity-100 scale-100"
+                            : "pointer-events-none opacity-0 scale-105"
+                        }`}
+                      />
+                    );
+                  })}
 
                   {/* Top-Right Slide Counter + Dots Pill (Exact Reference Style) */}
                   <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 shadow-md backdrop-blur-xs sm:right-4 sm:top-4 sm:gap-2 sm:px-3 sm:py-1.5">
@@ -751,16 +775,19 @@ export function HomeShowcase() {
         >
           <div className="relative">
             <div className="absolute -left-5 -top-5 h-24 w-24 rounded-full border border-[#d9754b]/40" />
-            <img
-              src="/images/ref/aagami-interior.jpg"
-              alt={
-                isNe
-                  ? "ग्रीनहाउस भित्र हुर्कँदै गरेका बिरुवाहरू"
-                  : "Greenhouse interior with growing plants"
-              }
-              className="relative h-[380px] w-full rounded-[30px] object-cover shadow-xl"
-              loading="lazy"
-            />
+            <div className="relative h-[380px] w-full overflow-hidden rounded-[30px] shadow-xl">
+              <Image
+                src="/images/ref/aagami-interior.jpg"
+                alt={
+                  isNe
+                    ? "ग्रीनहाउस भित्र हुर्कँदै गरेका बिरुवाहरू"
+                    : "Greenhouse interior with growing plants"
+                }
+                fill
+                sizes="(max-width: 768px) 100vw, 40vw"
+                className="object-cover"
+              />
+            </div>
             <div className="absolute -bottom-5 right-4 rounded-2xl border border-[#173b2b]/10 bg-white px-5 py-4 shadow-lg">
               <p className="text-xs font-bold uppercase tracking-widest text-[#d9754b]">
                 {isNe ? "पोखरा · नेपाल" : "Pokhara · Nepal"}
@@ -858,11 +885,12 @@ export function HomeShowcase() {
                   className="group overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.06] transition duration-300 hover:-translate-y-1 hover:bg-white/[0.1]"
                 >
                   <div className="relative h-44 overflow-hidden bg-[#123022]">
-                    <img
+                    <Image
                       src={service.image}
                       alt={isNe ? service.title.ne : service.title.en}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      loading="lazy"
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      className="object-cover transition duration-500 group-hover:scale-105"
                     />
                     <span className="absolute left-3.5 top-3.5 rounded-full bg-[#183f2d]/85 px-2.5 py-0.5 font-mono text-xs font-bold text-[#dce9c7]">
                       {service.number}
@@ -959,11 +987,12 @@ export function HomeShowcase() {
                   className="group flex flex-col overflow-hidden rounded-[25px] border border-[#173b2b]/10 bg-white shadow-[0_10px_30px_rgba(20,50,30,0.04)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_45px_rgba(20,50,30,0.12)]"
                 >
                   <div className="relative h-48 overflow-hidden bg-[#e9eddf]">
-                    <img
+                    <Image
                       src={item.image}
                       alt={isNe ? item.title.ne : item.title.en}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      loading="lazy"
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
+                      className="object-cover transition duration-500 group-hover:scale-105"
                     />
                     <span className="absolute left-4 top-4 grid h-10 w-10 place-items-center rounded-xl bg-[#fffdf5]/95 text-[#214d34] shadow-sm">
                       <CategoryIcon icon={item.icon} />
@@ -992,7 +1021,7 @@ export function HomeShowcase() {
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1ebe5d]"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#15803d] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#166534]"
                       >
                         <MessageCircle size={14} />
                         {isNe ? "ह्वाट्सएप" : "WhatsApp"}
@@ -1094,11 +1123,12 @@ export function HomeShowcase() {
 
             <div className="mt-12 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <figure className="group relative overflow-hidden rounded-[24px] sm:row-span-2 sm:h-[456px]">
-                <img
+                <Image
                   src="/images/ref/aagami-farmer-1.jpg"
                   alt="Farmer growing tomatoes inside a greenhouse"
-                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  loading="lazy"
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className="object-cover transition duration-500 group-hover:scale-105"
                 />
                 <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#153a29]/85 via-[#153a29]/30 to-transparent p-5 text-sm font-semibold text-white">
                   {isNe
@@ -1133,11 +1163,12 @@ export function HomeShowcase() {
                   key={photo.src}
                   className="group relative overflow-hidden rounded-[24px]"
                 >
-                  <img
+                  <Image
                     src={photo.src}
                     alt={isNe ? photo.ne : photo.en}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    loading="lazy"
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition duration-500 group-hover:scale-105"
                   />
                   <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#153a29]/80 via-transparent to-transparent p-4 text-xs font-semibold text-white sm:text-sm">
                     {isNe ? photo.ne : photo.en}
@@ -1180,7 +1211,7 @@ export function HomeShowcase() {
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1ebe5d]"
+                    className="inline-flex items-center gap-2 rounded-full bg-[#15803d] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#166534]"
                   >
                     <MessageCircle size={17} />
                     {isNe ? "ह्वाट्सएप (+९७७ ९८५११४७५२१)" : "WhatsApp (+977 9851147521)"}

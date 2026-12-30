@@ -577,7 +577,7 @@ export function AgentEstimationStudio({
       {/* ================================================================= */}
       {viewMode === "estimator" && (
         <div className="no-print ae-workspace">
-          <SectionNavigation total={formatNPR(result.grandTotalNPR, { decimals: 0 })} />
+          <SectionNavigation total={formatNPR(result.grandTotalNPR, { decimals: 2 })} />
           <div className="ae-config">
             <section id="customer" className="ae-section">
               <SectionHeading icon={UserRound}>Customer &amp; Site Details</SectionHeading>
@@ -1466,7 +1466,7 @@ export function AgentEstimationStudio({
               <div className="ae-total">
                 <div>
                   <h3>Total Installation Cost</h3>
-                  <strong aria-label="Total Price">{formatNPR(result.grandTotalNPR, { decimals: 0 })}</strong>
+                  <strong aria-label="Total Price">{formatNPR(result.grandTotalNPR, { decimals: 2 })}</strong>
                 </div>
                 <div>
                   <span>{formatNPR(result.costPerSqmNPR, { decimals: 0 })}/m²</span>
@@ -1486,11 +1486,11 @@ export function AgentEstimationStudio({
                 </div>
               ))}
               <div className="ae-line">
-                <span>Sub-Total</span><b>{formatNPR(result.subTotalNPR, { decimals: 0 })}</b>
+                <span>Sub-Total</span><b>{formatNPR(result.subTotalNPR, { decimals: 2 })}</b>
               </div>
               <div className="ae-line">
                 <span>VAT ({result.vatEnabled ? result.vatRatePercent + "%" : "Exempt"})</span>
-                <b>{formatNPR(result.vatAmountNPR, { decimals: 0 })}</b>
+                <b>{formatNPR(result.vatAmountNPR, { decimals: 2 })}</b>
               </div>
               <p className="ae-words"><b>Total Price</b> · {result.amountInWords}</p>
               <div className="ae-ledger-actions">
@@ -1529,7 +1529,7 @@ export function AgentEstimationStudio({
       {viewMode === "paper-bill" && (
         <div className="no-print mx-auto mb-8 font-sans max-w-[860px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <label className="text-sm font-extrabold text-[#153d2b]">
+            <label htmlFor="paper-bill-remarks" className="text-sm font-extrabold text-[#153d2b]">
               Remarks / कैफियत (Updates live on the printable paper bill below)
             </label>
             <button
@@ -1541,6 +1541,7 @@ export function AgentEstimationStudio({
             </button>
           </div>
           <textarea
+            id="paper-bill-remarks"
             rows={2}
             value={billRemarks}
             onChange={(e) => setBillRemarks(e.target.value)}

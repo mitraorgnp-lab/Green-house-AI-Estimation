@@ -1331,10 +1331,9 @@ export function OrderDetailView({
             <div className="flex items-start gap-2.5 rounded-2xl bg-[#f1f5ed] p-4 text-xs leading-5 text-[#506557] border border-[#dce4d8]">
               <Info className="h-4 w-4 shrink-0 text-[#398052] mt-0.5" />
               <div>
-                Copy the prompt above into your image generator, or set{" "}
-                <code className="font-mono font-bold text-[#153d2b]">GEMINI_API_KEY</code> /{" "}
-                <code className="font-mono font-bold text-[#153d2b]">OPENAI_API_KEY</code> in{" "}
-                <code className="font-mono">.env</code>.
+                Copy the prompt above into your preferred image tool, or click{" "}
+                <strong>Generate Concept Visual</strong> to attach an instant
+                architectural preview to this quotation.
               </div>
             </div>
           </div>

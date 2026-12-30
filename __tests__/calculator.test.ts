@@ -4,6 +4,7 @@ import {
   computeStructuralGeometry,
   MAX_COLUMN_SPACING_M,
 } from "../lib/calculator";
+import { buildOrderBoqCsv } from "../lib/csv-export";
 import {
   amountInNepaleseWords,
   formatNPR,
@@ -522,5 +523,36 @@ describe("Nepal Formatting, PAN & Land Conversion Helpers", () => {
   it("converts Ropani/Aana and Bigha/Kattha to sq.m", () => {
     expect(ropaniAanaToSqm(1, 0, 0)).toBeCloseTo(508.737, 2);
     expect(bighaKatthaToSqm(0, 1, 0)).toBeCloseTo(338.63, 2);
+  });
+
+  it("handles paisa rounding overflow at .999 without undefined words", () => {
+    expect(amountInNepaleseWords(99.999)).toBe("Nepalese Rupees One Hundred Only");
+    expect(amountInNepaleseWords(331486.63)).toBe(
+      "Nepalese Rupees Three Lakh Thirty One Thousand Four Hundred Eighty Six and Sixty Three Paisa Only"
+    );
+  });
+
+  it("neutralizes CSV formula injection in string cells while preserving negative numbers", () => {
+    const res = calculateGreenhouseEstimate(
+      { ...baseInput, discountMode: "FLAT", discountValue: 5000 },
+      mockCatalog
+    );
+    const csv = buildOrderBoqCsv({
+      quoteNumber: "GH-2026-TEST",
+      companyName: "Test Agro",
+      clientName: "=SUM(A1:A2)",
+      clientPanNo: "604829153",
+      clientAddress: "+123 Test St",
+      clientDistrict: "Kaski",
+      dimensionsLabel: "24m x 8m",
+      structureBoq: res.structureBoq,
+      coveringBoq: res.coveringBoq,
+      dripBoq: res.dripBoq,
+      summary: res.summary,
+    });
+    expect(csv).toContain("'=SUM(A1:A2)");
+    expect(csv).toContain("'+123 Test St");
+    expect(csv).toContain(",-5000");
+    expect(csv).not.toContain(",'-5000");
   });
 });

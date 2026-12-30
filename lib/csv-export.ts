@@ -1,8 +1,11 @@
 import type { EstimateSummary, StandardBoqItem, StructureBoqItem } from "./types";
 
 function escapeCsvCell(value: string | number | null | undefined): string {
-  const str = String(value ?? "");
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+  const raw = String(value ?? "");
+  // Neutralize spreadsheet formula injection on string cells (keep numeric negatives intact)
+  const str =
+    typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;

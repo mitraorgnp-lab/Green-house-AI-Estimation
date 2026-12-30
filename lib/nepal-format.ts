@@ -121,9 +121,9 @@ export function amountInNepaleseWords(amount: number): string {
   if (!Number.isFinite(amount) || amount < 0) {
     return "Nepalese Rupees Zero Only";
   }
-  const rounded = Math.round(amount * 100) / 100;
-  const rupees = Math.floor(rounded);
-  const paisa = Math.round((rounded - rupees) * 100);
+  const totalPaisa = Math.round(amount * 100);
+  const rupees = Math.floor(totalPaisa / 100);
+  const paisa = totalPaisa % 100;
 
   const rupeeWords = integerToNepaliWords(rupees);
   if (paisa > 0) {

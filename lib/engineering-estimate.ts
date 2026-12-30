@@ -102,24 +102,21 @@ export function buildEngineeringEstimatePackage(params: {
       : "Curved Arch Tunnel";
   const docCodeSuffix = `${Math.round(lengthM)}X${Math.round(widthM)}`;
 
-  const pitL = 0.45;
-  const pitB = 0.45;
-  const pitD = 0.6;
-  const excavationVolM3 = r2(result.m15FootingsCount * pitL * pitB * pitD);
+  const t = result.structuralTakeoff;
+  const excavationVolM3 = r2(
+    result.m15FootingsCount * t.pitLengthM * t.pitBreadthM * t.pitDepthM
+  );
   const concreteVolM3 = result.m15ConcreteVolumeM3;
-  const colTotalLenM = r2(gutterHeightM + 0.6); // includes 0.60m embedment
-  const colPipeTotalM = r2(result.totalColumns * colTotalLenM);
-  const numFrames = result.numBaysLength + 1;
-  const roofRibLenM = result.roofSurfaceWidthM;
-  const purlinLines = 5;
-  const purlinTotalM = r2(purlinLines * lengthM);
-  const bracingAndDoorM = Math.max(
+  const colTotalLenM = r2(gutterHeightM + t.pitDepthM); // includes concrete embedment
+  const colPipeTotalM = t.columnPipeNetM;
+  const archFrameLenM = r2(t.roofSpanArcOrSlopeM + result.spanWidthM + result.roofRiseM);
+  const archTotalM = t.archAndTrussNetM;
+  const purlinTotalM = t.longitudinalPurlinNetM;
+  const st04NetM = Math.max(
     0,
-    r2(result.totalPipeLengthM - colPipeTotalM - numFrames * roofRibLenM - purlinTotalM)
+    r2(result.totalPipeLengthM - colPipeTotalM - archTotalM - purlinTotalM)
   );
   const perimeterM = r2(2 * (lengthM + widthM));
-  const doorOpeningDeductM = 2.0; // standard double door opening width deduction
-  const netJaliLengthM = Math.max(0, r2(perimeterM - doorOpeningDeductM));
 
   // =========================================================================
   // 1. MEASUREMENT BOOK (MB) ROWS — Traceable SI Engineering Formulas
@@ -134,13 +131,13 @@ export function buildEngineeringEstimatePackage(params: {
       "Earthwork in excavation for column foundation pits in ordinary/medium soil including dressing & disposal",
     location: `Grid A–B (All ${result.m15FootingsCount} column footings)`,
     nos: result.m15FootingsCount,
-    lengthM: pitL,
-    breadthM: pitB,
-    heightDepthM: pitD,
+    lengthM: t.pitLengthM,
+    breadthM: t.pitBreadthM,
+    heightDepthM: t.pitDepthM,
     quantity: excavationVolM3,
     unit: "m³",
     formula: "N × L × B × D",
-    remarks: "Assumed 0.45×0.45×0.60m pit; verify soil strata on site",
+    remarks: `Assumed ${t.pitLengthM.toFixed(2)}×${t.pitBreadthM.toFixed(2)}×${t.pitDepthM.toFixed(2)}m excavation pit; verify soil strata on site`,
   });
 
   mbRows.push({
@@ -150,19 +147,19 @@ export function buildEngineeringEstimatePackage(params: {
       "Providing & laying M15 (1:2:4) Plain Cement Concrete (मसला) in column foundation piers with 20mm down aggregate",
     location: `Grid A–B (${result.m15FootingsCount} piers @ ≤${result.effectiveBaySpacingM}m c/c)`,
     nos: result.m15FootingsCount,
-    lengthM: pitL,
-    breadthM: pitB,
-    heightDepthM: pitD,
+    lengthM: t.pierLengthM,
+    breadthM: t.pierBreadthM,
+    heightDepthM: t.pierDepthM,
     quantity: concreteVolM3,
     unit: "m³",
     formula: "N × L × B × D",
-    remarks: `Approx. ${result.m15CementBags} bags OPC cement (50kg)`,
+    remarks: `${t.pierLengthM.toFixed(2)}×${t.pierBreadthM.toFixed(2)}×${t.pierDepthM.toFixed(2)}m pier inside pit; approx. ${result.m15CementBags} bags OPC cement (50kg)`,
   });
 
   mbRows.push({
     sn: mbSn++,
     itemCode: "ST-01",
-    description: `Vertical main columns using ${pipeMaterialType} (60mm OD) incl. 0.60m concrete embedment`,
+    description: `Vertical main columns using ${pipeMaterialType} (${t.columnPipeOdMm}mm OD) incl. ${t.pitDepthM.toFixed(2)}m concrete embedment`,
     location: `Perimeter & span lines (${result.numBaysLength} bays)`,
     nos: result.totalColumns,
     lengthM: colTotalLenM,
@@ -171,33 +168,33 @@ export function buildEngineeringEstimatePackage(params: {
     quantity: colPipeTotalM,
     unit: "m",
     formula: "N × L_col",
-    remarks: `Gutter Ht ${gutterHeightM}m + 0.60m embedment`,
+    remarks: `Gutter Ht ${gutterHeightM}m + ${t.pitDepthM.toFixed(2)}m embedment`,
   });
 
   mbRows.push({
     sn: mbSn++,
     itemCode: "ST-02",
-    description: `${roofLabel} roof hoops/rafters using ${pipeMaterialType} (48mm OD) with tie chords & king posts`,
-    location: `Roof frames 1 to ${numFrames}`,
-    nos: numFrames,
-    lengthM: roofRibLenM,
+    description: `${roofLabel} roof hoops/rafters using ${pipeMaterialType} (${t.trussPipeOdMm}mm OD) with tie chords & king posts`,
+    location: `Roof frames 1 to ${t.numFrames} (${result.numSpansWidth} span${result.numSpansWidth > 1 ? "s" : ""})`,
+    nos: t.numFrames * result.numSpansWidth,
+    lengthM: archFrameLenM,
     breadthM: null,
     heightDepthM: null,
-    quantity: r2(numFrames * roofRibLenM),
+    quantity: archTotalM,
     unit: "m",
     formula:
       result.topShape === "InverseV"
-        ? "N × 2√((W/2)² + (R-H)²)"
-        : "N × Arc(W, R-H)",
-    remarks: `Ridge Ht ${ridgeHeightM}m, Rise ${r2(ridgeHeightM - gutterHeightM)}m`,
+        ? "N_f×N_s × (2√((S/2)²+h²) + S + h)"
+        : "N_f×N_s × (Arc(S,h) + S + h)",
+    remarks: `${t.numFrames} frames × ${result.numSpansWidth} span(s); Ridge ${ridgeHeightM}m, Rise ${result.roofRiseM}m`,
   });
 
   mbRows.push({
     sn: mbSn++,
     itemCode: "ST-03",
-    description: `Longitudinal ridge, intermediate & gutter purlins using ${pipeMaterialType} (33.7mm OD)`,
-    location: `Full length (${purlinLines} continuous runs)`,
-    nos: purlinLines,
+    description: `Longitudinal ridge, intermediate & gutter purlins using ${pipeMaterialType} (${t.purlinPipeOdMm}mm OD)`,
+    location: `Full length (${t.purlinLinesCount} continuous runs)`,
+    nos: t.purlinLinesCount,
     lengthM,
     breadthM: null,
     heightDepthM: null,
@@ -210,47 +207,53 @@ export function buildEngineeringEstimatePackage(params: {
   mbRows.push({
     sn: mbSn++,
     itemCode: "ST-04",
-    description: `End-wall framing, diagonal wind bracing, door frame & 5% cutting wastage (${result.totalPipes6mPcs} std 6m pipes total)`,
+    description: `End-wall girts (${t.endWallGirtsNetM}m), diagonal wind bracing (${t.bracingNetM}m), ${t.pipeWastagePct}% wastage & 6m pipe rounding (${result.totalPipes6mPcs} std 6m pcs)`,
     location: "Front/rear gables & corner bays",
     nos: 1,
-    lengthM: bracingAndDoorM,
+    lengthM: st04NetM,
     breadthM: null,
     heightDepthM: null,
-    quantity: bracingAndDoorM,
+    quantity: st04NetM,
     unit: "m",
     formula: "ΣL_total − (ST-01+02+03)",
     remarks: `Total steel = ${result.totalPipeLengthM}m (${result.totalPipes6mPcs} pcs × 6m)`,
   });
 
+  const polymerLabel = result.polymerName
+    .toLowerCase()
+    .includes(result.polymerSpecLabel.toLowerCase())
+    ? `${result.polymerName} (${result.polymerCategory})`
+    : `${result.polymerName} (${result.polymerCategory} · ${result.polymerSpecLabel})`;
+
   mbRows.push({
     sn: mbSn++,
     itemCode: "CV-01",
-    description: `Roof cladding with ${result.polymerName} (${result.polymerCategory} · ${result.polymerSpecLabel}) incl. ${result.extraAllowancePct}% bending, overlap & C-profile locking`,
+    description: `Roof cladding with ${polymerLabel} incl. ${t.effectivePolymerAllowancePct}% bending, overlap & C-profile locking`,
     location: "Full roof envelope",
     nos: 1,
     lengthM,
-    breadthM: roofRibLenM,
+    breadthM: result.roofSurfaceWidthM,
     heightDepthM: null,
     quantity: result.totalPolymerAreaSqm,
     unit: "m²",
     formula: "L × W_roof × (1 + extra%)",
-    remarks: `Net ${result.netPolymerAreaSqm} m² + ${result.extraBendingTighteningSqm} m² extra`,
+    remarks: `Net ${result.netPolymerAreaSqm} m² + ${result.extraBendingTighteningSqm} m² extra (min ${result.extraAllowancePct}% or physical tucking)`,
   });
 
   if (result.hasJali) {
     mbRows.push({
       sn: mbSn++,
       itemCode: "CV-02",
-      description: `Sidewall ventilation cladding with ${result.jaliName} (${result.jaliCategory})`,
-      location: "All sidewalls (excl. 2.0m door opening)",
+      description: `Sidewall & gable ventilation cladding with ${result.jaliName} (${result.jaliCategory})`,
+      location: "All sidewalls & front/rear gables",
       nos: 1,
-      lengthM: netJaliLengthM,
+      lengthM: perimeterM,
       breadthM: null,
-      heightDepthM: sidewallNetHeightM,
+      heightDepthM: t.effectiveSidewallNetHeightM,
       quantity: result.jaliAreaSqm,
       unit: "m²",
-      formula: "(Perimeter − Door) × H_net + 5%",
-      remarks: `Deducted ${doorOpeningDeductM}m entry door width`,
+      formula: `(P × H_net + Gables) × ${(1 + t.jaliOverlapPct / 100).toFixed(2)}`,
+      remarks: `Sidewalls ${t.jaliSidewallNetM2} m² + Gables ${t.jaliGableNetM2} m² + ${t.jaliOverlapPct}% overlap`,
     });
   } else {
     mbRows.push({
@@ -392,7 +395,7 @@ export function buildEngineeringEstimatePackage(params: {
     sn: estSn++,
     part: "C",
     itemCode: "CV-01",
-    description: `Supply & fixing of ${result.polymerName} (${result.polymerCategory} · ${result.polymerSpecLabel}) incl. ${result.extraAllowancePct}% bending/locking allowance`,
+    description: `Supply & fixing of ${polymerLabel} incl. ${t.effectivePolymerAllowancePct}% bending/locking allowance`,
     mbRef: "MB CV-01",
     quantity: result.totalPolymerAreaSqm,
     unit: "m²",

@@ -1,4 +1,4 @@
-import { amountInNepaleseWords, sqmToSqft } from "./nepal-format";
+import { amountInNepaleseWords, formatNPR, sqmToSqft } from "./nepal-format";
 import type { MasterCatalog, PipeMaterialType, SensorMasterDTO } from "./types";
 
 export type AgentTopShape = "Curve" | "InverseV";
@@ -142,6 +142,33 @@ export interface AgentEstimationResult {
 
   // Structured Summary Lines for display/print
   lineItems: AgentLineBreakdown[];
+
+  // Exact structural & cladding takeoff inputs used by the Measurement Book (MB)
+  structuralTakeoff: {
+    pitLengthM: number;
+    pitBreadthM: number;
+    pitDepthM: number;
+    pierLengthM: number;
+    pierBreadthM: number;
+    pierDepthM: number;
+    columnPipeOdMm: number;
+    trussPipeOdMm: number;
+    purlinPipeOdMm: number;
+    numFrames: number;
+    roofSpanArcOrSlopeM: number;
+    columnPipeNetM: number;
+    archAndTrussNetM: number;
+    purlinLinesCount: number;
+    longitudinalPurlinNetM: number;
+    endWallGirtsNetM: number;
+    bracingNetM: number;
+    pipeWastagePct: number;
+    effectivePolymerAllowancePct: number;
+    jaliSidewallNetM2: number;
+    jaliGableNetM2: number;
+    jaliOverlapPct: number;
+    effectiveSidewallNetHeightM: number;
+  };
 }
 
 function round2(n: number): number {
@@ -241,7 +268,14 @@ export function calculateAgentEstimation(
   const purlinPipe = pickPipe("Purlin");
   const bracePipe = pickPipe("Bracing");
 
-  const wastageMul = 1 + (catalog.settings.pipeWastagePercent ?? 5) / 100;
+  const pitLengthM = 0.45;
+  const pitBreadthM = 0.45;
+  const pitDepthM = 0.6;
+  const pierLengthM = 0.3;
+  const pierBreadthM = 0.3;
+  const pierDepthM = 0.6;
+  const pipeWastagePct = catalog.settings.pipeWastagePercent ?? 5;
+  const wastageMul = 1 + pipeWastagePct / 100;
 
   const colNetM = totalColumns * (gutterHeightM + 0.6);
   const archNetM =
@@ -249,7 +283,9 @@ export function calculateAgentEstimation(
     numSpansWidth *
     (roofSpanArcOrSlopeM + spanWidthM + riseM);
   const purlinLines = numSpansWidth + (numSpansWidth + 1) + numSpansWidth * 2;
-  const purlinNetM = purlinLines * lengthM + 2 * widthM * 2;
+  const longitudinalPurlinNetM = purlinLines * lengthM;
+  const endWallGirtsNetM = 2 * widthM * 2;
+  const purlinNetM = longitudinalPurlinNetM + endWallGirtsNetM;
   const braceNetM =
     4 * Math.hypot(effectiveBaySpacingM, gutterHeightM) +
     4 * numSpansWidth * Math.hypot(effectiveBaySpacingM, roofSpanArcOrSlopeM / 2);
@@ -283,7 +319,9 @@ export function calculateAgentEstimation(
 
   // M15 मसला (1:2:4 Concrete mix for column footings: 0.30m x 0.30m x 0.60m = 0.054 m³ per pit)
   const m15FootingsCount = totalColumns;
-  const m15ConcreteVolumeM3 = round2(m15FootingsCount * 0.054);
+  const m15ConcreteVolumeM3 = round2(
+    m15FootingsCount * pierLengthM * pierBreadthM * pierDepthM
+  );
   const m15CementBags = Math.ceil(m15FootingsCount * 0.5);
   const m15RatePerFooting = catalog.settings.m15RatePerFootingNPR ?? 650;
   const m15CostNPR = round2(m15FootingsCount * m15RatePerFooting);
@@ -310,6 +348,11 @@ export function calculateAgentEstimation(
     netPolymerAreaSqm + extraBendingTighteningSqm
   );
 
+  const effectivePolymerAllowancePct =
+    netPolymerAreaSqm > 0
+      ? round2((extraBendingTighteningSqm / netPolymerAreaSqm) * 100)
+      : extraAllowancePct;
+
   const polymerCategory = polymer?.polymerCategory || "UV Polymer";
   const polymerSpecVal = polymer?.specValue ?? polymer?.thicknessMicron ?? 200;
   const polymerSpecUnit =
@@ -326,13 +369,24 @@ export function calculateAgentEstimation(
     ? catalog.meshes.find((m) => m.id === input.jaliId) ?? null
     : null;
 
+  const jaliOverlapPct = 8;
   let jaliAreaSqm = 0;
   let jaliRatePerSqmNPR = 0;
   let jaliCostNPR = 0;
+  let effectiveSidewallNetHeightM = 0;
+  let jaliSidewallNetM2 = 0;
+  let jaliGableNetM2 = 0;
   if (mesh) {
-    const netH = Math.min(gutterHeightM, Math.max(0.5, input.sidewallNetHeightM || 2.0));
-    const totalGablesSqm = 2 * numSpansWidth * gableAreaPerSpanM2;
-    jaliAreaSqm = Math.ceil((perimeterM * netH + totalGablesSqm) * 1.08);
+    effectiveSidewallNetHeightM = Math.min(
+      gutterHeightM,
+      Math.max(0.5, input.sidewallNetHeightM || 2.0)
+    );
+    jaliSidewallNetM2 = round2(perimeterM * effectiveSidewallNetHeightM);
+    jaliGableNetM2 = round2(2 * numSpansWidth * gableAreaPerSpanM2);
+    jaliAreaSqm = Math.ceil(
+      (perimeterM * effectiveSidewallNetHeightM + 2 * numSpansWidth * gableAreaPerSpanM2) *
+        (1 + jaliOverlapPct / 100)
+    );
     jaliRatePerSqmNPR = mesh.ratePerSqmNPR;
     jaliCostNPR = round2(jaliAreaSqm * jaliRatePerSqmNPR);
   }
@@ -444,7 +498,7 @@ export function calculateAgentEstimation(
       label: "M15 मसला (Concrete Column Footings)",
       detail: `${m15FootingsCount} pits (1:2:4 PCC mix · ${m15ConcreteVolumeM3} m³ / ~${m15CementBags} cement bags)`,
       qtyLabel: `${m15FootingsCount} footings`,
-      unitRateLabel: `NPR ${m15RatePerFooting}/footing`,
+      unitRateLabel: `${formatNPR(m15RatePerFooting, { decimals: 0 })}/footing`,
       amountNPR: m15CostNPR,
     },
     {
@@ -452,7 +506,7 @@ export function calculateAgentEstimation(
       label: `Top ${polymerCategory} — ${polymer?.name ?? "Polymer"}`,
       detail: `Net ${netPolymerAreaSqm} m² + ${extraBendingTighteningSqm} m² bending/tightening allowance (${polymerSpecLabel})`,
       qtyLabel: `${totalPolymerAreaSqm} sq.m`,
-      unitRateLabel: `NPR ${polymerRatePerSqmNPR}/sq.m`,
+      unitRateLabel: `${formatNPR(polymerRatePerSqmNPR, { decimals: 0 })}/sq.m`,
       amountNPR: polymerCostNPR,
     },
     {
@@ -462,7 +516,7 @@ export function calculateAgentEstimation(
         ? `${mesh.meshCategory} · Perimeter sidewalls + gable ends (+8% overlap)`
         : "Optional — open sides selected",
       qtyLabel: mesh ? `${jaliAreaSqm} sq.m` : "0 sq.m",
-      unitRateLabel: mesh ? `NPR ${jaliRatePerSqmNPR}/sq.m` : "—",
+      unitRateLabel: mesh ? `${formatNPR(jaliRatePerSqmNPR, { decimals: 0 })}/sq.m` : "—",
       amountNPR: jaliCostNPR,
     },
   ];
@@ -483,7 +537,7 @@ export function calculateAgentEstimation(
       label: "Irrigation Water Motor / Pump",
       detail: "1 HP pressurized water booster motor & starter set",
       qtyLabel: "1 set",
-      unitRateLabel: `NPR ${motorCostNPR}`,
+      unitRateLabel: formatNPR(motorCostNPR, { decimals: 0 }),
       amountNPR: motorCostNPR,
     });
   }
@@ -493,7 +547,7 @@ export function calculateAgentEstimation(
       label: "Auto Mixture (Fertigation Dosing Unit)",
       detail: "Automated soluble nutrient mixing & injection unit",
       qtyLabel: "1 unit",
-      unitRateLabel: `NPR ${autoMixtureCostNPR}`,
+      unitRateLabel: formatNPR(autoMixtureCostNPR, { decimals: 0 }),
       amountNPR: autoMixtureCostNPR,
     });
   }
@@ -525,7 +579,7 @@ export function calculateAgentEstimation(
     label: "Installation, Fabrication & Erection",
     detail: `Complete site installation for ${areaSqm} sq.m greenhouse`,
     qtyLabel: `${areaSqm} sq.m`,
-    unitRateLabel: `NPR ${installationRatePerSqmNPR}/sq.m`,
+    unitRateLabel: `${formatNPR(installationRatePerSqmNPR, { decimals: 0 })}/sq.m`,
     amountNPR: installationCostNPR,
   });
 
@@ -588,5 +642,30 @@ export function calculateAgentEstimation(
     costPerSqftNPR,
     amountInWords: amountInNepaleseWords(grandTotalNPR),
     lineItems,
+    structuralTakeoff: {
+      pitLengthM,
+      pitBreadthM,
+      pitDepthM,
+      pierLengthM,
+      pierBreadthM,
+      pierDepthM,
+      columnPipeOdMm: colPipe?.outerDiameterMm ?? 60.3,
+      trussPipeOdMm: archPipe?.outerDiameterMm ?? 48.3,
+      purlinPipeOdMm: purlinPipe?.outerDiameterMm ?? 33.7,
+      numFrames: numPillarLinesLength,
+      roofSpanArcOrSlopeM,
+      columnPipeNetM: round2(colNetM),
+      archAndTrussNetM: round2(archNetM),
+      purlinLinesCount: purlinLines,
+      longitudinalPurlinNetM: round2(longitudinalPurlinNetM),
+      endWallGirtsNetM: round2(endWallGirtsNetM),
+      bracingNetM: round2(braceNetM),
+      pipeWastagePct,
+      effectivePolymerAllowancePct,
+      jaliSidewallNetM2,
+      jaliGableNetM2,
+      jaliOverlapPct,
+      effectiveSidewallNetHeightM,
+    },
   };
 }

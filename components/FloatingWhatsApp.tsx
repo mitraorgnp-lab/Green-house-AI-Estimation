@@ -35,7 +35,7 @@ export function FloatingWhatsApp({
           : "Chat with Aagami Agriculture on WhatsApp"
       }
       title="WhatsApp: +977 9851147521"
-      className={`no-print fixed bottom-5 ${posClass} z-50 grid h-14 w-14 place-items-center rounded-full bg-[#25D366] text-white shadow-xl shadow-[#128C7E]/35 ring-2 ring-white/90 transition hover:scale-105 hover:bg-[#1ebe5d]`}
+      className={`no-print fixed bottom-5 ${posClass} z-50 grid h-14 w-14 place-items-center rounded-full bg-[#15803d] text-white shadow-xl shadow-[#14532d]/35 ring-2 ring-white/90 transition hover:scale-105 hover:bg-[#166534]`}
     >
       <svg
         viewBox="0 0 32 32"

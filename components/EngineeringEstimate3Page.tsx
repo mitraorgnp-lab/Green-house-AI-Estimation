@@ -242,10 +242,10 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
               <strong>• User-Provided:</strong> Footprint ({lengthM}m × {widthM}m), heights ({gutterHeightM}m/{ridgeHeightM}m), {result.topShape === "InverseV" ? "Inverse-V" : "Curve"} top, {pipeMaterialType}, {result.polymerName}, {result.hasJali ? result.jaliName : "No Jali"}, dam layout.
             </div>
             <div>
-              <strong>• Calculated (SI):</strong> Excavation, M15 PCC volume, steel pipe linear meters &amp; 6m pcs, polymer area (+{result.extraAllowancePct}%), jali &amp; drip laterals.
+              <strong>• Calculated (SI):</strong> Excavation, M15 PCC volume, steel pipe linear meters &amp; 6m pcs, polymer area (+{result.structuralTakeoff.effectivePolymerAllowancePct}%), jali &amp; drip laterals.
             </div>
             <div>
-              <strong>• Assumed Preliminary:</strong> 0.45×0.45×0.60m M15 footing pits, standard Nepal soil bearing, district market rates.
+              <strong>• Assumed Preliminary:</strong> 0.45×0.45×0.60m excavation pits with 0.30×0.30×0.60m M15 concrete piers, standard Nepal soil bearing, district market rates.
             </div>
             <div>
               <strong>• Requires Site Verification:</strong> Soil test, wind/snow load sign-off, actual as-built site MB measurements for RA billing.
@@ -557,7 +557,9 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             <tr>
               <td className="px-2.5 py-1.5 font-bold">Roof Cladding</td>
               <td className="px-2.5 py-1.5">
-                {result.polymerName} ({result.polymerSpecLabel} · {result.totalPolymerAreaSqm} m²)
+                {result.polymerName.toLowerCase().includes(result.polymerSpecLabel.toLowerCase())
+                  ? `${result.polymerName} (${result.totalPolymerAreaSqm} m²)`
+                  : `${result.polymerName} (${result.polymerSpecLabel} · ${result.totalPolymerAreaSqm} m²)`}
               </td>
               <td className="px-2.5 py-1.5 font-bold">Sidewall Jali</td>
               <td className="px-2.5 py-1.5">

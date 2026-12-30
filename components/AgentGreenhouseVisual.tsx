@@ -26,14 +26,18 @@ export function AgentGreenhouseVisual(props: AgentGreenhouseVisualProps) {
 
   useEffect(() => {
     if (!mountRef.current) return;
+    let mounted = true;
     try {
-      viewer.current = createViewer(mountRef.current, image => onSnapshotReady?.(image));
+      viewer.current = createViewer(mountRef.current, (image) => {
+        if (mounted) onSnapshotReady?.(image);
+      });
     } catch (error) {
       console.warn("3D preview unavailable", error);
       setWebglError(true);
       return;
     }
     return () => {
+      mounted = false;
       viewer.current?.dispose();
       viewer.current = null;
     };

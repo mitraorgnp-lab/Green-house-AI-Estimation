@@ -1,18 +1,27 @@
 // Aagami Agriculture Suppliers PWA Service Worker
-// Network-first with automatic update propagation on every deployment
-const SW_VERSION = "aagami-pwa-v2026-12-29-1";
+// Caches static assets only; never caches dynamic HTML, RSC payloads, or API responses.
+const SW_VERSION = "aagami-pwa-v2026-12-30-1";
 const STATIC_CACHE = `${SW_VERSION}-static`;
+const STATIC_PREFIXES = [
+  "/_next/static/",
+  "/images/",
+  "/fonts/",
+  "/icons/",
+];
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) =>
-      cache.addAll([
-        "/manifest.webmanifest",
-        "/icons/icon-192.png",
-        "/icons/icon-512.png",
-      ]).catch(() => undefined)
-    )
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) =>
+        cache
+          .addAll([
+            "/manifest.webmanifest",
+            "/icons/icon-192.png",
+            "/icons/icon-512.png",
+          ])
+          .catch(() => undefined)
+      )
   );
 });
 
@@ -37,20 +46,27 @@ self.addEventListener("message", (event) => {
   }
 });
 
-// Network-first strategy so code pushes on Vercel auto-update immediately
+// Only cache immutable/static asset paths so HTML/RSC/auth data are never stale or leaked.
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
+
+  const isStaticAsset =
+    url.pathname === "/manifest.webmanifest" ||
+    STATIC_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
+  if (!isStaticAsset) return;
 
   event.respondWith(
     fetch(req)
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200 && networkRes.type === "basic") {
           const copy = networkRes.clone();
-          caches.open(STATIC_CACHE).then((cache) => cache.put(req, copy)).catch(() => undefined);
+          caches
+            .open(STATIC_CACHE)
+            .then((cache) => cache.put(req, copy))
+            .catch(() => undefined);
         }
         return networkRes;
       })

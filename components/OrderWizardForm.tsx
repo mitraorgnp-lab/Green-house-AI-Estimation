@@ -1553,7 +1553,7 @@ export function OrderWizardForm({
                   <div className="border-t border-white/15 pt-2.5 flex justify-between font-semibold text-white">
                     <span>Sub-Total</span>
                     <span className="tabular-nums">
-                      {formatNPR(liveCalc.result.summary.subTotalNPR, { decimals: 0 })}
+                      {formatNPR(liveCalc.result.summary.subTotalNPR, { decimals: 2 })}
                     </span>
                   </div>
 
@@ -1563,7 +1563,7 @@ export function OrderWizardForm({
                       <span className="tabular-nums">
                         -
                         {formatNPR(liveCalc.result.summary.discountAmountNPR, {
-                          decimals: 0,
+                          decimals: 2,
                         })}
                       </span>
                     </div>
@@ -1578,7 +1578,7 @@ export function OrderWizardForm({
                       )
                     </span>
                     <span className="tabular-nums">
-                      {formatNPR(liveCalc.result.summary.vatAmountNPR, { decimals: 0 })}
+                      {formatNPR(liveCalc.result.summary.vatAmountNPR, { decimals: 2 })}
                     </span>
                   </div>
                 </div>
@@ -1590,7 +1590,7 @@ export function OrderWizardForm({
                     </span>
                     <span className="text-2xl font-extrabold tracking-tight tabular-nums">
                       {formatNPR(liveCalc.result.summary.grandTotalNPR, {
-                        decimals: 0,
+                        decimals: 2,
                       })}
                     </span>
                   </div>
