@@ -324,6 +324,34 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   dxf.dimLinearH(0, input.lengthM, elevY - input.foundationDepthM, elevY - input.foundationDepthM - txtH * 3.5, `L = ${fmt(input.lengthM)}m`, txtH);
   dxf.dimLinearH(0, bayL, elevY + input.ridgeHeightM, elevY + input.ridgeHeightM + bubbleR * 0.3, `${fmt(bayL)}m`, txtH * 0.85);
 
+  // =========================================================================
+  // 4. TITLE BLOCK & MEMBER SCHEDULE (Right of Plan)
+  // =========================================================================
+  const tbX = input.lengthM + 6.5;
+  const tbY = 0;
+  const tbW = 14.0;
+  const tbRowH = txtH * 2.1;
+  const rows: string[] = [
+    `COMPANY: ${input.meta.companyName}`,
+    `ADDRESS: ${input.meta.companyAddress} | TEL: ${input.meta.companyPhone}`,
+    `DRG NO: ${input.meta.docNumber} | REV: ${input.meta.revision} | DATE: ${input.meta.date}`,
+    `PROJECT: ${input.meta.projectName}`,
+    `CLIENT: ${input.meta.clientName}`,
+    `SITE: ${input.meta.siteLocation} (${input.meta.district})`,
+    `SIZE: ${input.lengthM}m x ${input.widthM}m | ${input.numSpansWidth} SPAN x ${input.numBaysLength} BAYS`,
+    `ROOF: ${input.roofShape === "V" ? "V-SHAPE GABLE" : "CURVED ARCH"} | G=${input.gutterHeightM}m R=${input.ridgeHeightM}m`,
+    `--- MEMBER SCHEDULE ---`,
+    ...input.members.map((m) => `${m.tag} (${m.role}): ${m.spec} [${m.standard}]`),
+    `--- APPROVAL NOTICE ---`,
+    `PRELIMINARY CAD DRAWING - VERIFY & STAMP BY NEC ENGINEER`,
+  ];
+  const tbH = rows.length * tbRowH + tbRowH;
+  dxf.rect("TITLEBLOCK", tbX, tbY, tbW, tbH);
+  rows.forEach((line, idx) => {
+    const ry = tbY + tbH - (idx + 1.2) * tbRowH;
+    dxf.text("TITLEBLOCK", tbX + 0.4, ry, txtH * 0.72, line);
+  });
+
   dxf.pair(0, "ENDSEC");
   dxf.pair(0, "EOF");
   return dxf.toString();
