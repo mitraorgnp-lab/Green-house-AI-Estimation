@@ -134,3 +134,37 @@ export function computeExactRoofPoints(
 
   return pts;
 }
+
+/**
+ * Picks the tightest standard ISO metric scale fitting world dimensions inside a paper box (mm).
+ * Guarantees strictly uniform X and Y scale (zero aspect distortion).
+ */
+export function pickStandardScale(
+  worldWidthM: number,
+  worldHeightM: number,
+  boxWidthMm: number,
+  boxHeightMm: number
+): StandardScaleResult {
+  const w = Math.max(0.1, worldWidthM);
+  const h = Math.max(0.1, worldHeightM);
+
+  for (const denom of STANDARD_ISO_DENOMINATORS) {
+    const mmPerMeter = 1000 / denom;
+    if (w * mmPerMeter <= boxWidthMm && h * mmPerMeter <= boxHeightMm) {
+      return {
+        denominator: denom,
+        label: `1:${denom}`,
+        mmPerMeter,
+      };
+    }
+  }
+
+  const maxDenom = Math.ceil(
+    Math.max((w * 1000) / Math.max(1, boxWidthMm), (h * 1000) / Math.max(1, boxHeightMm)) / 50
+  ) * 50;
+  return {
+    denominator: maxDenom,
+    label: `1:${maxDenom}`,
+    mmPerMeter: 1000 / maxDenom,
+  };
+}
