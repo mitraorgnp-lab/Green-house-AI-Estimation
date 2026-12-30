@@ -81,3 +81,56 @@ export interface BlueprintPlanLayout {
 }
 
 const STANDARD_ISO_DENOMINATORS = [20, 25, 50, 75, 100, 125, 150, 200, 250, 500];
+
+/**
+ * Exact roof profile in meters relative to span center:
+ * x in [-spanWidthM/2, +spanWidthM/2], y in [gutterHeightM, ridgeHeightM].
+ * Matches calculator.ts circular segment math & 3D viewer layout.ts.
+ */
+export function computeExactRoofPoints(
+  spanWidthM: number,
+  gutterHeightM: number,
+  ridgeHeightM: number,
+  roofShape: "V" | "Curve",
+  segments = 24
+): Array<[number, number]> {
+  const half = Math.max(0.5, spanWidthM / 2);
+  const rise = Math.max(0.1, ridgeHeightM - gutterHeightM);
+
+  if (roofShape === "V") {
+    return [
+      [-half, gutterHeightM],
+      [0, ridgeHeightM],
+      [half, gutterHeightM],
+    ];
+  }
+
+  // Exact circular segment: R = h/2 + c²/(8h), half central angle = 2*atan(2h/c)
+  const pts: Array<[number, number]> = [];
+  const count = Math.max(8, segments);
+
+  if (rise <= half) {
+    const c = spanWidthM;
+    const h = rise;
+    const R = h / 2 + (c * c) / (8 * h);
+    const halfTheta = 2 * Math.atan((2 * h) / c);
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const angle = -halfTheta + t * 2 * halfTheta;
+      const x = R * Math.sin(angle);
+      const y = ridgeHeightM - R * (1 - Math.cos(angle));
+      pts.push([x, y]);
+    }
+  } else {
+    // Tall arch (> semicircular rise): smooth ellipse staying inside its own span
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const angle = -Math.PI / 2 + t * Math.PI;
+      const x = half * Math.sin(angle);
+      const y = gutterHeightM + rise * Math.cos(angle);
+      pts.push([x, y]);
+    }
+  }
+
+  return pts;
+}
