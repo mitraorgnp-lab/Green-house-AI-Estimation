@@ -296,8 +296,6 @@ export function runPreliminaryStructuralChecks(
     1.2 * (deadLoadKpa + cropLiveLoadKpa + windRoofPressureKpa)
   );
 
-  void roofSpanSurfaceLengthM;
-  void purlinLinesPerSpan;
   void foundationDepthM;
 
   // -------------------------------------------------------------------------
@@ -326,6 +324,43 @@ export function runPreliminaryStructuralChecks(
   const chk01Ratio = Math.max(colInteraction, slendernessRatio);
   const chk01Pass = slenderness <= 180 && colInteraction <= 1.0;
 
+  // -------------------------------------------------------------------------
+  // CHK-02: Roof Arch / Gable Rafter Bending (IS 800 Cl. 8.2)
+  // -------------------------------------------------------------------------
+  const trussQuKnm = factoredRoofLoadKpa * effectiveBaySpacingM;
+  const trussEffectiveSpanM =
+    input.roofShape === "V"
+      ? (roofSpanSurfaceLengthM / 2) / 2 // web-strut supported half rafter
+      : spanWidthM / 2; // tied arch effective half-span bending segment
+  const trussMuKnm =
+    input.roofShape === "V"
+      ? (trussQuKnm * trussEffectiveSpanM * trussEffectiveSpanM) / 8
+      : (trussQuKnm * trussEffectiveSpanM * trussEffectiveSpanM) / 10;
+  const trussMdKnm = (trussSec.plasticModulusMm3 * steelFyMpa) / gammaM0 / 1e6;
+  const chk02Ratio = trussMuKnm / trussMdKnm;
+  const chk02Pass = chk02Ratio <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-03: Longitudinal Purlin Bending & Service Deflection (L/150)
+  // -------------------------------------------------------------------------
+  const purlinTribWidthM =
+    roofSpanSurfaceLengthM / Math.max(2, purlinLinesPerSpan - 1);
+  const purlinMuKnm =
+    (factoredRoofLoadKpa * purlinTribWidthM * effectiveBaySpacingM * effectiveBaySpacingM) /
+    10;
+  const purlinMdKnm = (purlinSec.plasticModulusMm3 * steelFyMpa) / gammaM0 / 1e6;
+  const purlinBendRatio = purlinMuKnm / purlinMdKnm;
+
+  const bayMm = effectiveBaySpacingM * 1000;
+  const servicePurlinLoadNPerMm = (deadLoadKpa + cropLiveLoadKpa) * purlinTribWidthM; // 1 kN/m === 1 N/mm
+  const purlinDeflMm =
+    (5 * servicePurlinLoadNPerMm * bayMm ** 4) /
+    (384 * youngsModulusMpa * purlinSec.momentOfInertiaMm4);
+  const purlinAllowDeflMm = bayMm / 150;
+  const purlinDeflRatio = purlinDeflMm / purlinAllowDeflMm;
+  const chk03Ratio = Math.max(purlinBendRatio, purlinDeflRatio);
+  const chk03Pass = chk03Ratio <= 1.0;
+
   const checks: StructuralCheckItem[] = [
     {
       id: "chk-column",
@@ -344,6 +379,44 @@ export function runPreliminaryStructuralChecks(
         : slenderness > 180
           ? "Upgrade column OD/thickness (e.g., 76.1mm OD), reduce gutter height, or add mid-height horizontal girts/bracing."
           : "Upgrade column section (e.g., 76.1mm OD), add knee braces, or reduce bay spacing to ≤ 2.5m.",
+    },
+    {
+      id: "chk-truss",
+      code: "CHK-02",
+      title:
+        input.roofShape === "V"
+          ? "Gable Rafter / Truss Flexural Capacity"
+          : "Curved Arch Hoop Flexural Capacity",
+      standardRef: "IS 800:2007 Cl. 8.2",
+      formula:
+        input.roofShape === "V"
+          ? "Mu = qu·Lseg²/8 ≤ Md = Zp·fy/γm0"
+          : "Mu = qu·(S/2)²/10 ≤ Md = Zp·fy/γm0",
+      demandLabel: `Mu=${r2(trussMuKnm)} kN·m (qu=${r2(trussQuKnm)} kN/m)`,
+      capacityLabel: `Md=${r2(trussMdKnm)} kN·m`,
+      ratio: r2(chk02Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk02Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk02Pass
+        ? undefined
+        : "Use heavier arch/rafter pipe, add intermediate web struts/chord hangers, or reduce bay spacing.",
+    },
+    {
+      id: "chk-purlin",
+      code: "CHK-03",
+      title: "Longitudinal Purlin Bending & Deflection",
+      standardRef: "IS 800:2007 Cl. 5.6.1 (Limit L/150)",
+      formula: "Mu = wu·s·L²/10 ≤ Md; δ = 5qL⁴/(384EI) ≤ L/150",
+      demandLabel: `Mu=${r2(purlinMuKnm)} kN·m, δ=${r2(purlinDeflMm)} mm`,
+      capacityLabel: `Md=${r2(purlinMdKnm)} kN·m, δ_all=${r2(purlinAllowDeflMm)} mm`,
+      ratio: r2(chk03Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk03Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk03Pass
+        ? undefined
+        : "Upgrade purlin pipe OD/wall thickness, add an extra intermediate purlin line, or reduce bay spacing to 2.0–2.5m.",
     },
   ];
 
