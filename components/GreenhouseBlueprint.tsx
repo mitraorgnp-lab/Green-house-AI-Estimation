@@ -456,177 +456,122 @@ export function GreenhouseBlueprint({
   };
 
   // =========================================================================
-  // 2. SIDE ELEVATION (Pillars spaced at <= 3.0m)
+  // 2. ELEVATION B-B: SIDE ELEVATION (STRICTLY UNIFORM X/Y SCALE)
   // =========================================================================
   const renderSideElevation = () => {
-    const W = 680;
+    const W = 720;
     const H = 310;
-    const groundY = 236;
-    const padX = 56;
-    const drawW = W - padX * 2;
-
-    const totalH = geometry.ridgeHeightM + geometry.foundationDepthM + 0.4;
-    const pxPerMVert = Math.min(165 / totalH, 34);
-    const gutterPx = geometry.gutterHeightM * pxPerMVert;
-    const ridgePx = geometry.ridgeHeightM * pxPerMVert;
-    const footPx = geometry.foundationDepthM * pxPerMVert;
-    const apronPx = Math.min(apronHeightM, geometry.gutterHeightM) * pxPerMVert;
-    const ventPx =
-      Math.min(sidewallVentHeightM, Math.max(0, geometry.gutterHeightM - apronHeightM)) *
-      pxPerMVert;
-
-    const gutterY = groundY - gutterPx;
-    const ridgeY = groundY - ridgePx;
-
-    const bays = geometry.numBaysLength;
-    const bayPx = drawW / bays;
+    const totalWorldH = geometry.ridgeHeightM + geometry.foundationDepthM + 0.5;
+    // STRICT uniform scale for both X and Y so bracing angles are geometrically accurate
+    const scale = pickStandardScale(geometry.lengthM + 1.5, totalWorldH, 200, 62);
+    const pxPerM = Math.min(600 / Math.max(geometry.lengthM, 4), 155 / totalWorldH);
+    const drawW = geometry.lengthM * pxPerM;
+    const startX = (W - drawW) / 2;
+    const groundY = 228;
+    const gutterY = groundY - geometry.gutterHeightM * pxPerM;
+    const ridgeY = groundY - geometry.ridgeHeightM * pxPerM;
+    const footPx = Math.max(8, geometry.foundationDepthM * pxPerM);
+    const pierPx = Math.max(5, pierSizeM * pxPerM);
+    const apronPx = Math.min(apronHeightM, geometry.gutterHeightM) * pxPerM;
+    const ventPx = Math.min(sidewallVentHeightM, Math.max(0, geometry.gutterHeightM - apronHeightM)) * pxPerM;
+    const bayPx = drawW / geometry.numBaysLength;
 
     return (
       <svg
         ref={sideRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full rounded-2xl border border-[#dce4d8] bg-[#fbfaf5]"
+        className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
       >
         <defs>
-          <pattern id="bpGridSide" width="22" height="22" patternUnits="userSpaceOnUse">
-            <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#eef1e8" strokeWidth="1" />
+          <pattern id="bpGridSide2" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#f0f4f1" strokeWidth="0.8" />
           </pattern>
-          <pattern id="meshHatchSide" width="6" height="6" patternUnits="userSpaceOnUse">
-            <path d="M 6 0 L 0 0 0 6" fill="none" stroke="#398052" strokeWidth="0.6" opacity="0.35" />
+          <pattern id="meshSide2" width="6" height="6" patternUnits="userSpaceOnUse">
+            <path d="M 6 0 L 0 0 0 6" fill="none" stroke="#16a34a" strokeWidth="0.55" opacity="0.38" />
           </pattern>
         </defs>
-        <rect width={W} height={H} fill="url(#bpGridSide)" />
+        <rect width={W} height={H} fill="url(#bpGridSide2)" />
 
-        <text x={18} y={26} fontSize="11.5" fontWeight="700" fill="#153d2b" letterSpacing="0.5">
-          SIDE ELEVATION · PILLAR BAY RULE (≤ 3.0m)
+        <text x={16} y={22} fontSize="11" fontWeight="800" fill="#153d2b" letterSpacing="0.4">
+          ELEVATION B–B · SIDE ELEVATION (UNIFORM 1:1 METRIC PROPORTION)
         </text>
-        <text x={18} y={42} fontSize="10.5" fill="#398052" fontWeight="600">
-          {geometry.lengthM}m ÷ {bays} bays = {geometry.effectiveBaySpacingM}m spacing →{" "}
-          {geometry.numPillarLinesLength} pillar lines ({geometry.totalColumns} total columns)
+        <text x={16} y={36} fontSize="9" fill="#415b4a" fontFamily="monospace">
+          {geometry.lengthM.toFixed(2)}m ÷ {geometry.numBaysLength} bays = {geometry.effectiveBaySpacingM.toFixed(2)}m c/c ·{" "}
+          {geometry.numPillarLinesLength} frames · {geometry.totalColumns} total columns · Scale {scale.label}
         </text>
 
-        <rect
-          x={padX}
-          y={ridgeY}
-          width={drawW}
-          height={gutterY - ridgeY}
-          fill="rgba(169, 205, 176, 0.2)"
-          stroke="#5e966c"
-          strokeWidth={1.1}
-        />
-
-        <rect
-          x={padX}
-          y={groundY - apronPx - ventPx}
-          width={drawW}
-          height={ventPx}
-          fill="url(#meshHatchSide)"
-          stroke="#68a66b"
-          strokeWidth={0.8}
-        />
-
-        <rect
-          x={padX}
-          y={groundY - apronPx}
-          width={drawW}
-          height={apronPx}
-          fill="#e2e7dc"
-          opacity={0.8}
-        />
-
-        <line x1={20} y1={groundY} x2={W - 20} y2={groundY} stroke="#728274" strokeWidth={1.6} />
-
-        <line x1={padX} y1={ridgeY} x2={padX + drawW} y2={ridgeY} stroke={steelColor} strokeWidth={2.5} />
-        <line x1={padX} y1={gutterY} x2={padX + drawW} y2={gutterY} stroke={steelColor} strokeWidth={2.5} />
-        <line
-          x1={padX}
-          y1={(ridgeY + gutterY) / 2}
-          x2={padX + drawW}
-          y2={(ridgeY + gutterY) / 2}
-          stroke={steelColor}
-          strokeWidth={1.2}
-          strokeDasharray="5 3"
-        />
-
-        {/* Diagonal Wind Bracing */}
-        <line x1={padX} y1={groundY} x2={padX + bayPx} y2={gutterY} stroke="#a66f24" strokeWidth={1.8} />
-        <line
-          x1={padX + drawW}
-          y1={groundY}
-          x2={padX + drawW - bayPx}
-          y2={gutterY}
-          stroke="#a66f24"
-          strokeWidth={1.8}
-        />
-        {bays >= 8 && (
-          <line
-            x1={padX + Math.floor(bays / 2) * bayPx}
-            y1={groundY}
-            x2={padX + (Math.floor(bays / 2) + 1) * bayPx}
-            y2={gutterY}
-            stroke="#a66f24"
-            strokeWidth={1.5}
-            strokeDasharray="4 2"
-          />
-        )}
-
-        {Array.from({ length: bays + 1 }, (_, i) => {
-          const x = padX + i * bayPx;
+        {/* Grid Axis Lines & Bubbles (1, 2, 3...) */}
+        {plan.lengthAxes.map((ax, i) => {
+          const x = startX + i * bayPx;
+          const showLabel = geometry.numBaysLength <= 18 || i % 2 === 0 || i === geometry.numBaysLength;
           return (
-            <g key={i}>
-              <rect
-                x={x - 5}
-                y={groundY}
-                width={10}
-                height={Math.max(14, footPx)}
-                rx={1.5}
-                fill="#dce4d8"
-                stroke="#728274"
-                strokeWidth={1}
-              />
-              <line
-                x1={x}
-                y1={groundY + Math.max(10, footPx - 3)}
-                x2={x}
-                y2={gutterY}
-                stroke={steelColor}
-                strokeWidth={2.6}
-              />
-              <line
-                x1={x}
-                y1={gutterY}
-                x2={x}
-                y2={ridgeY}
-                stroke={steelColor}
-                strokeWidth={1.1}
-                opacity={0.45}
-              />
-              <circle cx={x} cy={gutterY} r={2.6} fill={steelAccent} />
+            <g key={ax.label}>
+              <line x1={x} y1={60} x2={x} y2={groundY + footPx + 8} stroke="#8ba092" strokeWidth={0.65} strokeDasharray="4 3" />
+              {showLabel && <GridBubble cx={x} cy={56} label={ax.label} r={8} />}
             </g>
           );
         })}
 
-        <line x1={padX} y1={ridgeY - 12} x2={padX + bayPx} y2={ridgeY - 12} stroke="#398052" strokeWidth={1.4} />
-        <line x1={padX} y1={ridgeY - 17} x2={padX} y2={ridgeY - 7} stroke="#398052" strokeWidth={1.4} />
-        <line x1={padX + bayPx} y1={ridgeY - 17} x2={padX + bayPx} y2={ridgeY - 7} stroke="#398052" strokeWidth={1.4} />
-        <text
-          x={padX + bayPx / 2}
-          y={ridgeY - 16}
-          textAnchor="middle"
-          fontSize="10"
-          fontWeight="700"
-          fill="#244b32"
-        >
-          {geometry.effectiveBaySpacingM}m
+        {/* Roof envelope & sidewall cladding */}
+        <rect x={startX} y={ridgeY} width={drawW} height={Math.max(4, gutterY - ridgeY)} fill="rgba(220,237,224,0.28)" stroke="#16a34a" strokeWidth={0.9} />
+        {hasJali && (
+          <rect x={startX} y={groundY - apronPx - ventPx} width={drawW} height={ventPx} fill="url(#meshSide2)" stroke="#16a34a" strokeWidth={0.7} />
+        )}
+        <rect x={startX} y={groundY - apronPx} width={drawW} height={apronPx} fill="#dfe5e0" opacity={0.85} />
+
+        {/* Ground line */}
+        <line x1={16} y1={groundY} x2={W - 16} y2={groundY} stroke="#1b2821" strokeWidth={1.6} />
+
+        {/* Longitudinal Purlins (P1) */}
+        <line x1={startX} y1={ridgeY} x2={startX + drawW} y2={ridgeY} stroke={steelColor} strokeWidth={1.8} />
+        <line x1={startX} y1={gutterY} x2={startX + drawW} y2={gutterY} stroke={steelColor} strokeWidth={1.8} />
+        <line x1={startX} y1={(ridgeY + gutterY) / 2} x2={startX + drawW} y2={(ridgeY + gutterY) / 2} stroke={steelColor} strokeWidth={1} strokeDasharray="4 2" />
+
+        {/* True-angle Diagonal Wind Bracing (B1) */}
+        <line x1={startX} y1={groundY} x2={startX + bayPx} y2={gutterY} stroke="#b45309" strokeWidth={1.6} />
+        <line x1={startX + drawW} y1={groundY} x2={startX + drawW - bayPx} y2={gutterY} stroke="#b45309" strokeWidth={1.6} />
+        {geometry.numBaysLength >= 8 && (
+          <line
+            x1={startX + Math.floor(geometry.numBaysLength / 2) * bayPx}
+            y1={groundY}
+            x2={startX + (Math.floor(geometry.numBaysLength / 2) + 1) * bayPx}
+            y2={gutterY}
+            stroke="#b45309"
+            strokeWidth={1.3}
+            strokeDasharray="3 2"
+          />
+        )}
+
+        {/* Columns & Footings */}
+        {plan.lengthAxes.map((ax, i) => {
+          const x = startX + i * bayPx;
+          return (
+            <g key={ax.label}>
+              <rect x={x - pierPx / 2} y={groundY} width={pierPx} height={footPx} fill="#d5ddd8" stroke="#2b3830" strokeWidth={0.9} />
+              <line x1={x} y1={groundY + footPx - 2} x2={x} y2={gutterY} stroke={steelColor} strokeWidth={2.0} />
+              <line x1={x} y1={gutterY} x2={x} y2={ridgeY} stroke={steelColor} strokeWidth={0.9} opacity={0.5} />
+            </g>
+          );
+        })}
+
+        {/* Member tags */}
+        <text x={startX + bayPx / 2} y={(groundY + gutterY) / 2} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#b45309" fontFamily="monospace">
+          B1
+        </text>
+        <text x={startX + drawW + 6} y={ridgeY + 3} fontSize="7" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+          P1
         </text>
 
-        <line x1={padX} y1={H - 20} x2={padX + drawW} y2={H - 20} stroke="#153d2b" strokeWidth={1.3} />
-        <line x1={padX} y1={H - 25} x2={padX} y2={H - 15} stroke="#153d2b" strokeWidth={1.3} />
-        <line x1={padX + drawW} y1={H - 25} x2={padX + drawW} y2={H - 15} stroke="#153d2b" strokeWidth={1.3} />
-        <rect x={W / 2 - 74} y={H - 29} width={148} height={17} rx={4} fill="#fbfaf5" />
-        <text x={W / 2} y={H - 17} textAnchor="middle" fontSize="11" fontWeight="700" fill="#153d2b">
-          Total Length: {geometry.lengthM}m
+        {/* Bottom Length Dimension */}
+        <line x1={startX} y1={H - 42} x2={startX + drawW} y2={H - 42} stroke="#153d2b" strokeWidth={1.1} />
+        <line x1={startX} y1={H - 47} x2={startX} y2={H - 37} stroke="#153d2b" strokeWidth={1.1} />
+        <line x1={startX + drawW} y1={H - 47} x2={startX + drawW} y2={H - 37} stroke="#153d2b" strokeWidth={1.1} />
+        <rect x={W / 2 - 58} y={H - 50} width={116} height={14} fill="#ffffff" />
+        <text x={W / 2} y={H - 40} textAnchor="middle" fontSize="9" fontWeight="800" fill="#153d2b" fontFamily="monospace">
+          LENGTH {geometry.lengthM.toFixed(2)}m
         </text>
+
+        <ScaleBar x={20} y={H - 22} pxPerM={pxPerM} scaleLabel={scale.label} />
       </svg>
     );
   };
