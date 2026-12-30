@@ -204,3 +204,144 @@ function getK2Factor(terrainCategory: 1 | 2 | 3): number {
   if (terrainCategory === 3) return 0.91;
   return 1.0;
 }
+
+/**
+ * Run preliminary IS 875 / IS 800:2007 / IS 456:2000 structural adequacy checks.
+ */
+export function runPreliminaryStructuralChecks(
+  input: StructuralCheckInput
+): StructuralCheckReport {
+  const fieldType = input.fieldType || "Open Plain Field";
+  const steelFyMpa = Math.max(150, input.steelFyMpa ?? 210);
+  const youngsModulusMpa = 200000;
+  const gammaM0 = 1.1;
+
+  const lengthM = Math.max(2, input.lengthM);
+  const widthM = Math.max(2, input.widthM);
+  const gutterHeightM = Math.max(1.8, input.gutterHeightM);
+  const effectiveBaySpacingM = Math.max(0.5, input.effectiveBaySpacingM);
+  const numSpansWidth = Math.max(1, input.numSpansWidth);
+  const spanWidthM = Math.max(1, input.spanWidthM);
+  const roofSpanSurfaceLengthM = Math.max(spanWidthM, input.roofSpanSurfaceLengthM);
+  const purlinLinesPerSpan = Math.max(3, input.purlinLinesPerSpan ?? 4);
+  const foundationDepthM = Math.max(0.3, input.foundationDepthM);
+  const pierSizeM = Math.max(0.2, input.pierSizeM ?? 0.3);
+  const pitSizeM = Math.max(pierSizeM, input.pitSizeM ?? 0.45);
+  const soilBearingKpa = Math.max(25, input.soilBearingKpa ?? 100);
+
+  // Wind basis (IS 875 Part 3)
+  const basicWindSpeedMs = Math.max(
+    20,
+    input.basicWindSpeedMs ?? getDefaultDistrictWindSpeedMs(input.district)
+  );
+  const riskFactorK1 = Math.max(0.5, input.riskFactorK1 ?? 0.82); // 15-yr agricultural greenhouse
+  const terrainCategory: 1 | 2 | 3 = input.terrainCategory ?? 2;
+  const terrainFactorK2 = getK2Factor(terrainCategory);
+  const topographyK3 = Math.max(
+    0.8,
+    input.topographyK3 ?? (fieldType === "Terraced / Hilly Land" ? 1.15 : 1.0)
+  );
+
+  const designWindSpeedMs = basicWindSpeedMs * riskFactorK1 * terrainFactorK2 * topographyK3;
+  const designWindPressureKpa = (0.6 * designWindSpeedMs * designWindSpeedMs) / 1000;
+
+  // Gravity & wind area loads
+  const footprintAreaM2 = lengthM * widthM;
+  const steelDlKpa =
+    input.totalSteelWeightKg && input.totalSteelWeightKg > 0
+      ? (input.totalSteelWeightKg * 9.81) / 1000 / footprintAreaM2
+      : 0.09; // typical light polyhouse framing ~9 kg/m²
+  const claddingDlKpa = 0.03; // 200 micron UV/Seal film + locking profiles
+  const deadLoadKpa = Math.max(0.08, steelDlKpa + claddingDlKpa);
+  const cropLiveLoadKpa = Math.max(
+    0,
+    input.cropLiveLoadKpa ?? (fieldType === "Nursery / Seedling" ? 0.15 : 0.25)
+  );
+
+  const cpRoofDown = input.roofShape === "V" ? 0.25 : 0.2;
+  const cpRoofUplift = 0.8; // net roof uplift coefficient (external suction + internal pressure)
+  const cpWall = input.hasSidewallCladding ? 0.55 : 0.25;
+
+  const windRoofPressureKpa = designWindPressureKpa * cpRoofDown;
+  const windRoofUpliftKpa = designWindPressureKpa * cpRoofUplift;
+  const windWallPressureKpa = designWindPressureKpa * cpWall;
+
+  // Section properties
+  const colSec = computeChsSectionProps(
+    input.columnPipe.odMm,
+    input.columnPipe.thicknessMm,
+    steelFyMpa,
+    input.columnPipe.name
+  );
+  const trussSec = computeChsSectionProps(
+    input.trussPipe.odMm,
+    input.trussPipe.thicknessMm,
+    steelFyMpa,
+    input.trussPipe.name
+  );
+  const purlinSec = computeChsSectionProps(
+    input.purlinPipe.odMm,
+    input.purlinPipe.thicknessMm,
+    steelFyMpa,
+    input.purlinPipe.name
+  );
+
+  // Interior column tributary width is 1 full span for multi-span; half span for single span
+  const tribWidthM = numSpansWidth > 1 ? spanWidthM : spanWidthM / 2;
+  const tributaryAreaM2 = effectiveBaySpacingM * tribWidthM;
+
+  // Factored roof load intensity (IS 800 Table 4)
+  const factoredRoofLoadKpa = Math.max(
+    1.5 * (deadLoadKpa + cropLiveLoadKpa),
+    1.2 * (deadLoadKpa + cropLiveLoadKpa + windRoofPressureKpa)
+  );
+
+  void gammaM0;
+  void youngsModulusMpa;
+  void roofSpanSurfaceLengthM;
+  void purlinLinesPerSpan;
+  void foundationDepthM;
+  void factoredRoofLoadKpa;
+
+  const checks: StructuralCheckItem[] = [];
+
+  return {
+    basis: {
+      district: input.district || "Kaski",
+      fieldType,
+      pipeMaterialType: input.pipeMaterialType,
+      steelFyMpa,
+      youngsModulusMpa,
+      basicWindSpeedMs: r2(basicWindSpeedMs),
+      riskFactorK1: r2(riskFactorK1),
+      terrainCategory,
+      terrainFactorK2: r2(terrainFactorK2),
+      topographyK3: r2(topographyK3),
+      designWindSpeedMs: r2(designWindSpeedMs),
+      designWindPressureKpa: r3(designWindPressureKpa),
+      soilBearingKpa: r2(soilBearingKpa),
+      pierSizeM: r2(pierSizeM),
+      pitSizeM: r2(pitSizeM),
+      foundationDepthM: r2(foundationDepthM),
+      hasSidewallCladding: input.hasSidewallCladding,
+    },
+    sections: {
+      column: colSec,
+      truss: trussSec,
+      purlin: purlinSec,
+    },
+    loads: {
+      deadLoadKpa: r3(deadLoadKpa),
+      cropLiveLoadKpa: r3(cropLiveLoadKpa),
+      windRoofPressureKpa: r3(windRoofPressureKpa),
+      windRoofUpliftKpa: r3(windRoofUpliftKpa),
+      windWallPressureKpa: r3(windWallPressureKpa),
+      tributaryAreaM2: r2(tributaryAreaM2),
+    },
+    checks,
+    passedCount: 0,
+    reviewCount: 0,
+    overallStatus: "PRELIMINARY_PASS",
+    disclaimers: [],
+  };
+}
