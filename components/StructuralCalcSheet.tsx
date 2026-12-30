@@ -1,11 +1,28 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  RotateCcw,
+  Save,
+  ShieldAlert,
+} from "lucide-react";
+import {
+  buildStructuralCalcExportJson,
+  clearStructuralOverrides,
+  loadStructuralOverrides,
+  saveStructuralOverrides,
+  type StructuralOverrideState,
+} from "@/lib/calc-overrides";
+import {
+  getDefaultDistrictSeismicZoneZ,
+  getDefaultDistrictSnowLoadKpa,
   getDefaultDistrictWindSpeedMs,
   runPreliminaryStructuralChecks,
   type StructuralCheckInput,
+  type StructuralCheckReport,
 } from "@/lib/structural-check";
 
 interface StructuralCalcSheetProps {
@@ -15,6 +32,11 @@ interface StructuralCalcSheetProps {
   clientName: string;
   companyName: string;
   sheetLabel?: string;
+  storageKey?: string;
+  onOverridesChange?: (
+    state: StructuralOverrideState,
+    report: StructuralCheckReport
+  ) => void;
 }
 
 export function StructuralCalcSheet({
@@ -24,9 +46,17 @@ export function StructuralCalcSheet({
   clientName,
   companyName,
   sheetLabel = "Sheet 5 of 5",
+  storageKey,
+  onOverridesChange,
 }: StructuralCalcSheetProps) {
-  // Interactive engineer overrides (screen-only controls)
+  const effectiveStorageKey = storageKey || docNumber;
+
   const defaultWind = getDefaultDistrictWindSpeedMs(input.district);
+  const defaultSeismicZ = getDefaultDistrictSeismicZoneZ(input.district);
+  const defaultSnow = getDefaultDistrictSnowLoadKpa(input.district);
+  const defaultCropLL =
+    input.cropLiveLoadKpa ?? (input.fieldType === "Nursery / Seedling" ? 0.15 : 0.25);
+
   const [windSpeedMs, setWindSpeedMs] = useState<number>(
     input.basicWindSpeedMs ?? defaultWind
   );
@@ -36,10 +66,109 @@ export function StructuralCalcSheet({
   const [soilBearingKpa, setSoilBearingKpa] = useState<number>(
     input.soilBearingKpa ?? 100
   );
-  const [cropLiveLoadKpa, setCropLiveLoadKpa] = useState<number>(
-    input.cropLiveLoadKpa ?? (input.fieldType === "Nursery / Seedling" ? 0.15 : 0.25)
-  );
+  const [cropLiveLoadKpa, setCropLiveLoadKpa] = useState<number>(defaultCropLL);
   const [steelFyMpa, setSteelFyMpa] = useState<number>(input.steelFyMpa ?? 210);
+  const [seismicZoneZ, setSeismicZoneZ] = useState<number>(
+    input.seismicZoneZ ?? defaultSeismicZ
+  );
+  const [snowLoadKpa, setSnowLoadKpa] = useState<number>(
+    input.snowLoadKpa ?? defaultSnow
+  );
+  const [boltDiameterMm, setBoltDiameterMm] = useState<10 | 12 | 16>(
+    input.boltDiameterMm ?? 10
+  );
+  const [boltsPerJoint, setBoltsPerJoint] = useState<number>(
+    input.boltsPerJoint ?? 2
+  );
+  const [weldLegMm, setWeldLegMm] = useState<number>(input.weldLegMm ?? 3);
+
+  // Revision & reviewer metadata — strictly blank by default (never fabricate NEC IDs)
+  const [revision, setRevision] = useState<string>("Rev. 00 (Preliminary)");
+  const [revisionNote, setRevisionNote] = useState<string>("");
+  const [preparedBy, setPreparedBy] = useState<string>("");
+  const [checkedBy, setCheckedBy] = useState<string>("");
+  const [necRegNo, setNecRegNo] = useState<string>("");
+
+  const [hydrated, setHydrated] = useState<boolean>(false);
+  const [savedLocally, setSavedLocally] = useState<boolean>(false);
+  const [hasLocalChanges, setHasLocalChanges] = useState<boolean>(false);
+  const hydratedKeyRef = useRef<string | null>(null);
+
+  // Hydrate persisted overrides once per storage key (client-only, SSR-safe)
+  useEffect(() => {
+    if (hydratedKeyRef.current === effectiveStorageKey) return;
+    hydratedKeyRef.current = effectiveStorageKey;
+    const saved = loadStructuralOverrides(effectiveStorageKey);
+    if (saved) {
+      if (typeof saved.windSpeedMs === "number") setWindSpeedMs(saved.windSpeedMs);
+      if (
+        saved.terrainCategory === 1 ||
+        saved.terrainCategory === 2 ||
+        saved.terrainCategory === 3
+      ) {
+        setTerrainCategory(saved.terrainCategory);
+      }
+      if (typeof saved.soilBearingKpa === "number") setSoilBearingKpa(saved.soilBearingKpa);
+      if (typeof saved.cropLiveLoadKpa === "number") setCropLiveLoadKpa(saved.cropLiveLoadKpa);
+      if (typeof saved.steelFyMpa === "number") setSteelFyMpa(saved.steelFyMpa);
+      if (typeof saved.seismicZoneZ === "number") setSeismicZoneZ(saved.seismicZoneZ);
+      if (typeof saved.snowLoadKpa === "number") setSnowLoadKpa(saved.snowLoadKpa);
+      if (
+        saved.boltDiameterMm === 10 ||
+        saved.boltDiameterMm === 12 ||
+        saved.boltDiameterMm === 16
+      ) {
+        setBoltDiameterMm(saved.boltDiameterMm);
+      }
+      if (typeof saved.boltsPerJoint === "number") setBoltsPerJoint(saved.boltsPerJoint);
+      if (typeof saved.weldLegMm === "number") setWeldLegMm(saved.weldLegMm);
+      if (typeof saved.revision === "string") setRevision(saved.revision);
+      if (typeof saved.revisionNote === "string") setRevisionNote(saved.revisionNote);
+      if (typeof saved.preparedBy === "string") setPreparedBy(saved.preparedBy);
+      if (typeof saved.checkedBy === "string") setCheckedBy(saved.checkedBy);
+      if (typeof saved.necRegNo === "string") setNecRegNo(saved.necRegNo);
+      setSavedLocally(true);
+    }
+    setHydrated(true);
+  }, [effectiveStorageKey]);
+
+  const overrideState: StructuralOverrideState = useMemo(
+    () => ({
+      windSpeedMs,
+      terrainCategory,
+      soilBearingKpa,
+      cropLiveLoadKpa,
+      steelFyMpa,
+      seismicZoneZ,
+      snowLoadKpa,
+      boltDiameterMm,
+      boltsPerJoint,
+      weldLegMm,
+      revision,
+      revisionNote,
+      preparedBy,
+      checkedBy,
+      necRegNo,
+      updatedAt: new Date().toISOString(),
+    }),
+    [
+      windSpeedMs,
+      terrainCategory,
+      soilBearingKpa,
+      cropLiveLoadKpa,
+      steelFyMpa,
+      seismicZoneZ,
+      snowLoadKpa,
+      boltDiameterMm,
+      boltsPerJoint,
+      weldLegMm,
+      revision,
+      revisionNote,
+      preparedBy,
+      checkedBy,
+      necRegNo,
+    ]
+  );
 
   const report = useMemo(
     () =>
@@ -50,9 +179,77 @@ export function StructuralCalcSheet({
         soilBearingKpa,
         cropLiveLoadKpa,
         steelFyMpa,
+        seismicZoneZ,
+        snowLoadKpa,
+        boltDiameterMm,
+        boltsPerJoint,
+        weldLegMm,
       }),
-    [input, windSpeedMs, terrainCategory, soilBearingKpa, cropLiveLoadKpa, steelFyMpa]
+    [
+      input,
+      windSpeedMs,
+      terrainCategory,
+      soilBearingKpa,
+      cropLiveLoadKpa,
+      steelFyMpa,
+      seismicZoneZ,
+      snowLoadKpa,
+      boltDiameterMm,
+      boltsPerJoint,
+      weldLegMm,
+    ]
   );
+
+  // Persist changes locally only after user edits; always notify parent once hydrated
+  useEffect(() => {
+    if (!hydrated) return;
+    if (hasLocalChanges) {
+      const ok = saveStructuralOverrides(effectiveStorageKey, overrideState);
+      if (ok) setSavedLocally(true);
+    }
+    onOverridesChange?.(overrideState, report);
+    // Intentionally omit onOverridesChange identity churn if parent recreates it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, hasLocalChanges, effectiveStorageKey, overrideState, report]);
+
+  const handleResetDefaults = () => {
+    clearStructuralOverrides(effectiveStorageKey);
+    setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
+    setTerrainCategory(input.terrainCategory ?? 2);
+    setSoilBearingKpa(input.soilBearingKpa ?? 100);
+    setCropLiveLoadKpa(defaultCropLL);
+    setSteelFyMpa(input.steelFyMpa ?? 210);
+    setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
+    setSnowLoadKpa(input.snowLoadKpa ?? defaultSnow);
+    setBoltDiameterMm(input.boltDiameterMm ?? 10);
+    setBoltsPerJoint(input.boltsPerJoint ?? 2);
+    setWeldLegMm(input.weldLegMm ?? 3);
+    setRevision("Rev. 00 (Preliminary)");
+    setRevisionNote("");
+    setPreparedBy("");
+    setCheckedBy("");
+    setNecRegNo("");
+    setHasLocalChanges(false);
+    setSavedLocally(false);
+  };
+
+  const handleExportJson = () => {
+    const json = buildStructuralCalcExportJson({
+      docNumber,
+      projectName,
+      clientName,
+      companyName,
+      overrides: overrideState,
+      report,
+    });
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${docNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}-structural-calc.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const overallPass = report.overallStatus === "PRELIMINARY_PASS";
 
@@ -60,19 +257,20 @@ export function StructuralCalcSheet({
     <article className="paper-bill-sheet p-4 sm:p-6 print-container space-y-3.5">
       {/* Header */}
       <div className="border-b-2 border-[#153d2b] pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
             <p className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#355c3d]">
-              Preliminary Structural Calculations · IS 875 / IS 800:2007 / IS 456:2000 / NBC
+              Preliminary Structural Calculations · IS 875 (Pt 1–4) / IS 800:2007 / IS 456:2000 / NBC 105:2020
             </p>
             <h2 className="text-base font-black uppercase tracking-tight text-[#111815]">
               Structural Design Basis &amp; Load Check Sheet
             </h2>
             <p className="text-[10.5px] text-[#37473e]">
-              {projectName} · Client: {clientName} · {docNumber}
+              {projectName} · Client: {clientName} · {docNumber} · <strong>{revision}</strong>
+              {revisionNote.trim() ? ` — ${revisionNote.trim()}` : ""}
             </p>
           </div>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex shrink-0 flex-col items-end gap-1">
             <span className="text-[10px] font-mono font-bold text-[#153d2b]">
               {sheetLabel}
             </span>
@@ -96,77 +294,238 @@ export function StructuralCalcSheet({
         </div>
       </div>
 
-      {/* Screen-only Engineer Parameter Overrides */}
-      <div className="no-print grid grid-cols-2 gap-2.5 rounded-xl border border-[#dce4d8] bg-[#f4f8f4] p-3 text-xs sm:grid-cols-5">
-        <label className="space-y-1">
-          <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-            Wind Vb (m/s)
-          </span>
-          <input
-            type="number"
-            min={20}
-            max={70}
-            value={windSpeedMs}
-            onChange={(e) => setWindSpeedMs(Number(e.target.value) || defaultWind)}
-            className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-            Terrain Cat.
-          </span>
-          <select
-            value={terrainCategory}
-            onChange={(e) => setTerrainCategory(Number(e.target.value) as 1 | 2 | 3)}
-            className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
-          >
-            <option value={1}>Cat 1 (Open/Ridge)</option>
-            <option value={2}>Cat 2 (Scattered)</option>
-            <option value={3}>Cat 3 (Sheltered)</option>
-          </select>
-        </label>
-        <label className="space-y-1">
-          <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-            Soil qa (kPa)
-          </span>
-          <input
-            type="number"
-            min={25}
-            max={400}
-            value={soilBearingKpa}
-            onChange={(e) => setSoilBearingKpa(Number(e.target.value) || 100)}
-            className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-            Crop LL (kPa)
-          </span>
-          <input
-            type="number"
-            step="0.05"
-            min={0}
-            max={1.5}
-            value={cropLiveLoadKpa}
-            onChange={(e) => setCropLiveLoadKpa(Math.max(0, Number(e.target.value) || 0))}
-            className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-            Steel fy (MPa)
-          </span>
-          <select
-            value={steelFyMpa}
-            onChange={(e) => setSteelFyMpa(Number(e.target.value))}
-            className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
-          >
-            <option value={210}>YSt-210 (210 MPa)</option>
-            <option value={240}>YSt-240 (240 MPa)</option>
-            <option value={250}>E250 (250 MPa)</option>
-            <option value={310}>YSt-310 (310 MPa)</option>
-          </select>
-        </label>
+      {/* Screen-only Engineer Parameter Overrides & Revision Metadata */}
+      <div className="no-print rounded-xl border border-[#dce4d8] bg-[#f4f8f4] p-3 text-xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
+              Engineer Overrides &amp; Revision Controls
+            </span>
+            {savedLocally && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e4f2e6] px-2 py-0.5 text-[9.5px] font-bold text-[#14532d]">
+                <Save className="h-2.5 w-2.5" />
+                Saved locally
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleResetDefaults}
+              className="inline-flex items-center gap-1 rounded-full border border-[#c7d3c4] bg-white px-2.5 py-1 text-[10px] font-bold text-[#355c3d] hover:bg-[#edf3ec]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset Defaults
+            </button>
+            <button
+              type="button"
+              onClick={handleExportJson}
+              className="inline-flex items-center gap-1 rounded-full border border-[#153d2b] bg-white px-2.5 py-1 text-[10px] font-bold text-[#153d2b] hover:bg-[#e4f2e6]"
+            >
+              <Download className="h-3 w-3" />
+              Export Calc .JSON
+            </button>
+          </div>
+        </div>
+
+        {/* Row 1: Wind, Terrain, Soil, Crop LL, Steel fy */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Wind Vb (m/s)
+            </span>
+            <input
+              type="number"
+              min={20}
+              max={70}
+              value={windSpeedMs}
+              onChange={(e) => { setHasLocalChanges(true); setWindSpeedMs(Number(e.target.value) || defaultWind); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Terrain Cat.
+            </span>
+            <select
+              value={terrainCategory}
+              onChange={(e) => { setHasLocalChanges(true); setTerrainCategory(Number(e.target.value) as 1 | 2 | 3); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
+            >
+              <option value={1}>Cat 1 (Open/Ridge)</option>
+              <option value={2}>Cat 2 (Scattered)</option>
+              <option value={3}>Cat 3 (Sheltered)</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Soil qa (kPa)
+            </span>
+            <input
+              type="number"
+              min={25}
+              max={400}
+              value={soilBearingKpa}
+              onChange={(e) => { setHasLocalChanges(true); setSoilBearingKpa(Number(e.target.value) || 100); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Crop LL (kPa)
+            </span>
+            <input
+              type="number"
+              step="0.05"
+              min={0}
+              max={1.5}
+              value={cropLiveLoadKpa}
+              onChange={(e) => { setHasLocalChanges(true); setCropLiveLoadKpa(Math.max(0, Number(e.target.value) || 0)); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Steel fy (MPa)
+            </span>
+            <select
+              value={steelFyMpa}
+              onChange={(e) => { setHasLocalChanges(true); setSteelFyMpa(Number(e.target.value)); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
+            >
+              <option value={210}>YSt-210 (210 MPa)</option>
+              <option value={240}>YSt-240 (240 MPa)</option>
+              <option value={250}>E250 (250 MPa)</option>
+              <option value={310}>YSt-310 (310 MPa)</option>
+            </select>
+          </label>
+        </div>
+
+        {/* Row 2: Seismic Zone Z, Snow S0, Bolt Size, Bolts/Joint, Revision */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Seismic Zone Z
+            </span>
+            <select
+              value={seismicZoneZ}
+              onChange={(e) => { setHasLocalChanges(true); setSeismicZoneZ(Number(e.target.value)); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold tabular-nums"
+            >
+              <option value={0.25}>0.25 (Low)</option>
+              <option value={0.3}>0.30 (Terai/East)</option>
+              <option value={0.35}>0.35 (High/Hill)</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Snow S0 (kPa)
+            </span>
+            <input
+              type="number"
+              step="0.05"
+              min={0}
+              max={3.0}
+              value={snowLoadKpa}
+              onChange={(e) => { setHasLocalChanges(true); setSnowLoadKpa(Math.max(0, Number(e.target.value) || 0)); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Eave Bolt Size
+            </span>
+            <select
+              value={boltDiameterMm}
+              onChange={(e) => { setHasLocalChanges(true); setBoltDiameterMm(Number(e.target.value) as 10 | 12 | 16); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
+            >
+              <option value={10}>M10 (Gr 4.6)</option>
+              <option value={12}>M12 (Gr 4.6)</option>
+              <option value={16}>M16 (Gr 4.6)</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Bolts / Joint
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={boltsPerJoint}
+              onChange={(e) => {
+                setHasLocalChanges(true);
+                setBoltsPerJoint(Math.max(1, Math.min(8, Math.round(Number(e.target.value) || 2))));
+              }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Revision
+            </span>
+            <input
+              type="text"
+              value={revision}
+              onChange={(e) => { setHasLocalChanges(true); setRevision(e.target.value); }}
+              placeholder="Rev. 00 (Preliminary)"
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold"
+            />
+          </label>
+        </div>
+
+        {/* Row 3: Reviewer & Revision Metadata (blank by default) */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 border-t border-[#dce4d8] pt-2">
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Prepared By
+            </span>
+            <input
+              type="text"
+              value={preparedBy}
+              onChange={(e) => { setHasLocalChanges(true); setPreparedBy(e.target.value); }}
+              placeholder="Leave blank for signature"
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Checked By (NEC Eng.)
+            </span>
+            <input
+              type="text"
+              value={checkedBy}
+              onChange={(e) => { setHasLocalChanges(true); setCheckedBy(e.target.value); }}
+              placeholder="Leave blank for stamp"
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              NEC Reg. No.
+            </span>
+            <input
+              type="text"
+              value={necRegNo}
+              onChange={(e) => { setHasLocalChanges(true); setNecRegNo(e.target.value); }}
+              placeholder="Optional"
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-mono"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Revision Note
+            </span>
+            <input
+              type="text"
+              value={revisionNote}
+              onChange={(e) => { setHasLocalChanges(true); setRevisionNote(e.target.value); }}
+              placeholder="e.g. Revised for site wind check"
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs"
+            />
+          </label>
+        </div>
       </div>
 
       {/* 1. Design Basis & Factored Load Summary */}
@@ -197,13 +556,23 @@ export function StructuralCalcSheet({
               </td>
             </tr>
             <tr>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Seismic (NBC 105)</td>
+              <td className="px-2 py-1 font-mono">
+                Z={report.basis.seismicZoneZ} · Cd={report.basis.seismicCoeffCd} · Vb=<strong>{report.loads.seismicBaseShearKn} kN</strong>
+              </td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Snow (IS 875 Pt 4)</td>
+              <td className="px-2 py-1 font-mono">
+                S0={report.basis.snowLoadKpa} kPa · μ={report.basis.snowShapeFactor} · S_roof=<strong>{report.loads.roofSnowLoadKpa} kPa</strong>
+              </td>
+            </tr>
+            <tr>
               <td className="bg-[#eef6f0] px-2 py-1 font-bold">Steel / Foundation</td>
               <td className="px-2 py-1 font-mono">
                 {report.basis.pipeMaterialType} (fy={report.basis.steelFyMpa} MPa) · Pier {report.basis.pierSizeM.toFixed(2)}²×{report.basis.foundationDepthM.toFixed(2)}m
               </td>
-              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Soil &amp; Tributary</td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Connection &amp; Soil</td>
               <td className="px-2 py-1 font-mono">
-                qa={report.basis.soilBearingKpa} kPa · Atrib={report.loads.tributaryAreaM2} m² · {report.basis.hasSidewallCladding ? "Enclosed/Jali" : "Open Sides"}
+                {report.basis.boltsPerJoint}×M{report.basis.boltDiameterMm}, {report.basis.weldLegMm}mm weld · qa={report.basis.soilBearingKpa} kPa
               </td>
             </tr>
           </tbody>
@@ -265,10 +634,10 @@ export function StructuralCalcSheet({
         </table>
       </div>
 
-      {/* 3. Member & Foundation Adequacy Checks */}
+      {/* 3. Member, Seismic, Snow, Foundation & Connection Adequacy Checks */}
       <div className="print-avoid-break">
         <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
-          3. Preliminary Adequacy Checks (Demand vs. Capacity)
+          3. Preliminary Adequacy Checks (Demand vs. Capacity — 8 Checks)
         </h3>
         <table className="paper-bill-table text-[9.5px]">
           <thead>
@@ -339,18 +708,30 @@ export function StructuralCalcSheet({
       </div>
 
       <div className="grid grid-cols-3 gap-3 text-[9.5px] print-avoid-break">
-        {[
-          { role: "Calculation Prepared By", sub: companyName },
-          { role: "Checked By (Civil / Structural)", sub: "NEC-Registered Engineer" },
-          { role: "Stamped & Approved By", sub: "Client / Local Authority" },
-        ].map((sig) => (
-          <div key={sig.role} className="border border-[#2b3830] p-2 space-y-1.5">
-            <p className="font-extrabold text-[#111815]">{sig.role}</p>
-            <p className="text-[8.5px] text-[#415b4a]">{sig.sub}</p>
-            <div className="pt-4 border-b border-dotted border-[#1b2821]" />
-            <p className="text-[8.5px] text-[#37473e]">Name / NEC Reg. No. / Date</p>
-          </div>
-        ))}
+        <div className="border border-[#2b3830] p-2 space-y-1.5">
+          <p className="font-extrabold text-[#111815]">Calculation Prepared By</p>
+          <p className="text-[8.5px] text-[#415b4a]">{companyName}</p>
+          <div className="pt-4 border-b border-dotted border-[#1b2821]" />
+          <p className="text-[8.5px] text-[#37473e]">
+            {preparedBy.trim() ? preparedBy.trim() : "Name / Signature / Date"}
+          </p>
+        </div>
+        <div className="border border-[#2b3830] p-2 space-y-1.5">
+          <p className="font-extrabold text-[#111815]">Checked By (Civil / Structural)</p>
+          <p className="text-[8.5px] text-[#415b4a]">NEC-Registered Engineer</p>
+          <div className="pt-4 border-b border-dotted border-[#1b2821]" />
+          <p className="text-[8.5px] text-[#37473e]">
+            {checkedBy.trim() || necRegNo.trim()
+              ? `${checkedBy.trim() || "________"}${necRegNo.trim() ? ` · NEC: ${necRegNo.trim()}` : ""}`
+              : "Name / NEC Reg. No. / Date"}
+          </p>
+        </div>
+        <div className="border border-[#2b3830] p-2 space-y-1.5">
+          <p className="font-extrabold text-[#111815]">Stamped &amp; Approved By</p>
+          <p className="text-[8.5px] text-[#415b4a]">Client / Local Authority</p>
+          <div className="pt-4 border-b border-dotted border-[#1b2821]" />
+          <p className="text-[8.5px] text-[#37473e]">Name / Stamp / Date</p>
+        </div>
       </div>
     </article>
   );

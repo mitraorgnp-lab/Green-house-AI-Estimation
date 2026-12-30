@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { Download, FileCode2, Printer } from "lucide-react";
+import { Download, FileCode2, FolderArchive, Printer } from "lucide-react";
 import {
   computeBlueprintPlanLayout,
   computeExactRoofPoints,
@@ -34,6 +34,7 @@ interface GreenhouseBlueprintProps {
   pierSizeM?: number;
   sheetLabel?: string;
   onPrintBlueprints?: () => void;
+  onDownloadBundle?: () => void;
 }
 
 type DrawingTab = "cross-section" | "side-elevation" | "floor-plan";
@@ -119,6 +120,7 @@ export function GreenhouseBlueprint({
   pierSizeM = 0.3,
   sheetLabel = "Sheet 1 of 1",
   onPrintBlueprints,
+  onDownloadBundle,
 }: GreenhouseBlueprintProps) {
   const [activeTab, setActiveTab] = useState<DrawingTab>("cross-section");
   const crossRef = useRef<SVGSVGElement | null>(null);
@@ -261,6 +263,7 @@ export function GreenhouseBlueprint({
     return (
       <svg
         ref={crossRef}
+        data-blueprint-view="section-AA"
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
       >
@@ -479,6 +482,7 @@ export function GreenhouseBlueprint({
     return (
       <svg
         ref={sideRef}
+        data-blueprint-view="elevation-BB"
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
       >
@@ -600,6 +604,7 @@ export function GreenhouseBlueprint({
     return (
       <svg
         ref={planRef}
+        data-blueprint-view="floor-plan"
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
       >
@@ -691,7 +696,8 @@ export function GreenhouseBlueprint({
             A–A
           </text>
           <line x1={startX - 8} y1={startY + rectH * 0.5} x2={startX + rectW + 8} y2={startY + rectH * 0.5} stroke="#0f766e" strokeWidth={1} strokeDasharray="7 3 2 3" />
-          <text x={startX + rectW + 10} y={startY + rectH * 0.5 - 4} fontSize="7.5" fontWeight="800" fill="#0f766e" fontFamily="monospace">
+          <rect x={startX + 3} y={startY + rectH * 0.5 - 13} width={22} height={10} fill="#ffffff" opacity={0.9} />
+          <text x={startX + 6} y={startY + rectH * 0.5 - 5} fontSize="7.5" fontWeight="800" fill="#0f766e" fontFamily="monospace">
             B–B
           </text>
         </g>
@@ -740,6 +746,7 @@ export function GreenhouseBlueprint({
     return (
       <svg
         ref={detailsRef}
+        data-blueprint-view="details-D1-D3"
         viewBox="0 0 720 205"
         className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
       >
@@ -803,7 +810,8 @@ export function GreenhouseBlueprint({
           {/* Gusset Clamp & M12 Bolt */}
           <rect x="103" y="83" width="34" height="28" fill="none" stroke="#b45309" strokeWidth="1.8" strokeDasharray="3 1" />
           <circle cx="120" cy="96" r="3.5" fill="#b45309" />
-          <text x="150" y="64" fontSize="6.5" fontWeight="700" fill="#1d4ed8" fontFamily="monospace">GI Gutter (G1)</text>
+          <line x1="120" y1="59" x2="120" y2="73" stroke="#1d4ed8" strokeWidth="0.9" />
+          <text x="120" y="56" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#1d4ed8" fontFamily="monospace">GI Gutter (G1)</text>
           <text x="148" y="122" fontSize="6.5" fontWeight="700" fill="#b45309" fontFamily="monospace">GI U-Clamp +</text>
           <text x="148" y="131" fontSize="6.5" fill="#b45309" fontFamily="monospace">M10/M12 Bolt</text>
           <text x="30" y="120" fontSize="6.5" fill="#153d2b" fontFamily="monospace">Tie Chord (T1)</text>
@@ -872,6 +880,16 @@ export function GreenhouseBlueprint({
               <FileCode2 className="h-3.5 w-3.5" />
               Export AutoCAD .DXF
             </button>
+            {onDownloadBundle && (
+              <button
+                type="button"
+                onClick={onDownloadBundle}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#153d2b] bg-[#e4f2e6] px-3.5 py-1.5 text-xs font-bold text-[#153d2b] transition hover:bg-[#cfe7d2]"
+              >
+                <FolderArchive className="h-3.5 w-3.5" />
+                Download Bundle (.ZIP)
+              </button>
+            )}
             <button
               type="button"
               onClick={() => downloadSvg(crossRef, `${meta.docNumber}-section-AA.svg`)}
@@ -937,7 +955,7 @@ export function GreenhouseBlueprint({
                 <table className="paper-bill-table text-[9px]">
                   <thead>
                     <tr className="bg-[#153d2b] text-white">
-                      <th className="px-1.5 py-1 text-center w-8">Tag</th>
+                      <th className="px-2 py-1 text-center w-11 whitespace-nowrap">Tag</th>
                       <th className="px-2 py-1 text-left">Member Role</th>
                       <th className="px-2 py-1 text-left">Section / Specification</th>
                       <th className="px-2 py-1 text-left">Standard</th>
@@ -946,7 +964,7 @@ export function GreenhouseBlueprint({
                   <tbody>
                     {members.map((m) => (
                       <tr key={m.tag}>
-                        <td className="px-1.5 py-1 text-center font-mono font-bold text-[#153d2b]">
+                        <td className="px-2 py-1 text-center font-mono font-bold text-[#153d2b] whitespace-nowrap">
                           {m.tag}
                         </td>
                         <td className="px-2 py-1 font-semibold">{m.role}</td>
@@ -983,6 +1001,7 @@ export function GreenhouseBlueprint({
                   <td className="bg-[#f0f6f1] px-2 py-1 font-bold w-[13%]">Drawing No.</td>
                   <td className="px-2 py-1 font-mono font-bold w-[37%]">
                     {meta.docNumber} · {meta.revision} · {meta.date}
+                    {meta.revisionNote?.trim() ? ` (${meta.revisionNote.trim()})` : ""}
                   </td>
                 </tr>
                 <tr>
@@ -992,7 +1011,7 @@ export function GreenhouseBlueprint({
                   </td>
                   <td className="bg-[#f0f6f1] px-2 py-1 font-bold">Approvals</td>
                   <td className="px-2 py-1">
-                    Prepared: ________ &nbsp; Checked: ________ &nbsp; <strong>NEC Eng. / Stamp:</strong> ____________
+                    Prepared: {meta.preparedBy?.trim() || "________"} &nbsp; Checked: {meta.checkedBy?.trim() || "________"} &nbsp; <strong>NEC Eng. / Stamp:</strong> {meta.necRegNo?.trim() || "____________"}
                   </td>
                 </tr>
               </tbody>

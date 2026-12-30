@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -22,16 +22,28 @@ import {
 import { buildGreenhouseVisualPrompt, type VisualViewType } from "@/lib/ai-visuals";
 import {
   parsePipeOdThickness,
+  type BlueprintInput,
   type BlueprintMember,
   type BlueprintTitleMeta,
 } from "@/lib/blueprint-geometry";
+import {
+  buildStructuralCalcExportJson,
+  type StructuralOverrideState,
+} from "@/lib/calc-overrides";
 import { buildOrderBoqCsv } from "@/lib/csv-export";
+import { buildGreenhouseDxf } from "@/lib/dxf-export";
 import {
   addLocalOrderVisual,
   loadLocalCatalog,
   patchLocalOrder,
 } from "@/lib/local-store";
 import { formatNPR, sqmToKatthaString, sqmToRopaniAanaString } from "@/lib/nepal-format";
+import type { StructuralCheckReport } from "@/lib/structural-check";
+import {
+  buildEngineerHandoffReadme,
+  buildZipArchive,
+  type ZipEntry,
+} from "@/lib/zip-export";
 import type {
   CompanySettingsDTO,
   EstimateSummary,
@@ -140,6 +152,17 @@ export function OrderDetailView({
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [embedVisualInPrint, setEmbedVisualInPrint] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const blueprintContainerRef = useRef<HTMLDivElement | null>(null);
+  const [calcSync, setCalcSync] = useState<{
+    overrides: StructuralOverrideState;
+    report: StructuralCheckReport;
+  } | null>(null);
+  const handleOverridesChange = useCallback(
+    (overrides: StructuralOverrideState, report: StructuralCheckReport) => {
+      setCalcSync({ overrides, report });
+    },
+    []
+  );
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -173,7 +196,8 @@ export function OrderDetailView({
   const blueprintMeta: BlueprintTitleMeta = useMemo(
     () => ({
       docNumber: order.quoteNumber,
-      revision: "Rev. 00 (Preliminary)",
+      revision: calcSync?.overrides.revision || "Rev. 00 (Preliminary)",
+      revisionNote: calcSync?.overrides.revisionNote || undefined,
       date: new Date(order.orderDate).toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "short",
@@ -187,9 +211,110 @@ export function OrderDetailView({
       companyAddress: settings.companyAddress,
       companyPhone: settings.companyPhone,
       fieldType: order.fieldType,
+      preparedBy: calcSync?.overrides.preparedBy || undefined,
+      checkedBy: calcSync?.overrides.checkedBy || undefined,
+      necRegNo: calcSync?.overrides.necRegNo || undefined,
     }),
-    [order, settings]
+    [order, settings, calcSync]
   );
+
+  const handleDownloadEngineeringBundle = () => {
+    const baseName = order.quoteNumber.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const bpInput: BlueprintInput = {
+      lengthM: order.lengthM,
+      widthM: order.widthM,
+      gutterHeightM: order.gutterHeightM,
+      ridgeHeightM: order.ridgeHeightM,
+      roofShape: order.roofShape,
+      numBaysLength: geometry.numBaysLength,
+      effectiveBaySpacingM: geometry.effectiveBaySpacingM,
+      numSpansWidth: geometry.numSpansWidth,
+      spanWidthM: geometry.spanWidthM,
+      foundationDepthM: geometry.foundationDepthM,
+      pitSizeM: 0.45,
+      pierSizeM: 0.3,
+      pipeMaterialType: order.pipeMaterialType,
+      apronHeightM: order.apronHeightM,
+      sidewallVentHeightM: order.sidewallVentHeightM,
+      hasJali: Boolean(order.meshName),
+      polymerName: order.polymerName,
+      meshName: order.meshName,
+      includeDrip: order.includeDrip,
+      numBeds: geometry.numDripBeds,
+      bedWidthM: Math.max(0.6, order.bedSpacingM - 0.35),
+      walkwayGapM: 0.4,
+      dripLinesPerBed: order.dripLinesPerBed,
+      members: blueprintMembers,
+      meta: blueprintMeta,
+    };
+
+    const entries: ZipEntry[] = [
+      { name: `${baseName}-blueprint.dxf`, content: buildGreenhouseDxf(bpInput) },
+    ];
+
+    const serializer = new XMLSerializer();
+    const svgs = blueprintContainerRef.current?.querySelectorAll("svg[data-blueprint-view]") ?? [];
+    svgs.forEach((svg) => {
+      const view = svg.getAttribute("data-blueprint-view") || "drawing";
+      entries.push({
+        name: `${baseName}-${view}.svg`,
+        content: serializer.serializeToString(svg),
+      });
+    });
+
+    entries.push({
+      name: `${baseName}-boq.csv`,
+      content: buildOrderBoqCsv({
+        quoteNumber: order.quoteNumber,
+        companyName: settings.companyName,
+        clientName: order.clientName,
+        clientPanNo: order.clientPanNo,
+        clientAddress: order.clientAddress,
+        clientDistrict: order.clientDistrict,
+        dimensionsLabel: `${order.lengthM}m × ${order.widthM}m (${order.areaSqm} m²)`,
+        structureBoq,
+        coveringBoq,
+        dripBoq,
+        summary,
+      }),
+    });
+
+    if (calcSync) {
+      entries.push({
+        name: `${baseName}-structural-calc.json`,
+        content: buildStructuralCalcExportJson({
+          docNumber: order.quoteNumber,
+          projectName: blueprintMeta.projectName,
+          clientName: order.clientName,
+          companyName: settings.companyName,
+          overrides: calcSync.overrides,
+          report: calcSync.report,
+        }),
+      });
+    }
+
+    const fileList = [...entries.map((e) => e.name), "README.txt"];
+    entries.push({
+      name: "README.txt",
+      content: buildEngineerHandoffReadme({
+        docNumber: order.quoteNumber,
+        projectName: blueprintMeta.projectName,
+        clientName: order.clientName,
+        revision: blueprintMeta.revision,
+        fileList,
+      }),
+    });
+
+    const zipBytes = buildZipArchive(entries);
+    const blob = new Blob([zipBytes.slice().buffer], { type: "application/zip" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${baseName}-engineering-bundle.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Downloaded engineering handoff bundle (.zip)");
+  };
 
   const selectedVisual = useMemo(
     () =>
@@ -1284,23 +1409,26 @@ export function OrderDetailView({
             ))}
           </div>
 
-          <GreenhouseBlueprint
-            geometry={geometry}
-            pipeMaterialType={order.pipeMaterialType}
-            sidewallVentHeightM={order.sidewallVentHeightM}
-            apronHeightM={order.apronHeightM}
-            includeDrip={order.includeDrip}
-            dripLinesPerBed={order.dripLinesPerBed}
-            bedSpacingM={order.bedSpacingM}
-            mode="full"
-            blueprintMeta={blueprintMeta}
-            members={blueprintMembers}
-            hasJali={Boolean(order.meshName)}
-            polymerName={order.polymerName}
-            meshName={order.meshName}
-            sheetLabel="Sheet 1 of 2"
-            onPrintBlueprints={() => window.print()}
-          />
+          <div ref={blueprintContainerRef}>
+            <GreenhouseBlueprint
+              geometry={geometry}
+              pipeMaterialType={order.pipeMaterialType}
+              sidewallVentHeightM={order.sidewallVentHeightM}
+              apronHeightM={order.apronHeightM}
+              includeDrip={order.includeDrip}
+              dripLinesPerBed={order.dripLinesPerBed}
+              bedSpacingM={order.bedSpacingM}
+              mode="full"
+              blueprintMeta={blueprintMeta}
+              members={blueprintMembers}
+              hasJali={Boolean(order.meshName)}
+              polymerName={order.polymerName}
+              meshName={order.meshName}
+              sheetLabel="Sheet 1 of 2"
+              onPrintBlueprints={() => window.print()}
+              onDownloadBundle={handleDownloadEngineeringBundle}
+            />
+          </div>
 
           <div className="print-page-break">
             <StructuralCalcSheet
@@ -1341,6 +1469,8 @@ export function OrderDetailView({
               clientName={order.clientName}
               companyName={settings.companyName}
               sheetLabel="Sheet 2 of 2"
+              storageKey={`order:${order.id}`}
+              onOverridesChange={handleOverridesChange}
             />
           </div>
         </div>

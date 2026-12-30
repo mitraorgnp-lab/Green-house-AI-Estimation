@@ -1,17 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
-import { Camera, FileCode2, Image as ImageIcon, Printer } from "lucide-react";
+import React, { useCallback, useRef, useState } from "react";
+import { Camera, FileCode2, FolderArchive, Image as ImageIcon, Printer } from "lucide-react";
 import type { AgentEstimationResult } from "@/lib/agent-calculator";
 import {
   type BlueprintInput,
   type BlueprintMember,
   type BlueprintTitleMeta,
 } from "@/lib/blueprint-geometry";
+import {
+  buildStructuralCalcExportJson,
+  type StructuralOverrideState,
+} from "@/lib/calc-overrides";
+import { buildEngineeringBoqCsv } from "@/lib/csv-export";
 import { buildGreenhouseDxf } from "@/lib/dxf-export";
 import { buildEngineeringEstimatePackage } from "@/lib/engineering-estimate";
 import { formatNPR, sqmToKatthaString, sqmToRopaniAanaString } from "@/lib/nepal-format";
+import type { StructuralCheckReport } from "@/lib/structural-check";
 import type { CompanySettingsDTO, PipeMaterialType, StructuralGeometry } from "@/lib/types";
+import {
+  buildEngineerHandoffReadme,
+  buildZipArchive,
+  type ZipEntry,
+} from "@/lib/zip-export";
 import { GreenhouseBlueprint } from "./GreenhouseBlueprint";
 import { StructuralCalcSheet } from "./StructuralCalcSheet";
 
@@ -112,6 +123,17 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
   const [visualChoice, setVisualChoice] = useState<"3d" | "photo">(
     captured3DSnapshot ? "3d" : "photo"
   );
+  const blueprintContainerRef = useRef<HTMLDivElement | null>(null);
+  const [calcSync, setCalcSync] = useState<{
+    overrides: StructuralOverrideState;
+    report: StructuralCheckReport;
+  } | null>(null);
+  const handleOverridesChange = useCallback(
+    (overrides: StructuralOverrideState, report: StructuralCheckReport) => {
+      setCalcSync({ overrides, report });
+    },
+    []
+  );
 
   const pkg = buildEngineeringEstimatePackage({
     customerName: props.customerName,
@@ -198,7 +220,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
 
   const blueprintMeta: BlueprintTitleMeta = {
     docNumber: pkg.docNumber,
-    revision: pkg.revision,
+    revision: calcSync?.overrides.revision || pkg.revision,
+    revisionNote: calcSync?.overrides.revisionNote || undefined,
     date: pkg.preparationDate,
     projectName: pkg.projectName,
     clientName: pkg.clientName,
@@ -208,42 +231,106 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
     companyAddress: pkg.contractorAddress,
     companyPhone: pkg.contractorPhone,
     fieldType: "Open Plain Field",
+    preparedBy: calcSync?.overrides.preparedBy || undefined,
+    checkedBy: calcSync?.overrides.checkedBy || undefined,
+    necRegNo: calcSync?.overrides.necRegNo || undefined,
   };
 
+  const buildBlueprintInput = (): BlueprintInput => ({
+    lengthM,
+    widthM,
+    gutterHeightM,
+    ridgeHeightM: result.effectiveRidgeHeightM,
+    roofShape: roofShapeMapped,
+    numBaysLength: result.numBaysLength,
+    effectiveBaySpacingM: result.effectiveBaySpacingM,
+    numSpansWidth: result.numSpansWidth,
+    spanWidthM: result.spanWidthM,
+    foundationDepthM: t.pitDepthM,
+    pitSizeM: t.pitLengthM,
+    pierSizeM: t.pierLengthM,
+    pipeMaterialType,
+    apronHeightM: 0.7,
+    sidewallVentHeightM: props.sidewallNetHeightM,
+    hasJali: result.hasJali,
+    polymerName: result.polymerName,
+    meshName: result.jaliName,
+    includeDrip: includeIrrigation,
+    numBeds: result.numDams,
+    bedWidthM: result.damWidthM,
+    walkwayGapM: result.damGapCm / 100,
+    dripLinesPerBed: dripLinesPerDam,
+    members: blueprintMembers,
+    meta: blueprintMeta,
+  });
+
   const handleDownloadDxf = () => {
-    const bpInput: BlueprintInput = {
-      lengthM,
-      widthM,
-      gutterHeightM,
-      ridgeHeightM: result.effectiveRidgeHeightM,
-      roofShape: roofShapeMapped,
-      numBaysLength: result.numBaysLength,
-      effectiveBaySpacingM: result.effectiveBaySpacingM,
-      numSpansWidth: result.numSpansWidth,
-      spanWidthM: result.spanWidthM,
-      foundationDepthM: t.pitDepthM,
-      pitSizeM: t.pitLengthM,
-      pierSizeM: t.pierLengthM,
-      pipeMaterialType,
-      apronHeightM: 0.7,
-      sidewallVentHeightM: props.sidewallNetHeightM,
-      hasJali: result.hasJali,
-      polymerName: result.polymerName,
-      meshName: result.jaliName,
-      includeDrip: includeIrrigation,
-      numBeds: result.numDams,
-      bedWidthM: result.damWidthM,
-      walkwayGapM: result.damGapCm / 100,
-      dripLinesPerBed: dripLinesPerDam,
-      members: blueprintMembers,
-      meta: blueprintMeta,
-    };
-    const dxf = buildGreenhouseDxf(bpInput);
+    const dxf = buildGreenhouseDxf(buildBlueprintInput());
     const blob = new Blob([dxf], { type: "application/dxf;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = `${pkg.docNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}-blueprint.dxf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadBundle = () => {
+    const baseName = pkg.docNumber.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const entries: ZipEntry[] = [];
+
+    entries.push({
+      name: `${baseName}-blueprint.dxf`,
+      content: buildGreenhouseDxf(buildBlueprintInput()),
+    });
+
+    const serializer = new XMLSerializer();
+    const svgs = blueprintContainerRef.current?.querySelectorAll("svg[data-blueprint-view]") ?? [];
+    svgs.forEach((svg) => {
+      const view = svg.getAttribute("data-blueprint-view") || "drawing";
+      entries.push({
+        name: `${baseName}-${view}.svg`,
+        content: serializer.serializeToString(svg),
+      });
+    });
+
+    entries.push({
+      name: `${baseName}-mb-boq.csv`,
+      content: buildEngineeringBoqCsv(pkg, result),
+    });
+
+    if (calcSync) {
+      entries.push({
+        name: `${baseName}-structural-calc.json`,
+        content: buildStructuralCalcExportJson({
+          docNumber: pkg.docNumber,
+          projectName: pkg.projectName,
+          clientName: pkg.clientName,
+          companyName: pkg.contractorName,
+          overrides: calcSync.overrides,
+          report: calcSync.report,
+        }),
+      });
+    }
+
+    const fileList = [...entries.map((e) => e.name), "README.txt"];
+    entries.push({
+      name: "README.txt",
+      content: buildEngineerHandoffReadme({
+        docNumber: pkg.docNumber,
+        projectName: pkg.projectName,
+        clientName: pkg.clientName,
+        revision: blueprintMeta.revision,
+        fileList,
+      }),
+    });
+
+    const zipBytes = buildZipArchive(entries);
+    const blob = new Blob([zipBytes.slice().buffer], { type: "application/zip" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${baseName}-engineering-bundle.zip`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -276,6 +363,14 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           >
             <FileCode2 className="h-3.5 w-3.5" />
             Export .DXF
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadBundle}
+            className="ae-button"
+          >
+            <FolderArchive className="h-3.5 w-3.5" />
+            Download Bundle (.ZIP)
           </button>
           {onCapture3DSnapshot && (
             <button
@@ -750,7 +845,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
       {/* ================================================================= */}
       {/* PAGE 4 OF 5 — CAD-STANDARD STRUCTURAL BLUEPRINTS & DETAILS        */}
       {/* ================================================================= */}
-      <div className="print-page-break">
+      <div ref={blueprintContainerRef} className="print-page-break">
         <GreenhouseBlueprint
           geometry={blueprintGeometry}
           pipeMaterialType={pipeMaterialType}
@@ -771,6 +866,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           pierSizeM={t.pierLengthM}
           sheetLabel="Page 4 of 5"
           onPrintBlueprints={onPrintDocument}
+          onDownloadBundle={handleDownloadBundle}
         />
       </div>
 
@@ -817,6 +913,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           clientName={pkg.clientName}
           companyName={pkg.contractorName}
           sheetLabel="Page 5 of 5"
+          storageKey={`agent:${pkg.docNumber}`}
+          onOverridesChange={handleOverridesChange}
         />
       </div>
     </div>
