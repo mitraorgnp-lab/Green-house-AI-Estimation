@@ -232,271 +232,225 @@ export function GreenhouseBlueprint({
   };
 
   // =========================================================================
-  // 1. FRONT CROSS-SECTION (V-Shape Gable vs Curved Arch, Multi-span support)
+  // 1. SECTION A-A: FRONT CROSS-SECTION (EXACT CIRCULAR ARC + UNIFORM SCALE)
   // =========================================================================
   const renderCrossSection = () => {
-    const W = 680;
-    const H = 340;
-    const groundY = 258;
-    const padX = 82;
-    const drawW = W - padX * 2;
-    const maxTotalH = geometry.ridgeHeightM + geometry.foundationDepthM + 0.6;
-    const pxPerM = Math.min(drawW / Math.max(geometry.widthM, 4), 188 / maxTotalH);
+    const W = 720;
+    const H = 370;
+    // Assume 1 SVG unit ~ 0.35mm on A4 print box for clean ISO metric scale label
+    const totalWorldH = geometry.ridgeHeightM + geometry.foundationDepthM + 0.5;
+    const scale = pickStandardScale(geometry.widthM + 1.5, totalWorldH, 195, 82);
+    const fitPxPerM = Math.min(480 / Math.max(geometry.widthM, 4), 178 / totalWorldH);
+    const pxPerM = Math.min(fitPxPerM, scale.mmPerMeter * 2.55);
 
-    const totalDrawW = geometry.widthM * pxPerM;
-    const startX = (W - totalDrawW) / 2;
-    const gutterPx = geometry.gutterHeightM * pxPerM;
-    const ridgePx = geometry.ridgeHeightM * pxPerM;
+    const drawW = geometry.widthM * pxPerM;
+    const startX = (W - drawW) / 2;
+    const groundY = 266;
+    const gutterY = groundY - geometry.gutterHeightM * pxPerM;
+    const ridgeY = groundY - geometry.ridgeHeightM * pxPerM;
     const footPx = geometry.foundationDepthM * pxPerM;
+    const pierPx = Math.max(6, pierSizeM * pxPerM);
+    const pitPx = Math.max(9, pitSizeM * pxPerM);
     const apronPx = Math.min(apronHeightM, geometry.gutterHeightM) * pxPerM;
-    const ventPx =
-      Math.min(sidewallVentHeightM, Math.max(0, geometry.gutterHeightM - apronHeightM)) *
-      pxPerM;
+    const ventPx = Math.min(sidewallVentHeightM, Math.max(0, geometry.gutterHeightM - apronHeightM)) * pxPerM;
+    const spanPx = drawW / geometry.numSpansWidth;
 
-    const gutterY = groundY - gutterPx;
-    const ridgeY = groundY - ridgePx;
-    const spanPx = totalDrawW / geometry.numSpansWidth;
-
-    const spans = Array.from({ length: geometry.numSpansWidth }, (_, idx) => {
-      const x1 = startX + idx * spanPx;
-      const x2 = x1 + spanPx;
-      const xm = (x1 + x2) / 2;
-
-      let roofPath = "";
-      if (geometry.roofShape === "V") {
-        roofPath = `M ${x1} ${gutterY} L ${xm} ${ridgeY} L ${x2} ${gutterY}`;
-      } else {
-        const pts: string[] = [];
-        const steps = 24;
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
-          const x = x1 + spanPx * t;
-          const rise = (ridgePx - gutterPx) * Math.sin(Math.PI * t);
-          const y = gutterY - rise;
-          pts.push(`${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`);
-        }
-        roofPath = pts.join(" ");
-      }
-
-      const roofFillPath = `${roofPath} L ${x2} ${gutterY} L ${x1} ${gutterY} Z`;
-
-      return (
-        <g key={idx}>
-          <path d={roofFillPath} fill="rgba(169, 205, 176, 0.25)" />
-          <path
-            d={roofPath}
-            fill="none"
-            stroke={steelColor}
-            strokeWidth={3.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d={roofPath}
-            fill="none"
-            stroke="#5e966c"
-            strokeWidth={1.2}
-            strokeDasharray="6 4"
-            transform="translate(0,-4)"
-          />
-          <line
-            x1={x1}
-            y1={gutterY}
-            x2={x2}
-            y2={gutterY}
-            stroke={steelColor}
-            strokeWidth={2}
-          />
-          <line
-            x1={xm}
-            y1={gutterY}
-            x2={xm}
-            y2={ridgeY}
-            stroke={steelColor}
-            strokeWidth={1.8}
-          />
-          {geometry.roofShape === "V" && (
-            <>
-              <line
-                x1={xm}
-                y1={gutterY}
-                x2={(x1 + xm) / 2}
-                y2={(gutterY + ridgeY) / 2}
-                stroke={steelColor}
-                strokeWidth={1.4}
-              />
-              <line
-                x1={xm}
-                y1={gutterY}
-                x2={(x2 + xm) / 2}
-                y2={(gutterY + ridgeY) / 2}
-                stroke={steelColor}
-                strokeWidth={1.4}
-              />
-            </>
-          )}
-          {geometry.numSpansWidth > 1 && (
-            <text
-              x={xm}
-              y={gutterY + 16}
-              textAnchor="middle"
-              fontSize="10"
-              fill="#617263"
-              fontWeight="600"
-            >
-              Span {idx + 1}: {geometry.spanWidthM}m
-            </text>
-          )}
-        </g>
-      );
-    });
-
-    const columns = Array.from({ length: geometry.numPillarLinesWidth }, (_, idx) => {
-      const cx = startX + idx * spanPx;
-      return (
-        <g key={idx}>
-          <rect
-            x={cx - 7}
-            y={groundY}
-            width={14}
-            height={Math.max(16, footPx)}
-            rx={2}
-            fill="#dce4d8"
-            stroke="#728274"
-            strokeWidth={1.2}
-          />
-          <line
-            x1={cx}
-            y1={groundY + Math.max(12, footPx - 3)}
-            x2={cx}
-            y2={gutterY}
-            stroke={steelColor}
-            strokeWidth={3.5}
-          />
-          <circle cx={cx} cy={gutterY} r={3.5} fill={steelAccent} />
-        </g>
-      );
-    });
+    const toX = (m: number) => startX + m * pxPerM;
+    const toY = (m: number) => groundY - m * pxPerM;
 
     return (
       <svg
         ref={crossRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full rounded-2xl border border-[#dce4d8] bg-[#fbfaf5]"
+        className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
       >
         <defs>
-          <pattern id="bpGrid" width="22" height="22" patternUnits="userSpaceOnUse">
-            <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#eef1e8" strokeWidth="1" />
+          <pattern id="bpGridSec" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#f0f4f1" strokeWidth="0.8" />
           </pattern>
-          <pattern
-            id="soilHatch"
-            width="8"
-            height="8"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(45)"
-          >
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#cfd8ca" strokeWidth="1" />
+          <pattern id="soilHatchSec" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#c5d0c8" strokeWidth="0.9" />
           </pattern>
         </defs>
-        <rect width={W} height={H} fill="url(#bpGrid)" />
+        <rect width={W} height={H} fill="url(#bpGridSec)" />
 
-        <text x={18} y={26} fontSize="11.5" fontWeight="700" fill="#153d2b" letterSpacing="0.5">
-          FRONT CROSS-SECTION · {geometry.roofShape === "V" ? "V-SHAPE GABLE" : "CURVED ARCH"}
+        {/* Drawing Title */}
+        <text x={16} y={22} fontSize="11" fontWeight="800" fill="#153d2b" letterSpacing="0.4">
+          SECTION A–A · FRONT CROSS-SECTION ({geometry.roofShape === "V" ? "V-SHAPE GABLE TRUSS" : "EXACT CIRCULAR ARCH"})
         </text>
-        <text x={18} y={42} fontSize="10.5" fill="#617263">
-          {pipeMaterialType} · {geometry.numSpansWidth} Span(s) × {geometry.spanWidthM}m ·{" "}
+        <text x={16} y={36} fontSize="9" fill="#415b4a" fontFamily="monospace">
+          {geometry.numSpansWidth} Span(s) × {geometry.spanWidthM.toFixed(2)}m ·{" "}
           {geometry.roofShape === "V"
-            ? `Slope ${geometry.roofSlopeAngleDeg}° (Rafter ${geometry.roofSpanSurfaceLengthM}m)`
-            : `Arc ${geometry.roofSpanSurfaceLengthM}m (R = ${geometry.archRadiusM}m)`}
+            ? `Slope ${geometry.roofSlopeAngleDeg ?? Math.round((Math.atan2(geometry.archRiseM, geometry.spanWidthM / 2) * 180) / Math.PI)}° · Rafter ${geometry.roofSpanSurfaceLengthM}m`
+            : `True Circular Arc ${geometry.roofSpanSurfaceLengthM}m · R=${geometry.archRadiusM ?? "calc"}m`}{" "}
+          · Uniform Scale {scale.label}
         </text>
 
-        <rect
-          x={20}
-          y={groundY}
-          width={W - 40}
-          height={H - groundY - 12}
-          fill="url(#soilHatch)"
-          opacity={0.6}
-        />
-        <line x1={20} y1={groundY} x2={W - 20} y2={groundY} stroke="#728274" strokeWidth={1.6} />
-
-        {/* Apron & Sidewall Mesh indicators */}
-        <rect x={startX - 5} y={groundY - apronPx} width={5} height={apronPx} fill="#9aa89b" />
-        <rect
-          x={startX - 5}
-          y={groundY - apronPx - ventPx}
-          width={5}
-          height={ventPx}
-          fill="#4a9160"
-          opacity={0.7}
-        />
-        <rect
-          x={startX + totalDrawW}
-          y={groundY - apronPx}
-          width={5}
-          height={apronPx}
-          fill="#9aa89b"
-        />
-        <rect
-          x={startX + totalDrawW}
-          y={groundY - apronPx - ventPx}
-          width={5}
-          height={ventPx}
-          fill="#4a9160"
-          opacity={0.7}
-        />
-
-        {spans}
-        {columns}
-
-        {/* Gutter Height */}
-        <line x1={startX - 28} y1={groundY} x2={startX - 28} y2={gutterY} stroke="#398052" strokeWidth={1.3} />
-        <line x1={startX - 33} y1={groundY} x2={startX - 23} y2={groundY} stroke="#398052" strokeWidth={1.3} />
-        <line x1={startX - 33} y1={gutterY} x2={startX - 23} y2={gutterY} stroke="#398052" strokeWidth={1.3} />
-        <text
-          x={startX - 35}
-          y={(groundY + gutterY) / 2 + 4}
-          textAnchor="end"
-          fontSize="10.5"
-          fontWeight="700"
-          fill="#244b32"
-        >
-          Gutter {geometry.gutterHeightM}m
+        {/* Ground Hatch & ±0.00 Level */}
+        <rect x={16} y={groundY} width={W - 32} height={H - groundY - 40} fill="url(#soilHatchSec)" opacity={0.55} />
+        <line x1={16} y1={groundY} x2={W - 16} y2={groundY} stroke="#1b2821" strokeWidth={1.6} />
+        <text x={22} y={groundY - 4} fontSize="7.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+          GL ±0.00m
         </text>
 
-        {/* Ridge Height */}
-        <line x1={startX + totalDrawW + 28} y1={groundY} x2={startX + totalDrawW + 28} y2={ridgeY} stroke="#153d2b" strokeWidth={1.3} />
-        <line x1={startX + totalDrawW + 23} y1={groundY} x2={startX + totalDrawW + 33} y2={groundY} stroke="#153d2b" strokeWidth={1.3} />
-        <line x1={startX + totalDrawW + 23} y1={ridgeY} x2={startX + totalDrawW + 33} y2={ridgeY} stroke="#153d2b" strokeWidth={1.3} />
-        <text
-          x={startX + totalDrawW + 35}
-          y={(groundY + ridgeY) / 2 + 4}
-          textAnchor="start"
-          fontSize="10.5"
-          fontWeight="700"
-          fill="#153d2b"
-        >
-          Ridge {geometry.ridgeHeightM}m
+        {/* Grid Axis Lines & Bubbles (A, B, C...) */}
+        {plan.widthAxes.map((ax) => {
+          const cx = toX(ax.xM);
+          return (
+            <g key={ax.label}>
+              <line x1={cx} y1={56} x2={cx} y2={groundY + footPx + 12} stroke="#8ba092" strokeWidth={0.7} strokeDasharray="5 3" />
+              <GridBubble cx={cx} cy={52} label={ax.label} r={8.5} />
+            </g>
+          );
+        })}
+
+        {/* Exact Roof Spans, Chords, Purlins & Valley Gutters */}
+        {Array.from({ length: geometry.numSpansWidth }, (_, idx) => {
+          const centerM = (idx + 0.5) * geometry.spanWidthM;
+          const pts = computeExactRoofPoints(
+            geometry.spanWidthM,
+            geometry.gutterHeightM,
+            geometry.ridgeHeightM,
+            geometry.roofShape,
+            28
+          );
+          const roofPath = pts
+            .map(([dx, y], i) => `${i === 0 ? "M" : "L"} ${toX(centerM + dx).toFixed(1)} ${toY(y).toFixed(1)}`)
+            .join(" ");
+          const x1 = startX + idx * spanPx;
+          const x2 = x1 + spanPx;
+          const xm = (x1 + x2) / 2;
+
+          // Purlin markers along roof curve (ridge, 2 quarter points)
+          const quarterLeft = pts[Math.floor(pts.length / 4)];
+          const quarterRight = pts[Math.floor((pts.length * 3) / 4)];
+
+          return (
+            <g key={idx}>
+              <path d={`${roofPath} L ${x2} ${gutterY} L ${x1} ${gutterY} Z`} fill="rgba(220, 237, 224, 0.28)" />
+              <path d={roofPath} fill="none" stroke={steelColor} strokeWidth={2.4} strokeLinejoin="round" />
+              <path d={roofPath} fill="none" stroke="#16a34a" strokeWidth={0.9} strokeDasharray="4 2" transform="translate(0,-3)" />
+              {/* Tie chord & King post */}
+              <line x1={x1} y1={gutterY} x2={x2} y2={gutterY} stroke={steelColor} strokeWidth={1.6} />
+              <line x1={xm} y1={gutterY} x2={xm} y2={ridgeY} stroke={steelColor} strokeWidth={1.4} />
+              {geometry.roofShape === "V" && (
+                <>
+                  <line x1={xm} y1={gutterY} x2={(x1 + xm) / 2} y2={(gutterY + ridgeY) / 2} stroke={steelColor} strokeWidth={1.1} />
+                  <line x1={xm} y1={gutterY} x2={(x2 + xm) / 2} y2={(gutterY + ridgeY) / 2} stroke={steelColor} strokeWidth={1.1} />
+                </>
+              )}
+              {/* Purlin circles */}
+              {[quarterLeft, [0, geometry.ridgeHeightM] as [number, number], quarterRight].map(([dx, py], pi) => (
+                <circle key={pi} cx={toX(centerM + dx)} cy={toY(py)} r={2.2} fill="#ffffff" stroke="#153d2b" strokeWidth={1} />
+              ))}
+              {idx === 0 && (
+                <>
+                  <text x={xm - 12} y={ridgeY - 6} fontSize="7.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+                    R1
+                  </text>
+                  <text x={xm + 6} y={(gutterY + ridgeY) / 2 + 4} fontSize="7" fill="#355c3d" fontFamily="monospace">
+                    T1
+                  </text>
+                  <text x={toX(centerM + quarterLeft[0]) - 12} y={toY(quarterLeft[1]) - 5} fontSize="7" fill="#355c3d" fontFamily="monospace">
+                    P1
+                  </text>
+                </>
+              )}
+              {geometry.numSpansWidth > 1 && (
+                <text x={xm} y={gutterY + 13} textAnchor="middle" fontSize="8" fill="#415b4a" fontWeight="700">
+                  S{idx + 1}: {geometry.spanWidthM.toFixed(2)}m
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Columns, Scaled Pits, Piers & Multi-Span Valley Gutters */}
+        {plan.widthAxes.map((ax, idx) => {
+          const cx = toX(ax.xM);
+          const isInternal = idx > 0 && idx < plan.widthAxes.length - 1;
+          return (
+            <g key={ax.label}>
+              {/* Excavation Pit (dashed) */}
+              <rect
+                x={cx - pitPx / 2}
+                y={groundY}
+                width={pitPx}
+                height={Math.max(12, footPx)}
+                fill="none"
+                stroke="#64748b"
+                strokeWidth={0.9}
+                strokeDasharray="3 2"
+              />
+              {/* M15 Concrete Pier */}
+              <rect
+                x={cx - pierPx / 2}
+                y={groundY - 2}
+                width={pierPx}
+                height={Math.max(14, footPx + 2)}
+                fill="#d5ddd8"
+                stroke="#2b3830"
+                strokeWidth={1.1}
+              />
+              {/* Column Shaft */}
+              <line x1={cx} y1={groundY + Math.max(10, footPx - 3)} x2={cx} y2={gutterY} stroke={steelColor} strokeWidth={2.8} />
+              <circle cx={cx} cy={gutterY} r={2.5} fill={steelAccent} />
+              {isInternal && (
+                <g>
+                  <path d={`M ${cx - 6} ${gutterY - 2} L ${cx - 4} ${gutterY + 4} L ${cx + 4} ${gutterY + 4} L ${cx + 6} ${gutterY - 2}`} fill="#dbeafe" stroke="#1d4ed8" strokeWidth={1.2} />
+                  <text x={cx} y={gutterY + 23} textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#1d4ed8" fontFamily="monospace">
+                    G1 GUTTER
+                  </text>
+                </g>
+              )}
+              {idx === 0 && (
+                <text x={cx - 8} y={(groundY + gutterY) / 2} textAnchor="end" fontSize="7.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+                  C1
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Perimeter Apron & Sidewall Jali */}
+        <rect x={startX - 4} y={groundY - apronPx} width={4} height={apronPx} fill="#9aa89b" />
+        <rect x={startX + drawW} y={groundY - apronPx} width={4} height={apronPx} fill="#9aa89b" />
+        {hasJali && (
+          <>
+            <rect x={startX - 4} y={groundY - apronPx - ventPx} width={4} height={ventPx} fill="#16a34a" opacity={0.65} />
+            <rect x={startX + drawW} y={groundY - apronPx - ventPx} width={4} height={ventPx} fill="#16a34a" opacity={0.65} />
+          </>
+        )}
+
+        {/* Dimension Chains */}
+        <line x1={startX - 24} y1={groundY} x2={startX - 24} y2={gutterY} stroke="#153d2b" strokeWidth={1} />
+        <line x1={startX - 28} y1={groundY} x2={startX - 20} y2={groundY} stroke="#153d2b" strokeWidth={1} />
+        <line x1={startX - 28} y1={gutterY} x2={startX - 20} y2={gutterY} stroke="#153d2b" strokeWidth={1} />
+        <text x={startX - 31} y={(groundY + gutterY) / 2 + 3} textAnchor="end" fontSize="8.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+          Gutter {geometry.gutterHeightM.toFixed(2)}m
         </text>
 
-        <text
-          x={startX + totalDrawW + 18}
-          y={groundY + Math.max(16, footPx) - 2}
-          fontSize="9.5"
-          fill="#617263"
-          fontWeight="600"
-        >
-          Footing {geometry.foundationDepthM}m
+        <line x1={startX + drawW + 24} y1={groundY} x2={startX + drawW + 24} y2={ridgeY} stroke="#153d2b" strokeWidth={1} />
+        <line x1={startX + drawW + 20} y1={groundY} x2={startX + drawW + 28} y2={groundY} stroke="#153d2b" strokeWidth={1} />
+        <line x1={startX + drawW + 20} y1={ridgeY} x2={startX + drawW + 28} y2={ridgeY} stroke="#153d2b" strokeWidth={1} />
+        <text x={startX + drawW + 31} y={(groundY + ridgeY) / 2 + 3} fontSize="8.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+          Ridge {geometry.ridgeHeightM.toFixed(2)}m
         </text>
 
-        {/* Width Dimension */}
-        <line x1={startX} y1={H - 22} x2={startX + totalDrawW} y2={H - 22} stroke="#153d2b" strokeWidth={1.3} />
-        <line x1={startX} y1={H - 27} x2={startX} y2={H - 17} stroke="#153d2b" strokeWidth={1.3} />
-        <line x1={startX + totalDrawW} y1={H - 27} x2={startX + totalDrawW} y2={H - 17} stroke="#153d2b" strokeWidth={1.3} />
-        <rect x={W / 2 - 58} y={H - 31} width={116} height={17} rx={4} fill="#fbfaf5" />
-        <text x={W / 2} y={H - 19} textAnchor="middle" fontSize="11" fontWeight="700" fill="#153d2b">
-          Width: {geometry.widthM}m
+        <text x={startX + drawW + 14} y={groundY + Math.max(14, footPx)} fontSize="7.5" fill="#415b4a" fontFamily="monospace">
+          Pier {pierSizeM.toFixed(2)}² × {geometry.foundationDepthM.toFixed(2)}m (Pit {pitSizeM.toFixed(2)}²)
         </text>
+
+        {/* Bottom Width Dimension */}
+        <line x1={startX} y1={H - 42} x2={startX + drawW} y2={H - 42} stroke="#153d2b" strokeWidth={1.1} />
+        <line x1={startX} y1={H - 47} x2={startX} y2={H - 37} stroke="#153d2b" strokeWidth={1.1} />
+        <line x1={startX + drawW} y1={H - 47} x2={startX + drawW} y2={H - 37} stroke="#153d2b" strokeWidth={1.1} />
+        <rect x={W / 2 - 48} y={H - 50} width={96} height={14} fill="#ffffff" />
+        <text x={W / 2} y={H - 40} textAnchor="middle" fontSize="9" fontWeight="800" fill="#153d2b" fontFamily="monospace">
+          WIDTH {geometry.widthM.toFixed(2)}m
+        </text>
+
+        <ScaleBar x={20} y={H - 22} pxPerM={pxPerM} scaleLabel={scale.label} />
       </svg>
     );
   };
