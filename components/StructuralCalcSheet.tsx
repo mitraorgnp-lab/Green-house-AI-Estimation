@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import {
   getDefaultDistrictWindSpeedMs,
   runPreliminaryStructuralChecks,
@@ -265,6 +265,93 @@ export function StructuralCalcSheet({
         </table>
       </div>
 
+      {/* 3. Member & Foundation Adequacy Checks */}
+      <div className="print-avoid-break">
+        <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
+          3. Preliminary Adequacy Checks (Demand vs. Capacity)
+        </h3>
+        <table className="paper-bill-table text-[9.5px]">
+          <thead>
+            <tr className="bg-[#153d2b] text-white print:bg-[#e7f3eb] print:text-[#111815]">
+              <th className="px-1.5 py-1 text-center w-14">Check</th>
+              <th className="px-2 py-1 text-left">Description &amp; Standard</th>
+              <th className="px-2 py-1 text-left">Demand</th>
+              <th className="px-2 py-1 text-left">Capacity</th>
+              <th className="px-1.5 py-1 text-center w-18">Ratio / Limit</th>
+              <th className="px-1.5 py-1 text-center w-22">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.checks.map((chk) => (
+              <tr key={chk.id} className={chk.status === "REVIEW_REQUIRED" ? "bg-[#fffbeb]" : ""}>
+                <td className="px-1.5 py-1.5 text-center font-mono font-bold text-[#153d2b]">
+                  {chk.code}
+                </td>
+                <td className="px-2 py-1.5 leading-snug">
+                  <div className="font-bold text-[#111815]">{chk.title}</div>
+                  <div className="font-mono text-[8.5px] text-[#415b4a]">
+                    {chk.standardRef} · {chk.formula}
+                  </div>
+                  {chk.recommendation && (
+                    <div className="mt-0.5 text-[8.5px] font-semibold text-[#92400e]">
+                      Action: {chk.recommendation}
+                    </div>
+                  )}
+                </td>
+                <td className="px-2 py-1.5 font-mono text-[9px]">{chk.demandLabel}</td>
+                <td className="px-2 py-1.5 font-mono text-[9px]">{chk.capacityLabel}</td>
+                <td className="px-1.5 py-1.5 text-center font-mono tabular-nums">
+                  <strong className="text-[#111815]">
+                    {chk.ratioKind === "FS" ? `FS ${chk.ratio}` : chk.ratio.toFixed(2)}
+                  </strong>
+                  <div className="text-[8px] text-[#526356]">{chk.limitLabel}</div>
+                </td>
+                <td className="px-1.5 py-1.5 text-center">
+                  <span
+                    className={`inline-block rounded px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${
+                      chk.status === "PASS"
+                        ? "bg-[#dcfce7] text-[#14532d]"
+                        : "bg-[#fef3c7] text-[#92400e]"
+                    }`}
+                  >
+                    {chk.status === "PASS" ? "PRELIM PASS" : "REVIEW REQ."}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 4. Mandatory Engineering Disclaimer & Stamp Block */}
+      <div className="rounded border border-[#b45309] bg-[#fffbeb] p-2.5 text-[9px] leading-snug text-[#78350f] print-avoid-break">
+        <div className="flex items-start gap-1.5">
+          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#b45309] mt-0.5" />
+          <div className="space-y-0.5">
+            <strong className="uppercase tracking-[0.06em]">
+              Mandatory Engineering Review Notice:
+            </strong>
+            {report.disclaimers.map((d, i) => (
+              <p key={i}>• {d}</p>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3 text-[9.5px] print-avoid-break">
+        {[
+          { role: "Calculation Prepared By", sub: companyName },
+          { role: "Checked By (Civil / Structural)", sub: "NEC-Registered Engineer" },
+          { role: "Stamped & Approved By", sub: "Client / Local Authority" },
+        ].map((sig) => (
+          <div key={sig.role} className="border border-[#2b3830] p-2 space-y-1.5">
+            <p className="font-extrabold text-[#111815]">{sig.role}</p>
+            <p className="text-[8.5px] text-[#415b4a]">{sig.sub}</p>
+            <div className="pt-4 border-b border-dotted border-[#1b2821]" />
+            <p className="text-[8.5px] text-[#37473e]">Name / NEC Reg. No. / Date</p>
+          </div>
+        ))}
+      </div>
     </article>
   );
 }
