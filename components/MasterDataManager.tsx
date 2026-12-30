@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Edit3, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import {
+  Building2, CheckCircle2, CircleDot, Droplets, Edit3, Grid2X2, Layers,
+  Package, Plus, Radio, RotateCcw, Save, Settings2, Trash2, X, type LucideIcon,
+} from "lucide-react";
+import { SectionHeading } from "./SectionHeading";
 import { loadLocalCatalog, resetLocalCatalog, saveLocalCatalog } from "@/lib/local-store";
 import { formatNPR } from "@/lib/nepal-format";
 import type {
@@ -29,10 +33,8 @@ interface MasterDataManagerProps {
   databaseConnected?: boolean;
 }
 
-const inputCls =
-  "w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none";
-
-const labelCls = "block text-sm font-bold text-[#2c4234] mb-1.5";
+const inputCls = "ae-field";
+const labelCls = "ae-label";
 
 export function MasterDataManager({
   initialCatalog,
@@ -316,14 +318,14 @@ export function MasterDataManager({
     notify("success", "Restored Aagami default Nepal material rates.");
   };
 
-  const tabs: Array<{ id: MasterTab; label: string; count?: number }> = [
-    { id: "pipes", label: "Pipes (MS/GI)", count: catalog.pipes.length },
-    { id: "polymers", label: "Polymer (GSM/Micron)", count: catalog.polymers.length },
-    { id: "meshes", label: "Jali / Mesh", count: catalog.meshes.length },
-    { id: "accessories", label: "Accessories", count: catalog.accessories.length },
-    { id: "drips", label: "Drip Irrigation", count: catalog.drips.length },
-    { id: "sensors", label: "Sensors", count: catalog.sensors?.length ?? 0 },
-    { id: "settings", label: "Agent Defaults & VAT" },
+  const tabs: Array<{ id: MasterTab; label: string; spec?: string; icon: LucideIcon; count?: number }> = [
+    { id: "pipes", icon: CircleDot, label: "Pipes", spec: "MS/GI", count: catalog.pipes.length },
+    { id: "polymers", icon: Layers, label: "Polymer", spec: "GSM/Micron", count: catalog.polymers.length },
+    { id: "meshes", icon: Grid2X2, label: "Jali / Mesh", count: catalog.meshes.length },
+    { id: "accessories", icon: Package, label: "Accessories", count: catalog.accessories.length },
+    { id: "drips", icon: Droplets, label: "Drip Irrigation", count: catalog.drips.length },
+    { id: "sensors", icon: Radio, label: "Sensors", count: catalog.sensors?.length ?? 0 },
+    { id: "settings", icon: Settings2, label: "Agent Defaults & VAT" },
   ];
 
   const filteredPipes =
@@ -332,27 +334,22 @@ export function MasterDataManager({
       : catalog.pipes.filter((p) => p.materialType === pipeFilter);
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Header */}
-      <div className="flex flex-col justify-between gap-5 border-b border-[#dce4d8] pb-7 sm:flex-row sm:items-end">
+    <main className="workspace-page rates-page">
+      <div className="workspace-toolbar">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#6c8b6c]">
-            Material Catalogue
-          </p>
-          <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#153d2b]">
-            Pipes, Cladding &amp; Rates
-          </h1>
-          <p className="mt-2.5 max-w-2xl text-sm leading-7 text-[#617263]">
-            Maintain GI/MS pipe gauges, polymer rolls, insect nets, drip components, and default NPR costing rules used in every quotation.
-          </p>
+          <h1>Admin Rates</h1>
+          {!databaseConnected && (
+            <p className="workspace-note">
+              Rates and VAT defaults are saved in this browser for Estimation Agent and Full BOQ.
+            </p>
+          )}
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="workspace-actions">
           {!databaseConnected && (
             <button
               type="button"
               onClick={handleResetDefaults}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#c7d3c4] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5947] transition hover:bg-[#f1f5ed]"
+              className="ae-button"
             >
               <RotateCcw className="h-4 w-4" />
               Reset Defaults
@@ -362,7 +359,7 @@ export function MasterDataManager({
             <button
               type="button"
               onClick={() => openAddModal(activeTab)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white shadow-md shadow-[#153d2b]/10 transition hover:-translate-y-0.5 hover:bg-[#287a50]"
+              className="ae-button ae-primary"
             >
               <Plus className="h-4 w-4" />
               Add Item
@@ -371,18 +368,10 @@ export function MasterDataManager({
         </div>
       </div>
 
-      {!databaseConnected && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#cfe0cd] bg-[#eff5ec] px-5 py-3 text-sm text-[#244b32]">
-          <span>
-            <strong>Live Nepal Rate Catalogue Active:</strong> All edits, custom prices, and VAT defaults save directly in this browser and apply immediately across <strong>Estimation Agent</strong> and <strong>Full BOQ</strong>.
-          </span>
-        </div>
-      )}
-
       {/* Toast */}
       {toast && (
         <div
-          className={`flex items-center gap-2.5 rounded-2xl border px-5 py-3.5 text-sm font-semibold ${
+          className={`rates-toast flex items-center gap-2.5 rounded-lg border px-4 py-3 font-medium ${
             toast.type === "success"
               ? "border-[#c0d5bc] bg-[#e4eddd] text-[#153d2b]"
               : "border-[#f2c6be] bg-[#fdf2f0] text-[#991b1b]"
@@ -393,53 +382,33 @@ export function MasterDataManager({
         </div>
       )}
 
-      {/* Calm Category Pill Switcher */}
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition ${
-                isActive
-                  ? "bg-[#153d2b] text-white"
-                  : "border border-[#dce4d8] bg-white/75 text-[#506557] hover:bg-white hover:text-[#153d2b]"
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.count !== undefined && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isActive
-                      ? "bg-white/15 text-[#d7edc9]"
-                      : "bg-[#f1f5ed] text-[#68766a]"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <nav className="ae-index workspace-index" aria-label="Material catalogue">
+        <h2>Material Catalogue</h2>
+        {tabs.map(({ id, icon: Icon, label, spec, count }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveTab(id)}
+            aria-current={activeTab === id ? "true" : undefined}
+          >
+            <Icon size={17} aria-hidden />
+            <span>{label}{spec && <span className="rates-spec"> ({spec})</span>}</span>
+            {count !== undefined && <span className="rates-count">{count}</span>}
+          </button>
+        ))}
+      </nav>
 
       {/* TAB 1: PIPE MASTER */}
       {activeTab === "pipes" && (
-        <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ebe0] bg-[#f8f7f1] px-6 py-4">
-            <div className="flex items-center gap-1.5">
+        <div className="workspace-panel">
+          <div className="workspace-filters">
+            <div className="ae-modes" role="group" aria-label="Pipe material">
               {(["ALL", "GI Pipe", "MS Pipe"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setPipeFilter(f)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                    pipeFilter === f
-                      ? "bg-[#153d2b] text-white"
-                      : "bg-white text-[#506557] border border-[#dce4d8] hover:text-[#153d2b]"
-                  }`}
+                  aria-pressed={pipeFilter === f}
                 >
                   {f === "ALL" ? "All Pipes" : f}
                 </button>
@@ -450,23 +419,23 @@ export function MasterDataManager({
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+            <table className="workspace-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-3.5">Material</th>
-                  <th className="px-6 py-3.5">Pipe Specification</th>
-                  <th className="px-6 py-3.5">Role</th>
-                  <th className="px-6 py-3.5 text-right">OD × Wall (mm)</th>
-                  <th className="px-6 py-3.5 text-right">Length</th>
-                  <th className="px-6 py-3.5 text-right">Weight/m</th>
-                  <th className="px-6 py-3.5 text-right">Rate (NPR)</th>
-                  <th className="px-6 py-3.5 text-right">Actions</th>
+                  <th scope="col">Material</th>
+                  <th scope="col">Pipe Specification</th>
+                  <th scope="col">Role</th>
+                  <th scope="col" className="text-right">OD × Wall (mm)</th>
+                  <th scope="col" className="text-right">Length</th>
+                  <th scope="col" className="text-right">Weight/m</th>
+                  <th scope="col" className="text-right">Rate (NPR)</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf1e9]">
+              <tbody>
                 {filteredPipes.map((pipe) => (
-                  <tr key={pipe.id} className="transition hover:bg-[#f6f4ec]/65">
-                    <td className="px-6 py-4">
+                  <tr key={pipe.id}>
+                    <td data-label="Material">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           pipe.materialType === "GI Pipe"
@@ -477,27 +446,27 @@ export function MasterDataManager({
                         {pipe.materialType}
                       </span>
                     </td>
-                    <td className="px-6 py-4 font-bold text-[#153d2b]">{pipe.name}</td>
-                    <td className="px-6 py-4 text-[#506557]">{pipe.usageRole}</td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                    <td data-label="Pipe Specification" className="font-semibold text-[#153d2b]">{pipe.name}</td>
+                    <td data-label="Role" className="text-[#506557]">{pipe.usageRole}</td>
+                    <td data-label="OD × Wall (mm)" className="text-right tabular-nums text-[#506557]">
                       {pipe.outerDiameterMm} × {pipe.thicknessMm}
                     </td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                    <td data-label="Length" className="text-right tabular-nums text-[#506557]">
                       {pipe.standardLengthM.toFixed(1)}m
                     </td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                    <td data-label="Weight/m" className="text-right tabular-nums text-[#506557]">
                       {pipe.weightPerMeterKg.toFixed(2)} kg
                     </td>
-                    <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                    <td data-label="Rate (NPR)" className="text-right font-semibold tabular-nums text-[#287a50]">
                       {formatNPR(pipe.rateNPR, { decimals: 0 })}{" "}
                       <span className="font-normal text-[#718073]">/{pipe.unit}</span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Actions" className="text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditModal("pipes", pipe)}
-                          className="rounded-full p-2 text-[#68766a] transition hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          className="workspace-icon"
                           title="Edit"
                         >
                           <Edit3 className="h-4 w-4" />
@@ -505,7 +474,7 @@ export function MasterDataManager({
                         <button
                           type="button"
                           onClick={() => handleDeleteItem("pipes", pipe.id, pipe.name)}
-                          className="rounded-full p-2 text-[#718073] transition hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                          className="workspace-icon workspace-delete"
                           title="Delete"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -522,21 +491,21 @@ export function MasterDataManager({
 
       {/* TAB 2: POLYMER FILM (SEAL GSM & UV MICRON) */}
       {activeTab === "polymers" && (
-        <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
+        <div className="workspace-panel">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+            <table className="workspace-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Polymer Film</th>
-                  <th className="px-6 py-4 text-right">Grade / Unit</th>
-                  <th className="px-6 py-4 text-right">Roll Width</th>
-                  <th className="px-6 py-4 text-right">Warranty</th>
-                  <th className="px-6 py-4 text-right">Rate (NPR)</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Polymer Film</th>
+                  <th scope="col" className="text-right">Grade / Unit</th>
+                  <th scope="col" className="text-right">Roll Width</th>
+                  <th scope="col" className="text-right">Warranty</th>
+                  <th scope="col" className="text-right">Rate (NPR)</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf1e9]">
+              <tbody>
                 {catalog.polymers.map((poly) => {
                   const cat =
                     poly.polymerCategory ||
@@ -545,8 +514,8 @@ export function MasterDataManager({
                   const specUnit =
                     poly.specUnit || (cat === "Seal Polymer" ? "GSM" : "micron");
                   return (
-                    <tr key={poly.id} className="transition hover:bg-[#f6f4ec]/65">
-                      <td className="px-6 py-4">
+                    <tr key={poly.id}>
+                      <td data-label="Category">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                             cat === "Seal Polymer"
@@ -557,33 +526,35 @@ export function MasterDataManager({
                           {cat}
                         </span>
                       </td>
-                      <td className="px-6 py-4 font-bold text-[#153d2b]">{poly.name}</td>
-                      <td className="px-6 py-4 text-right font-mono text-xs font-bold text-[#506557]">
+                      <td data-label="Polymer Film" className="font-semibold text-[#153d2b]">{poly.name}</td>
+                      <td data-label="Grade / Unit" className="text-right font-mono text-xs font-semibold text-[#506557]">
                         {specVal} {specUnit}
                       </td>
-                      <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                      <td data-label="Roll Width" className="text-right tabular-nums text-[#506557]">
                         {poly.rollWidthM} m
                       </td>
-                      <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                      <td data-label="Warranty" className="text-right tabular-nums text-[#506557]">
                         {poly.warrantyYears} yrs
                       </td>
-                      <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                      <td data-label="Rate (NPR)" className="text-right font-semibold tabular-nums text-[#287a50]">
                         {formatNPR(poly.ratePerSqmNPR, { decimals: 0 })}{" "}
                         <span className="font-normal text-[#718073]">/m²</span>
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td data-label="Actions" className="text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => openEditModal("polymers", poly)}
-                            className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                            className="workspace-icon"
+                            title="Edit"
                           >
                             <Edit3 className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteItem("polymers", poly.id, poly.name)}
-                            className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                            className="workspace-icon workspace-delete"
+                            title="Delete"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -600,24 +571,24 @@ export function MasterDataManager({
 
       {/* TAB 3: MESH / जाली */}
       {activeTab === "meshes" && (
-        <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
+        <div className="workspace-panel">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+            <table className="workspace-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4">Mesh / जाली Type</th>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4 text-right">Roll Width</th>
-                  <th className="px-6 py-4 text-right">Rate (NPR)</th>
-                  <th className="px-6 py-4">Notes</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th scope="col">Mesh / जाली Type</th>
+                  <th scope="col">Category</th>
+                  <th scope="col" className="text-right">Roll Width</th>
+                  <th scope="col" className="text-right">Rate (NPR)</th>
+                  <th scope="col">Notes</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf1e9]">
+              <tbody>
                 {catalog.meshes.map((mesh) => (
-                  <tr key={mesh.id} className="transition hover:bg-[#f6f4ec]/65">
-                    <td className="px-6 py-4 font-bold text-[#153d2b]">{mesh.name}</td>
-                    <td className="px-6 py-4">
+                  <tr key={mesh.id}>
+                    <td data-label="Mesh / जाली Type" className="font-semibold text-[#153d2b]">{mesh.name}</td>
+                    <td data-label="Category">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           mesh.meshCategory === "Insect Net"
@@ -628,29 +599,31 @@ export function MasterDataManager({
                         {mesh.meshCategory}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                    <td data-label="Roll Width" className="text-right tabular-nums text-[#506557]">
                       {mesh.rollWidthM} m
                     </td>
-                    <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                    <td data-label="Rate (NPR)" className="text-right font-semibold tabular-nums text-[#287a50]">
                       {formatNPR(mesh.ratePerSqmNPR, { decimals: 0 })}{" "}
                       <span className="font-normal text-[#718073]">/m²</span>
                     </td>
-                    <td className="px-6 py-4 text-xs leading-5 text-[#718073] max-w-xs">
+                    <td data-label="Notes" className="text-xs leading-5 text-[#718073] max-w-xs">
                       {mesh.description || "—"}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Actions" className="text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditModal("meshes", mesh)}
-                          className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          className="workspace-icon"
+                          title="Edit"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteItem("meshes", mesh.id, mesh.name)}
-                          className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                          className="workspace-icon workspace-delete"
+                          title="Delete"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -666,53 +639,55 @@ export function MasterDataManager({
 
       {/* TAB 4: COVERING ACCESSORIES */}
       {activeTab === "accessories" && (
-        <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
+        <div className="workspace-panel">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+            <table className="workspace-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4">Code</th>
-                  <th className="px-6 py-4">Accessory</th>
-                  <th className="px-6 py-4">Unit</th>
-                  <th className="px-6 py-4">Formula Rule</th>
-                  <th className="px-6 py-4 text-right">Multiplier</th>
-                  <th className="px-6 py-4 text-right">Rate (NPR)</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Accessory</th>
+                  <th scope="col">Unit</th>
+                  <th scope="col">Formula Rule</th>
+                  <th scope="col" className="text-right">Multiplier</th>
+                  <th scope="col" className="text-right">Rate (NPR)</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf1e9]">
+              <tbody>
                 {catalog.accessories.map((acc) => (
-                  <tr key={acc.id} className="transition hover:bg-[#f6f4ec]/65">
-                    <td className="px-6 py-4 font-mono text-xs text-[#68766a]">
+                  <tr key={acc.id}>
+                    <td data-label="Code" className="font-mono text-xs text-[#68766a]">
                       {acc.code}
                     </td>
-                    <td className="px-6 py-4 font-bold text-[#153d2b]">{acc.name}</td>
-                    <td className="px-6 py-4 text-[#506557]">{acc.unit}</td>
-                    <td className="px-6 py-4">
+                    <td data-label="Accessory" className="font-semibold text-[#153d2b]">{acc.name}</td>
+                    <td data-label="Unit" className="text-[#506557]">{acc.unit}</td>
+                    <td data-label="Formula Rule">
                       <span className="rounded-lg bg-[#f1f5ed] px-2.5 py-1 font-mono text-[11px] text-[#47704f]">
                         {acc.defaultFormulaRule}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right tabular-nums text-[#506557]">
+                    <td data-label="Multiplier" className="text-right tabular-nums text-[#506557]">
                       {acc.formulaMultiplier}×
                     </td>
-                    <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                    <td data-label="Rate (NPR)" className="text-right font-semibold tabular-nums text-[#287a50]">
                       {formatNPR(acc.rateNPR, { decimals: 0 })}{" "}
                       <span className="font-normal text-[#718073]">/{acc.unit}</span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Actions" className="text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditModal("accessories", acc)}
-                          className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          className="workspace-icon"
+                          title="Edit"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteItem("accessories", acc.id, acc.name)}
-                          className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                          className="workspace-icon workspace-delete"
+                          title="Delete"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -728,47 +703,49 @@ export function MasterDataManager({
 
       {/* TAB 5: DRIP IRRIGATION */}
       {activeTab === "drips" && (
-        <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
+        <div className="workspace-panel">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+            <table className="workspace-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4">Code</th>
-                  <th className="px-6 py-4">Drip Component</th>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Unit</th>
-                  <th className="px-6 py-4 text-right">Rate (NPR)</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Drip Component</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Unit</th>
+                  <th scope="col" className="text-right">Rate (NPR)</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf1e9]">
+              <tbody>
                 {catalog.drips.map((d) => (
-                  <tr key={d.id} className="transition hover:bg-[#f6f4ec]/65">
-                    <td className="px-6 py-4 font-mono text-xs text-[#68766a]">{d.code}</td>
-                    <td className="px-6 py-4 font-bold text-[#153d2b]">{d.name}</td>
-                    <td className="px-6 py-4">
+                  <tr key={d.id}>
+                    <td data-label="Code" className="font-mono text-xs text-[#68766a]">{d.code}</td>
+                    <td data-label="Drip Component" className="font-semibold text-[#153d2b]">{d.name}</td>
+                    <td data-label="Category">
                       <span className="inline-flex rounded-full bg-[#eaf1e6] px-2.5 py-0.5 text-xs font-bold text-[#244b32]">
                         {d.category}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-[#506557]">{d.unit}</td>
-                    <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                    <td data-label="Unit" className="text-[#506557]">{d.unit}</td>
+                    <td data-label="Rate (NPR)" className="text-right font-semibold tabular-nums text-[#287a50]">
                       {formatNPR(d.rateNPR, { decimals: 0 })}{" "}
                       <span className="font-normal text-[#718073]">/{d.unit}</span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Actions" className="text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditModal("drips", d)}
-                          className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          className="workspace-icon"
+                          title="Edit"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteItem("drips", d.id, d.name)}
-                          className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                          className="workspace-icon workspace-delete"
+                          title="Delete"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -784,47 +761,49 @@ export function MasterDataManager({
 
       {/* TAB 5B: SENSORS MASTER */}
       {activeTab === "sensors" && (
-        <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm">
+        <div className="workspace-panel">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-[11px] font-bold uppercase tracking-[0.12em] text-[#68766a]">
+            <table className="workspace-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4">Code</th>
-                  <th className="px-6 py-4">Sensor / Controller Name</th>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Unit</th>
-                  <th className="px-6 py-4 text-right">Default Rate (NPR)</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Sensor / Controller Name</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Unit</th>
+                  <th scope="col" className="text-right">Default Rate (NPR)</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf1e9]">
+              <tbody>
                 {(catalog.sensors ?? []).map((s) => (
-                  <tr key={s.id} className="transition hover:bg-[#f6f4ec]/65">
-                    <td className="px-6 py-4 font-mono text-xs text-[#68766a]">{s.code}</td>
-                    <td className="px-6 py-4 font-bold text-[#153d2b]">{s.name}</td>
-                    <td className="px-6 py-4">
+                  <tr key={s.id}>
+                    <td data-label="Code" className="font-mono text-xs text-[#68766a]">{s.code}</td>
+                    <td data-label="Sensor / Controller Name" className="font-semibold text-[#153d2b]">{s.name}</td>
+                    <td data-label="Category">
                       <span className="inline-flex rounded-full bg-[#eaf1e6] px-2.5 py-0.5 text-xs font-bold text-[#244b32]">
                         {s.category}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-[#506557]">{s.unit}</td>
-                    <td className="px-6 py-4 text-right font-extrabold tabular-nums text-[#287a50]">
+                    <td data-label="Unit" className="text-[#506557]">{s.unit}</td>
+                    <td data-label="Default Rate (NPR)" className="text-right font-semibold tabular-nums text-[#287a50]">
                       {formatNPR(s.rateNPR, { decimals: 0 })}{" "}
                       <span className="font-normal text-[#718073]">/{s.unit}</span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Actions" className="text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => openEditModal("sensors", s)}
-                          className="rounded-full p-2 text-[#68766a] hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          className="workspace-icon"
+                          title="Edit"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteItem("sensors", s.id, s.name)}
-                          className="rounded-full p-2 text-[#718073] hover:bg-[#fdf2f0] hover:text-[#991b1b]"
+                          className="workspace-icon workspace-delete"
+                          title="Delete"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -840,16 +819,9 @@ export function MasterDataManager({
 
       {/* TAB 6: COMPANY & TAX SETTINGS */}
       {activeTab === "settings" && (
-        <form onSubmit={handleSaveSettings} className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-7 shadow-sm space-y-5">
-            <div className="border-b border-[#e5ebe0] pb-4">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
-                01 · Letterhead
-              </span>
-              <h2 className="mt-1 text-lg font-extrabold text-[#153d2b]">
-                Company Profile &amp; PAN/VAT
-              </h2>
-            </div>
+        <form onSubmit={handleSaveSettings} className="rates-settings">
+          <div className="ae-section">
+            <SectionHeading icon={Building2}>Company Profile &amp; PAN/VAT</SectionHeading>
 
             <div>
               <label className={labelCls}>Company Name</label>
@@ -945,15 +917,8 @@ export function MasterDataManager({
             </div>
           </div>
 
-          <div className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-7 shadow-sm space-y-5">
-            <div className="border-b border-[#e5ebe0] pb-4">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
-                02 · Defaults
-              </span>
-              <h2 className="mt-1 text-lg font-extrabold text-[#153d2b]">
-                Logistics, Wastage &amp; Nepal VAT
-              </h2>
-            </div>
+          <div className="ae-section">
+            <SectionHeading icon={Settings2}>Logistics, Wastage &amp; Nepal VAT</SectionHeading>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -1220,7 +1185,7 @@ export function MasterDataManager({
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#287a50] disabled:opacity-60"
+                className="ae-button ae-primary"
               >
                 <Save className="h-4 w-4" />
                 {busy ? "Saving..." : "Save Settings"}
@@ -1232,22 +1197,23 @@ export function MasterDataManager({
 
       {/* ADD / EDIT MODAL */}
       {modalEntity && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#153d2b]/35 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg overflow-hidden rounded-[1.75rem] border border-[#dce4d8] bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#e5ebe0] bg-[#f6f4ec] px-6 py-4">
-              <h3 className="text-base font-extrabold text-[#153d2b]">
+        <div className="rates-overlay">
+          <div className="rates-dialog" role="dialog" aria-labelledby="record-title">
+            <div className="flex items-center justify-between border-b border-[#e2e8e4] px-5 py-3">
+              <h3 id="record-title" className="text-base font-semibold">
                 {editingId ? "Edit Catalogue Record" : "Add New Catalogue Record"}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalEntity(null)}
-                className="rounded-full p-1.5 text-[#506557] hover:bg-[#e4eddd]"
+                className="workspace-icon"
+                aria-label="Close"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveItem} className="p-6 space-y-4">
+            <form onSubmit={handleSaveItem} className="space-y-4">
               {modalEntity === "pipes" && (
                 <>
                   <div className="grid grid-cols-2 gap-3">
@@ -1883,14 +1849,14 @@ export function MasterDataManager({
                 <button
                   type="button"
                   onClick={() => setModalEntity(null)}
-                  className="rounded-full border border-[#cbd9c9] px-5 py-2.5 text-sm font-bold text-[#506557] hover:bg-[#f6f4ec]"
+                  className="ae-button"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#287a50] disabled:opacity-60"
+                  className="ae-button ae-primary"
                 >
                   <Save className="h-4 w-4" />
                   {busy ? "Saving..." : "Save Record"}
@@ -1900,6 +1866,6 @@ export function MasterDataManager({
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

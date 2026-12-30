@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./workspace.css";
 import { Navbar } from "@/components/Navbar";
 import { PwaManager } from "@/components/PwaManager";
 

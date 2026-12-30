@@ -788,7 +788,7 @@ export function GreenhouseBlueprint({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-1 rounded-full bg-[#f1f5ed] p-1 border border-[#e0e7dc]">
+      <div className="ae-modes" role="group" aria-label="Drawing view">
         {(
           [
             { id: "cross-section", label: "Section" },
@@ -800,11 +800,7 @@ export function GreenhouseBlueprint({
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              activeTab === tab.id
-                ? "bg-[#153d2b] text-white shadow-xs"
-                : "text-[#506557] hover:text-[#153d2b]"
-            }`}
+            aria-pressed={activeTab === tab.id}
           >
             {tab.label}
           </button>

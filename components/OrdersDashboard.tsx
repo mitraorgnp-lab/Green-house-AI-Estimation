@@ -4,8 +4,15 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BadgeCheck,
+  Calculator,
+  ClipboardList,
+  Database,
   Edit3,
+  HardDrive,
   Plus,
+  Scan,
+  TrendingUp,
   Search,
   Sprout,
   Trash2,
@@ -154,128 +161,66 @@ export function OrdersDashboard({
   };
 
   return (
-    <div className="space-y-8">
-      {!databaseAvailable && (
-        <section
-          role="status"
-          className="rounded-2xl border border-[#cfe0cd] bg-[#eff5ec] px-5 py-3.5 text-sm text-[#244b32]"
-        >
-          <strong>Live Browser Workspace:</strong> Sample Nepal quotations and any new BOQs you create are saved in this browser and ready to edit, export to CSV, or print as official paper bills.
-        </section>
-      )}
-
-      {/* Editorial Page Header */}
-      <div className="flex flex-col justify-between gap-6 border-b border-[#dce4d8] pb-7 md:flex-row md:items-end">
-        <div className="max-w-2xl">
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#6c8b6c]">
-            Estimation Workspace
-          </p>
-          <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#153d2b] sm:text-4xl">
-            Greenhouse Quotations
-          </h1>
-          <p className="mt-3 text-sm leading-7 text-[#617263] sm:text-base">
-            Prepare structural BOQs, GI/MS pipe schedules, drip irrigation plans, and printable NPR quotations.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <Link
-            href="/agent-estimation"
-            className="inline-flex items-center justify-center rounded-full border border-[#b9cbb9] bg-[#eaf1e6] px-5 py-3 text-sm font-bold text-[#153d2b] transition hover:bg-[#dce9d5]"
-          >
-            Agent Estimation
+    <main className="workspace-page orders-page">
+      <div className="workspace-toolbar">
+        <h1>Greenhouse Quotations</h1>
+        <div className="workspace-actions">
+          <Link href="/agent-estimation" className="ae-button">
+            <Calculator size={16} aria-hidden /> Agent Estimation
           </Link>
-          <Link
-            href="/master-data"
-            className="inline-flex items-center justify-center rounded-full border border-[#b9cbb9] bg-white/75 px-5 py-3 text-sm font-bold text-[#244b32] transition hover:bg-white"
-          >
-            Material Rates
+          <Link href="/master-data" className="ae-button">
+            <Database size={16} aria-hidden /> Material Rates
           </Link>
-          <Link
-            href="/orders/new"
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white shadow-md shadow-[#153d2b]/10 transition hover:-translate-y-0.5 hover:bg-[#287a50]"
-          >
-            <Plus className="h-4 w-4" />
-            New Quotation
+          <Link href="/orders/new" className="ae-button ae-primary">
+            <Plus size={17} aria-hidden /> New Quotation
           </Link>
         </div>
       </div>
 
-      {/* Serene Metric Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
-            Total Quotations
-          </p>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#153d2b] tabular-nums">
-            {stats.totalCount}
-          </p>
-          <p className="mt-2 text-xs text-[#617263] tabular-nums">
-            Pipeline {formatNPR(stats.totalValue, { decimals: 0 })}
-          </p>
+      <dl className="orders-metrics">
+        <div className="ae-section">
+          <dt><ClipboardList size={17} aria-hidden /> Total Quotations</dt>
+          <dd>{stats.totalCount}</dd>
+          <dd>Pipeline {formatNPR(stats.totalValue, { decimals: 0 })}</dd>
         </div>
-
-        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
-            Approved Value
-          </p>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#287a50] tabular-nums">
-            {formatNPR(stats.approvedValue, { decimals: 0 })}
-          </p>
-          <p className="mt-2 text-xs text-[#617263]">
-            {stats.approvedCount} approved order{stats.approvedCount === 1 ? "" : "s"}
-          </p>
+        <div className="ae-section">
+          <dt><BadgeCheck size={17} aria-hidden /> Approved Value</dt>
+          <dd>{formatNPR(stats.approvedValue, { decimals: 0 })}</dd>
+          <dd>{stats.approvedCount} approved order{stats.approvedCount === 1 ? "" : "s"}</dd>
         </div>
-
-        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
-            Covered Area
-          </p>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#153d2b] tabular-nums">
-            {stats.totalArea.toLocaleString()} m²
-          </p>
-          <p className="mt-2 text-xs text-[#617263]">
-            {sqmToRopaniAanaString(stats.totalArea)}
-          </p>
+        <div className="ae-section">
+          <dt><Scan size={17} aria-hidden /> Covered Area</dt>
+          <dd>{stats.totalArea.toLocaleString()} m²</dd>
+          <dd>{sqmToRopaniAanaString(stats.totalArea)}</dd>
         </div>
-
-        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-[#f1f5ed] p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6c8b6c]">
-            Average Rate
-          </p>
-          <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#153d2b] tabular-nums">
-            {formatNPR(stats.avgPerSqm, { decimals: 0 })}
-            <span className="text-base font-semibold text-[#617263]">/m²</span>
-          </p>
-          <p className="mt-2 text-xs text-[#617263]">Weighted turnkey average</p>
+        <div className="ae-section">
+          <dt><TrendingUp size={17} aria-hidden /> Average Rate</dt>
+          <dd>{formatNPR(stats.avgPerSqm, { decimals: 0 })}<small>/m²</small></dd>
+          <dd>Weighted turnkey average</dd>
         </div>
-      </div>
+      </dl>
 
-      {/* Orders Ledger */}
-      <div className="overflow-hidden rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 shadow-sm shadow-[#153d2b]/[0.03]">
-        <div className="flex flex-col justify-between gap-4 border-b border-[#e5ebe0] px-6 py-5 sm:flex-row sm:items-center">
-          <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#718073]" />
+      <section className="workspace-panel" aria-label="Quotations">
+        <div className="workspace-filters">
+          <label className="orders-search">
+            <Search size={17} aria-hidden />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search client, PAN no., quote #, or district..."
-              className="w-full rounded-full border border-[#d6dfd2] bg-[#f6f4ec] py-2.5 pl-11 pr-4 text-sm text-[#153d2b] placeholder:text-[#829084] transition focus:border-[#398052] focus:bg-white focus:outline-none"
+              placeholder="Search client, PAN, quotation or district"
+              aria-label="Search quotations"
+              className="ae-field"
             />
-          </div>
+          </label>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="ae-modes" role="group" aria-label="Quotation status">
             {(["All", "Draft", "Quoted", "Approved"] as const).map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                  statusFilter === st
-                    ? "bg-[#153d2b] text-white"
-                    : "bg-[#f6f4ec] text-[#506557] hover:bg-[#e4eddd] hover:text-[#153d2b]"
-                }`}
+                aria-pressed={statusFilter === st}
               >
                 {st}
               </button>
@@ -298,7 +243,7 @@ export function OrdersDashboard({
             </p>
             <Link
               href="/orders/new"
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#287a50]"
+              className="ae-button ae-primary mt-6"
             >
               <Plus className="h-4 w-4" />
               New Quotation
@@ -306,32 +251,29 @@ export function OrdersDashboard({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-[15px]">
-              <thead className="border-b border-[#e5ebe0] bg-[#f8f7f1] text-xs font-bold uppercase tracking-[0.12em] text-[#5c7061]">
+            <table className="workspace-table">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4">Quotation</th>
-                  <th className="px-6 py-4">Client</th>
-                  <th className="px-6 py-4">Location</th>
-                  <th className="px-6 py-4">Specification</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4 text-right">Estimate (NPR)</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th scope="col">Quotation</th>
+                  <th scope="col">Client</th>
+                  <th scope="col">Location</th>
+                  <th scope="col">Specification</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="text-right">Estimate (NPR)</th>
+                  <th scope="col" className="text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#edf1e9]">
+              <tbody>
                 {filteredOrders.map((o) => (
-                  <tr
-                    key={o.id}
-                    className="transition hover:bg-[#f6f4ec]/65"
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap">
+                  <tr key={o.id}>
+                    <td data-label="Quotation" className="whitespace-nowrap">
                       <Link
                         href={`/orders/${o.id}`}
                         className="font-mono text-xs font-bold text-[#153d2b] hover:text-[#287a50] hover:underline"
                       >
                         {o.quoteNumber}
                       </Link>
-                      <div className="mt-1 text-xs text-[#718073]">
+                      <div className="mt-1 text-xs text-[#617166]">
                         {new Date(o.orderDate).toLocaleDateString("en-NP", {
                           year: "numeric",
                           month: "short",
@@ -340,43 +282,43 @@ export function OrdersDashboard({
                       </div>
                     </td>
 
-                    <td className="px-6 py-4">
+                    <td data-label="Client">
                       <Link
                         href={`/orders/${o.id}`}
-                        className="font-bold text-[#153d2b] hover:text-[#287a50]"
+                        className="font-semibold text-[#153d2b] hover:text-[#287a50]"
                       >
                         {o.clientName}
                       </Link>
-                      <div className="mt-1 text-xs text-[#718073]">
+                      <div className="mt-1 text-xs text-[#617166]">
                         {o.clientPhone}
                         {o.clientPanNo ? ` · PAN ${o.clientPanNo}` : ""}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4">
+                    <td data-label="Location">
                       <div className="font-medium text-[#20352a]">
                         {o.clientDistrict}
                       </div>
-                      <div className="mt-0.5 text-xs text-[#718073]">
+                      <div className="mt-0.5 text-xs text-[#617166]">
                         {o.fieldType}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4">
+                    <td data-label="Specification">
                       <div className="font-semibold text-[#153d2b] tabular-nums">
                         {o.lengthM}m × {o.widthM}m{" "}
                         <span className="font-normal text-[#617263]">
                           ({o.areaSqm} m²)
                         </span>
                       </div>
-                      <div className="mt-0.5 text-xs text-[#718073]">
+                      <div className="mt-0.5 text-xs text-[#617166]">
                         {o.roofShape === "V" ? "V-Shape" : "Curved Arch"} ·{" "}
                         {o.pipeMaterialType} · ≤ {o.columnSpacingM}m
                         {o.includeDrip ? " · Drip" : ""}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td data-label="Status" className="whitespace-nowrap">
                       <span
                         className={`inline-flex rounded-full border px-3 py-1 text-xs font-bold ${
                           STATUS_STYLE[o.status] ?? STATUS_STYLE.Draft
@@ -386,28 +328,28 @@ export function OrdersDashboard({
                       </span>
                     </td>
 
-                    <td className="px-6 py-4 text-right whitespace-nowrap">
-                      <div className="font-extrabold text-[#153d2b] tabular-nums">
+                    <td data-label="Estimate (NPR)" className="text-right whitespace-nowrap">
+                      <div className="font-semibold text-[#153d2b] tabular-nums">
                         {formatNPR(o.grandTotalNPR, { decimals: 0 })}
                       </div>
-                      <div className="mt-0.5 text-xs text-[#718073] tabular-nums">
+                      <div className="mt-0.5 text-xs text-[#617166] tabular-nums">
                         {formatNPR(o.costPerSqmNPR, { decimals: 0 })}/m² ·{" "}
                         {o.vatEnabled ? "VAT incl." : "Excl. VAT"}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 text-right whitespace-nowrap">
+                    <td data-label="Actions" className="text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <Link
                           href={`/orders/${o.id}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf1e6] px-3.5 py-1.5 text-xs font-bold text-[#153d2b] transition hover:bg-[#153d2b] hover:text-white"
+                          className="ae-button orders-open"
                         >
                           Open
                           <ArrowRight className="h-3 w-3" />
                         </Link>
                         <Link
                           href={`/orders/${o.id}/edit`}
-                          className="rounded-full p-2 text-[#68766a] transition hover:bg-[#eaf1e6] hover:text-[#153d2b]"
+                          className="workspace-icon"
                           title="Edit specifications"
                         >
                           <Edit3 className="h-4 w-4" />
@@ -416,7 +358,7 @@ export function OrdersDashboard({
                           type="button"
                           disabled={deletingId === o.id}
                           onClick={() => handleDelete(o)}
-                          className="rounded-full p-2 text-[#718073] transition hover:bg-[#fdf2f0] hover:text-[#991b1b] disabled:opacity-40"
+                          className="rounded-full p-2 text-[#617166] transition hover:bg-[#fdf2f0] hover:text-[#991b1b] disabled:opacity-40"
                           title="Delete quotation"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -429,7 +371,13 @@ export function OrdersDashboard({
             </table>
           </div>
         )}
-      </div>
-    </div>
+      </section>
+      {!databaseAvailable && (
+        <p className="workspace-note" role="status">
+          <HardDrive size={16} aria-hidden />
+          Sample quotations and new BOQs are saved in this browser. Open a quotation to edit, export or print it.
+        </p>
+      )}
+    </main>
   );
 }

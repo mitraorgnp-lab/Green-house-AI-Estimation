@@ -9,6 +9,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronRight,
+  Layers,
+  ReceiptText,
+  Ruler,
+  UserRound,
   MapPin,
   Save,
   ShieldCheck,
@@ -41,6 +46,7 @@ import {
   greenhouseOrderSchema,
   type GreenhouseOrderFormValues,
 } from "@/lib/validation";
+import { SectionHeading } from "./SectionHeading";
 import { GreenhouseBlueprint } from "./GreenhouseBlueprint";
 
 interface OrderWizardFormProps {
@@ -90,10 +96,8 @@ const FIELD_CARDS: Array<{
   },
 ];
 
-const inputCls =
-  "w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none";
-
-const labelCls = "block text-sm font-bold text-[#2c4234] mb-1.5";
+const inputCls = "ae-field";
+const labelCls = "ae-label";
 
 function findDefaultPipeId(
   catalog: MasterCatalog,
@@ -418,85 +422,48 @@ export function OrderWizardForm({
   const spacingExceeded = Number(values.columnSpacingM) > MAX_COLUMN_SPACING_M;
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Header */}
-      <div className="flex flex-col justify-between gap-5 border-b border-[#dce4d8] pb-7 lg:flex-row lg:items-end">
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#6c8b6c]">
-            {mode === "edit" ? "Update Quotation" : "New Quotation"}
-          </p>
-          <h1 className="mt-2.5 text-3xl font-extrabold tracking-tight text-[#153d2b]">
-            {mode === "edit"
-              ? "Edit Greenhouse Specifications"
-              : "Plan Greenhouse & Live BOQ"}
-          </h1>
-          <p className="mt-2 text-sm leading-7 text-[#617263]">
-            Every dimension, roof shape, pipe gauge, and drip choice recalculates the blueprint and NPR total in real time.
-          </p>
-        </div>
-
-        {/* Calm Numbered Stepper */}
-        <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-[#dce4d8] bg-white/80 p-1.5">
-          {STEPS.map((step) => {
-            const isCurrent = activeStep === step.id;
-            return (
-              <button
-                key={step.id}
-                type="button"
-                onClick={() => setActiveStep(step.id)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition ${
-                  isCurrent
-                    ? "bg-[#153d2b] text-white"
-                    : "text-[#506557] hover:bg-[#f1f5ed] hover:text-[#153d2b]"
-                }`}
-              >
-                <span
-                  className={`font-mono text-[10px] ${
-                    isCurrent ? "text-[#a9cba5]" : "text-[#8a9b8c]"
-                  }`}
-                >
-                  {step.num}
-                </span>
-                <span>{step.title}</span>
-              </button>
-            );
-          })}
-        </div>
+    <main className="workspace-page boq-page">
+      <div className="workspace-toolbar">
+        <h1>{mode === "edit" ? "Edit Greenhouse Quotation" : "Full BOQ"}</h1>
+        <p className="workspace-note">The drawing and NPR estimate update as you change the specifications.</p>
       </div>
 
       {submitError && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[#f2c6be] bg-[#fdf2f0] px-5 py-3.5 text-sm font-semibold text-[#991b1b]">
+        <div className="flex items-center gap-2.5 rounded-[10px] border border-[#f2c6be] bg-[#fdf2f0] px-5 py-3.5 text-sm font-semibold text-[#991b1b]">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{submitError}</span>
         </div>
       )}
 
-      {/* Split-Screen Grid */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-        {/* LEFT COLUMN: Clean Form Sections */}
+      <div className="boq-layout">
+        <nav className="ae-index workspace-index" aria-label="Quotation steps">
+          <h2>{mode === "edit" ? "Update Quotation" : "New Quotation"}</h2>
+          {STEPS.map((step) => (
+            <button
+              key={step.id}
+              type="button"
+              onClick={() => setActiveStep(step.id)}
+              aria-current={activeStep === step.id ? "step" : undefined}
+            >
+              <span className="boq-step">{step.num}</span>
+              {step.title}
+              {activeStep === step.id && <ChevronRight className="ml-auto" size={15} aria-hidden />}
+            </button>
+          ))}
+        </nav>
+
         <form
           onSubmit={form.handleSubmit(onSubmit, onInvalidSubmit)}
-          className="lg:col-span-7 space-y-6"
+          className="boq-form"
         >
           {/* STEP 1: CLIENT INFORMATION */}
-          <section
-            className={`rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-6 shadow-sm sm:p-8 space-y-6 ${
-              activeStep === 0 ? "block" : "hidden"
-            }`}
-          >
-            <div className="border-b border-[#e5ebe0] pb-4">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
-                01 · Client &amp; Site
-              </span>
-              <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                Client &amp; Quotation Details
-              </h2>
-              <p className="mt-1 text-xs text-[#68766a]">
-                Printed directly on the official A4 quotation and bill.
-              </p>
-            </div>
+          <section className="ae-section" hidden={activeStep !== 0}>
+            <SectionHeading icon={UserRound} eyebrow="01 · Client &amp; Site">
+              Client &amp; Quotation Details
+            </SectionHeading>
+            <p className="workspace-note">These details appear on the A4 quotation and bill.</p>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div className="boq-customer-grid">
               <div className="sm:col-span-2">
                 <label className={labelCls}>Client / Agro Farm Name *</label>
                 <input
@@ -582,7 +549,7 @@ export function OrderWizardForm({
                     min={1}
                     max={365}
                     {...form.register("validityDays")}
-                    className={`${inputCls} tabular-nums`}
+                    className={inputCls}
                   />
                 </div>
                 <div>
@@ -598,56 +565,42 @@ export function OrderWizardForm({
           </section>
 
           {/* STEP 2: FIELD & STRUCTURE */}
-          <section
-            className={`rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-6 shadow-sm sm:p-8 space-y-7 ${
-              activeStep === 1 ? "block" : "hidden"
-            }`}
-          >
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e5ebe0] pb-4">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
-                  02 · Structural Geometry
-                </span>
-                <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                  Field Context, Size &amp; Roof Shape
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowLandHelper(!showLandHelper)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f1f5ed] px-3.5 py-1.5 text-xs font-bold text-[#244b32] transition hover:bg-[#e4eddd]"
-              >
-                <MapPin className="h-3.5 w-3.5" />
-                Ropani / Kattha Converter
-              </button>
-            </div>
+          <section className="ae-section" hidden={activeStep !== 1}>
+            <SectionHeading
+              icon={Ruler}
+              eyebrow="02 · Structural Geometry"
+              action={
+                <button
+                  type="button"
+                  onClick={() => setShowLandHelper(!showLandHelper)}
+                  aria-expanded={showLandHelper}
+                  className="ae-button"
+                >
+                  <MapPin size={15} aria-hidden /> Ropani / Kattha Converter
+                </button>
+              }
+            >
+              Field Context, Size &amp; Roof Shape
+            </SectionHeading>
 
             {showLandHelper && (
-              <div className="rounded-2xl border border-[#cbd9c9] bg-[#f1f5ed] p-5 space-y-4">
+              <div className="rounded-[10px] border border-[#cbd9c9] bg-[#f2f8f3] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#153d2b]">
+                  <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#153d2b]">
                     Convert Nepal Land Units to L × W
                   </span>
-                  <div className="flex gap-1.5">
+                  <div className="ae-modes" role="group" aria-label="Land unit">
                     <button
                       type="button"
                       onClick={() => setLandMode("ropani")}
-                      className={`rounded-full px-3 py-1 text-xs font-bold ${
-                        landMode === "ropani"
-                          ? "bg-[#153d2b] text-white"
-                          : "bg-white text-[#506557]"
-                      }`}
+                      aria-pressed={landMode === "ropani"}
                     >
                       Ropani / Aana
                     </button>
                     <button
                       type="button"
                       onClick={() => setLandMode("kattha")}
-                      className={`rounded-full px-3 py-1 text-xs font-bold ${
-                        landMode === "kattha"
-                          ? "bg-[#153d2b] text-white"
-                          : "bg-white text-[#506557]"
-                      }`}
+                      aria-pressed={landMode === "kattha"}
                     >
                       Kattha
                     </button>
@@ -664,7 +617,7 @@ export function OrderWizardForm({
                           step={0.5}
                           value={ropaniVal}
                           onChange={(e) => setRopaniVal(Number(e.target.value))}
-                          className="w-24 rounded-xl border border-[#c4d2c0] bg-white px-3 py-2 text-sm tabular-nums"
+                          className="ae-field boq-short"
                         />
                       </div>
                       <div>
@@ -675,7 +628,7 @@ export function OrderWizardForm({
                           step={0.5}
                           value={aanaVal}
                           onChange={(e) => setAanaVal(Number(e.target.value))}
-                          className="w-24 rounded-xl border border-[#c4d2c0] bg-white px-3 py-2 text-sm tabular-nums"
+                          className="ae-field boq-short"
                         />
                       </div>
                     </>
@@ -688,13 +641,13 @@ export function OrderWizardForm({
                         step={0.25}
                         value={katthaVal}
                         onChange={(e) => setKatthaVal(Number(e.target.value))}
-                        className="w-28 rounded-xl border border-[#c4d2c0] bg-white px-3 py-2 text-sm tabular-nums"
+                        className="ae-field boq-short"
                       />
                     </div>
                   )}
                   <div className="flex-1 text-xs text-[#244b32]">
                     Area:{" "}
-                    <strong className="text-sm font-extrabold">
+                    <strong className="text-sm font-semibold">
                       {convertedLandSqm.toFixed(1)} m²
                     </strong>{" "}
                     ({sqmToSqft(convertedLandSqm).toFixed(0)} ft²)
@@ -702,7 +655,7 @@ export function OrderWizardForm({
                   <button
                     type="button"
                     onClick={applyConvertedLand}
-                    className="rounded-full bg-[#153d2b] px-4 py-2 text-xs font-bold text-white hover:bg-[#287a50]"
+                    className="ae-button ae-primary"
                   >
                     Apply Size
                   </button>
@@ -713,7 +666,7 @@ export function OrderWizardForm({
             {/* Field Type Cards */}
             <div>
               <label className={labelCls}>Field &amp; Site Context</label>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))]">
                 {FIELD_CARDS.map((fc) => {
                   const selected = values.fieldType === fc.type;
                   return (
@@ -721,14 +674,11 @@ export function OrderWizardForm({
                       key={fc.type}
                       type="button"
                       onClick={() => form.setValue("fieldType", fc.type)}
-                      className={`rounded-2xl border p-3.5 text-left transition ${
-                        selected
-                          ? "border-[#153d2b] bg-[#eaf1e6]"
-                          : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                      }`}
+                      aria-pressed={selected}
+                      className="boq-choice"
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-extrabold text-[#153d2b]">
+                        <span className="text-xs font-semibold text-[#153d2b]">
                           {fc.type}
                         </span>
                       </div>
@@ -752,7 +702,7 @@ export function OrderWizardForm({
                   type="number"
                   step="0.5"
                   {...form.register("lengthM")}
-                  className={`${inputCls} font-bold tabular-nums`}
+                  className={inputCls}
                 />
                 {errors.lengthM && (
                   <p className="mt-1 text-xs text-[#991b1b]">{errors.lengthM.message}</p>
@@ -765,7 +715,7 @@ export function OrderWizardForm({
                   type="number"
                   step="0.5"
                   {...form.register("widthM")}
-                  className={`${inputCls} font-bold tabular-nums`}
+                  className={inputCls}
                 />
                 {errors.widthM && (
                   <p className="mt-1 text-xs text-[#991b1b]">{errors.widthM.message}</p>
@@ -778,7 +728,7 @@ export function OrderWizardForm({
                   type="number"
                   step="0.1"
                   {...form.register("gutterHeightM")}
-                  className={`${inputCls} font-bold tabular-nums`}
+                  className={inputCls}
                 />
                 {errors.gutterHeightM && (
                   <p className="mt-1 text-xs text-[#991b1b]">
@@ -793,7 +743,7 @@ export function OrderWizardForm({
                   type="number"
                   step="0.1"
                   {...form.register("ridgeHeightM")}
-                  className={`${inputCls} font-bold tabular-nums`}
+                  className={inputCls}
                 />
                 {errors.ridgeHeightM && (
                   <p className="mt-1 text-xs text-[#991b1b]">
@@ -804,7 +754,7 @@ export function OrderWizardForm({
             </div>
 
             {Number(values.lengthM) > 0 && Number(values.widthM) > 0 && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-[#f1f5ed] px-4 py-3 text-xs text-[#506557]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] bg-[#f2f8f3] px-4 py-3 text-xs text-[#506557]">
                 <span>
                   Footprint{" "}
                   <strong className="text-[#153d2b]">
@@ -859,11 +809,8 @@ export function OrderWizardForm({
                       key={opt.value}
                       type="button"
                       onClick={() => form.setValue("roofShape", opt.value)}
-                      className={`overflow-hidden rounded-2xl border text-left transition ${
-                        selected
-                          ? "border-[#153d2b] bg-[#eaf1e6] ring-2 ring-[#153d2b]/20"
-                          : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                      }`}
+                      aria-pressed={selected}
+                      className="boq-choice boq-roof"
                     >
                       <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#dce4d8]">
                         <img
@@ -878,7 +825,7 @@ export function OrderWizardForm({
                         )}
                       </div>
                       <div className="p-4">
-                        <span className="block text-base font-extrabold text-[#153d2b]">
+                        <span className="block text-base font-semibold text-[#153d2b]">
                           {opt.title}
                         </span>
                         <p className="mt-1 text-sm leading-5 text-[#526356]">{opt.desc}</p>
@@ -891,22 +838,22 @@ export function OrderWizardForm({
 
             {/* Pillar / Bay Spacing Rule (<= 3.0m) */}
             <div
-              className={`rounded-2xl border p-5 space-y-4 ${
+              className={`rounded-[10px] border p-5 space-y-4 ${
                 spacingExceeded || errors.columnSpacingM
                   ? "border-[#f2c6be] bg-[#fdf2f0]"
-                  : "border-[#d2dccf] bg-[#f1f5ed]"
+                  : "border-[#d2dccf] bg-[#f2f8f3]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-extrabold text-[#153d2b]">
+                  <p className="text-xs font-semibold text-[#153d2b]">
                     Pillar / Bay Spacing Rule (Max 3.0m) *
                   </p>
                   <p className="mt-0.5 text-xs text-[#617263]">
                     Use 2.0m or 2.5m for exposed ridges; never exceeds 3.0m.
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="ae-modes" role="group" aria-label="Pillar spacing">
                   {[2.0, 2.5, 3.0].map((preset) => (
                     <button
                       key={preset}
@@ -916,11 +863,7 @@ export function OrderWizardForm({
                           shouldValidate: true,
                         })
                       }
-                      className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                        Number(values.columnSpacingM) === preset
-                          ? "bg-[#153d2b] text-white"
-                          : "bg-white text-[#506557] border border-[#dce4d8]"
-                      }`}
+                      aria-pressed={Number(values.columnSpacingM) === preset}
                     >
                       {preset.toFixed(1)}m
                     </button>
@@ -954,7 +897,7 @@ export function OrderWizardForm({
                   <label className={labelCls}>Max Single-Span Width (m)</label>
                   <select
                     {...form.register("maxSpanWidthM", { valueAsNumber: true })}
-                    className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3.5 py-2.5 text-sm text-[#153d2b]"
+                    className={inputCls}
                   >
                     <option value={6}>6.0m per span</option>
                     <option value={8}>8.0m per span (Standard)</option>
@@ -984,19 +927,10 @@ export function OrderWizardForm({
           </section>
 
           {/* STEP 3: MATERIALS & DRIP */}
-          <section
-            className={`rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-6 shadow-sm sm:p-8 space-y-7 ${
-              activeStep === 2 ? "block" : "hidden"
-            }`}
-          >
-            <div className="border-b border-[#e5ebe0] pb-4">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
-                03 · Specifications
-              </span>
-              <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                Pipes, Cladding &amp; Drip Irrigation
-              </h2>
-            </div>
+          <section className="ae-section" hidden={activeStep !== 2}>
+            <SectionHeading icon={Layers} eyebrow="03 · Specifications">
+              Pipes, Cladding &amp; Drip Irrigation
+            </SectionHeading>
 
             {/* GI vs MS Pipe Toggle */}
             <div>
@@ -1009,14 +943,11 @@ export function OrderWizardForm({
                       key={mat}
                       type="button"
                       onClick={() => handleMaterialTypeSwitch(mat)}
-                      className={`rounded-2xl border p-4 text-left transition ${
-                        selected
-                          ? "border-[#153d2b] bg-[#eaf1e6]"
-                          : "border-[#e0e7dc] bg-[#fcfbf7] hover:border-[#b6cdb6]"
-                      }`}
+                      aria-pressed={selected}
+                      className="boq-choice"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-extrabold text-[#153d2b]">
+                        <span className="text-sm font-semibold text-[#153d2b]">
                           {mat}
                         </span>
                         {selected && <Check className="h-4 w-4 text-[#287a50]" />}
@@ -1059,7 +990,7 @@ export function OrderWizardForm({
 
             {/* Cladding */}
             <div className="border-t border-[#e5ebe0] pt-6 space-y-4">
-              <h3 className="text-sm font-extrabold text-[#153d2b]">
+              <h3 className="text-sm font-semibold text-[#153d2b]">
                 Roof UV Polymer &amp; Sidewall Mesh (जाली)
               </h3>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1091,7 +1022,7 @@ export function OrderWizardForm({
                     type="number"
                     step="0.1"
                     {...form.register("sidewallVentHeightM")}
-                    className={`${inputCls} tabular-nums`}
+                    className={inputCls}
                   />
                   {errors.sidewallVentHeightM && (
                     <p className="mt-1 text-xs text-[#991b1b]">
@@ -1106,17 +1037,17 @@ export function OrderWizardForm({
                     type="number"
                     step="0.1"
                     {...form.register("apronHeightM")}
-                    className={`${inputCls} tabular-nums`}
+                    className={inputCls}
                   />
                 </div>
               </div>
             </div>
 
             {/* Drip Irrigation */}
-            <div className="rounded-2xl border border-[#dce4d8] bg-[#f1f5ed] p-5 space-y-4">
+            <div className="rounded-[10px] border border-[#dce4d8] bg-[#f2f8f3] p-5 space-y-4">
               <label className="flex items-center justify-between cursor-pointer">
                 <div>
-                  <span className="block text-sm font-extrabold text-[#153d2b]">
+                  <span className="block text-sm font-semibold text-[#153d2b]">
                     Include Drip Irrigation &amp; Fertigation
                   </span>
                   <span className="text-xs text-[#617263]">
@@ -1139,19 +1070,19 @@ export function OrderWizardForm({
                         type="number"
                         step="0.1"
                         {...form.register("bedSpacingM")}
-                        className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3 py-2 text-sm tabular-nums"
+                        className={inputCls}
                       />
                       <button
                         type="button"
                         onClick={() => form.setValue("bedSpacingM", 1.2)}
-                        className="rounded-xl border border-[#cbd9c9] bg-white px-2.5 text-xs font-bold text-[#244b32]"
+                        className="ae-button"
                       >
                         1.2m
                       </button>
                       <button
                         type="button"
                         onClick={() => form.setValue("bedSpacingM", 1.5)}
-                        className="rounded-xl border border-[#cbd9c9] bg-white px-2.5 text-xs font-bold text-[#244b32]"
+                        className="ae-button"
                       >
                         1.5m
                       </button>
@@ -1162,7 +1093,7 @@ export function OrderWizardForm({
                     <label className={labelCls}>Drip Lines per Bed</label>
                     <select
                       {...form.register("dripLinesPerBed", { valueAsNumber: true })}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3 py-2 text-sm"
+                      className={inputCls}
                     >
                       <option value={1}>1 Line / Bed</option>
                       <option value={2}>2 Lines / Bed (Standard)</option>
@@ -1174,7 +1105,7 @@ export function OrderWizardForm({
                     <label className={labelCls}>16mm Lateral Spec</label>
                     <select
                       {...form.register("dripLateralId")}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3 py-2 text-sm"
+                      className={inputCls}
                     >
                       {lateralOptions.map((d) => (
                         <option key={d.id} value={d.id}>
@@ -1190,7 +1121,7 @@ export function OrderWizardForm({
                       type="number"
                       step="1"
                       {...form.register("mainlineDistanceM")}
-                      className="w-full rounded-xl border border-[#cbd9c9] bg-white px-3 py-2 text-sm tabular-nums"
+                      className={inputCls}
                     />
                   </div>
 
@@ -1221,19 +1152,10 @@ export function OrderWizardForm({
           </section>
 
           {/* STEP 4: COMMERCIAL, LOGISTICS & VAT */}
-          <section
-            className={`rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-6 shadow-sm sm:p-8 space-y-6 ${
-              activeStep === 3 ? "block" : "hidden"
-            }`}
-          >
-            <div className="border-b border-[#e5ebe0] pb-4">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
-                04 · Commercial Terms
-              </span>
-              <h2 className="mt-1 text-xl font-extrabold text-[#153d2b]">
-                Labor, Delivery, Discount &amp; Nepal VAT
-              </h2>
-            </div>
+          <section className="ae-section" hidden={activeStep !== 3}>
+            <SectionHeading icon={ReceiptText} eyebrow="04 · Commercial Terms">
+              Labor, Delivery, Discount &amp; Nepal VAT
+            </SectionHeading>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -1251,12 +1173,12 @@ export function OrderWizardForm({
                   type="number"
                   step="any"
                   {...form.register("laborRateNPR")}
-                  className={`${inputCls} tabular-nums`}
+                  className={inputCls}
                 />
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 space-y-3">
+            <div className="rounded-[10px] border border-[#dce4d8] bg-[#f8faf7] p-4 space-y-3">
               <label className="flex items-center justify-between cursor-pointer">
                 <span className="text-sm font-bold text-[#153d2b]">
                   Include Site Transportation &amp; Unloading
@@ -1273,7 +1195,7 @@ export function OrderWizardForm({
                     <label className={labelCls}>Mode</label>
                     <select
                       {...form.register("transportMode")}
-                      className="w-full rounded-xl border border-[#d2dccf] bg-white px-3 py-2 text-sm"
+                      className={inputCls}
                     >
                       <option value="FLAT">Flat NPR</option>
                       <option value="PER_KM">Distance (km)</option>
@@ -1292,14 +1214,14 @@ export function OrderWizardForm({
                       type="number"
                       step="any"
                       {...form.register("transportValue")}
-                      className="w-full rounded-xl border border-[#d2dccf] bg-white px-3 py-2 text-sm tabular-nums"
+                      className={inputCls}
                     />
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="rounded-2xl border border-[#dce4d8] bg-[#f8f7f1] p-4 space-y-3">
+            <div className="rounded-[10px] border border-[#dce4d8] bg-[#f8faf7] p-4 space-y-3">
               <label className="flex items-center justify-between cursor-pointer">
                 <span className="text-sm font-bold text-[#153d2b]">
                   Include Transit &amp; Erection Insurance
@@ -1316,7 +1238,7 @@ export function OrderWizardForm({
                     <label className={labelCls}>Mode</label>
                     <select
                       {...form.register("insuranceMode")}
-                      className="w-full rounded-xl border border-[#d2dccf] bg-white px-3 py-2 text-sm"
+                      className={inputCls}
                     >
                       <option value="PERCENT">% of Subtotal</option>
                       <option value="FLAT">Flat NPR</option>
@@ -1332,7 +1254,7 @@ export function OrderWizardForm({
                       type="number"
                       step="0.1"
                       {...form.register("insuranceValue")}
-                      className="w-full rounded-xl border border-[#d2dccf] bg-white px-3 py-2 text-sm tabular-nums"
+                      className={inputCls}
                     />
                   </div>
                 </div>
@@ -1353,12 +1275,12 @@ export function OrderWizardForm({
                   type="number"
                   step="any"
                   {...form.register("discountValue")}
-                  className={`${inputCls} tabular-nums`}
+                  className={inputCls}
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#cbd9c9] bg-[#eaf1e6] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-[#cbd9c9] bg-[#eaf1e6] p-4">
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1366,7 +1288,7 @@ export function OrderWizardForm({
                   className="h-5 w-5 rounded accent-[#153d2b]"
                 />
                 <div>
-                  <span className="block text-sm font-extrabold text-[#153d2b]">
+                  <span className="block text-sm font-semibold text-[#153d2b]">
                     Apply Nepal VAT (13%)
                   </span>
                   <span className="text-xs text-[#506557]">
@@ -1380,7 +1302,7 @@ export function OrderWizardForm({
                   type="number"
                   step="0.5"
                   {...form.register("vatRatePercent")}
-                  className="w-20 rounded-xl border border-[#cbd9c9] bg-white px-2.5 py-1.5 text-sm font-bold tabular-nums"
+                  className="ae-field boq-short"
                 />
               </div>
             </div>
@@ -1397,25 +1319,25 @@ export function OrderWizardForm({
           </section>
 
           {/* Wizard Navigation Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[1.5rem] border border-[#e0e7dc] bg-white/85 px-5 py-4 shadow-sm">
+          <div className="boq-actions">
             <button
               type="button"
               onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
               disabled={activeStep === 0}
-              className="inline-flex items-center gap-2 rounded-full border border-[#cbd9c9] px-5 py-2.5 text-sm font-bold text-[#506557] transition hover:bg-[#f6f4ec] disabled:opacity-35"
+              className="ae-button"
             >
               <ArrowLeft className="h-4 w-4" />
               Previous
             </button>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="workspace-actions">
               {activeStep < STEPS.length - 1 && (
                 <button
                   type="button"
                   onClick={() =>
                     setActiveStep((s) => Math.min(STEPS.length - 1, s + 1))
                   }
-                  className="inline-flex items-center gap-2 rounded-full border border-[#153d2b] bg-white px-5 py-2.5 text-sm font-bold text-[#153d2b] transition hover:bg-[#eaf1e6]"
+                  className="ae-button"
                 >
                   Continue
                   <ArrowRight className="h-4 w-4" />
@@ -1425,7 +1347,7 @@ export function OrderWizardForm({
               <button
                 type="submit"
                 disabled={submitting || spacingExceeded}
-                className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-[#153d2b]/10 transition hover:-translate-y-0.5 hover:bg-[#287a50] disabled:opacity-50"
+                className="ae-button ae-primary"
               >
                 <Save className="h-4 w-4" />
                 {submitting
@@ -1438,22 +1360,21 @@ export function OrderWizardForm({
           </div>
         </form>
 
-        {/* RIGHT COLUMN: Sticky Blueprint + Solid Forest Estimate Ledger */}
-        <aside className="lg:col-span-5 lg:sticky lg:top-[96px] space-y-6">
+        <aside className="boq-review">
           {/* Live Parametric Blueprint */}
-          <div className="rounded-[1.75rem] border border-[#e0e7dc] bg-white/85 p-5 shadow-sm space-y-4">
+          <div className="workspace-panel boq-preview">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#6c8b6c]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#607468]">
                   Live Structural Preview
                 </p>
-                <h3 className="text-sm font-extrabold text-[#153d2b]">
+                <h3 className="text-sm font-semibold text-[#153d2b]">
                   {values.roofShape === "V" ? "V-Shape Gable" : "Curved Arch"} ·{" "}
                   {values.pipeMaterialType}
                 </h3>
               </div>
               {liveCalc.result && (
-                <span className="rounded-full bg-[#e4eddd] px-3 py-1 text-xs font-bold text-[#153d2b]">
+                <span className="rounded-md bg-[#e7f6ec] px-3 py-1 text-xs font-semibold text-[#14532d]">
                   {liveCalc.result.geometry.areaSqm} m²
                 </span>
               )}
@@ -1471,7 +1392,7 @@ export function OrderWizardForm({
                 mode="compact"
               />
             ) : (
-              <div className="flex h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-[#e5b9b2] bg-[#fdf2f0] p-5 text-center">
+              <div className="flex h-48 flex-col items-center justify-center rounded-[10px] border border-dashed border-[#e5b9b2] bg-[#fdf2f0] p-5 text-center">
                 <AlertTriangle className="h-6 w-6 text-[#991b1b] mb-2" />
                 <p className="text-xs font-semibold text-[#991b1b]">
                   {spacingExceeded
@@ -1482,75 +1403,71 @@ export function OrderWizardForm({
             )}
           </div>
 
-          {/* Solid Forest Estimate Ledger (inspired by AAGAMI's dark-green #approach block) */}
-          <div className="rounded-[1.75rem] bg-[#153d2b] p-6 text-white shadow-xl shadow-[#153d2b]/10 space-y-5">
-            <div className="flex items-baseline justify-between border-b border-white/15 pb-3.5">
-              <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#a9cba5]">
-                  Live Cost Ledger
-                </p>
-                <h3 className="mt-1 text-base font-extrabold text-white">
-                  Estimated Breakdown (NPR)
-                </h3>
-              </div>
-              {liveCalc.result && (
-                <span className="text-xs font-semibold text-[#d7edc9] tabular-nums">
-                  {liveCalc.result.summary.totalStandardPipesPcs} pipes ·{" "}
-                  {liveCalc.result.summary.totalSteelWeightKg} kg
-                </span>
-              )}
-            </div>
-
+          <div className="workspace-panel boq-ledger">
             {liveCalc.result ? (
               <>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between text-[#c2d2c3]">
+                <div className="boq-total">
+                  <div>
+                    <h3>Grand Total</h3>
+                    <strong>{formatNPR(liveCalc.result.summary.grandTotalNPR, { decimals: 2 })}</strong>
+                  </div>
+                  <div>
+                    <span>{formatNPR(liveCalc.result.summary.costPerSqmNPR, { decimals: 0 })}/m²</span>
+                    <span>{formatNPR(liveCalc.result.summary.costPerSqftNPR, { decimals: 0 })}/ft²</span>
+                  </div>
+                </div>
+                <div className="boq-breakdown">
+                  <h3>Estimated Breakdown (NPR)</h3>
+                  <span>{liveCalc.result.summary.totalStandardPipesPcs} pipes · {liveCalc.result.summary.totalSteelWeightKg} kg</span>
+                </div>
+                <div className="boq-lines">
+                  <div>
                     <span>01 · Structure BOQ</span>
-                    <span className="font-bold text-white tabular-nums">
+                    <span>
                       {formatNPR(liveCalc.result.summary.structureSubtotalNPR, {
                         decimals: 0,
                       })}
                     </span>
                   </div>
-                  <div className="flex justify-between text-[#c2d2c3]">
+                  <div>
                     <span>02 · Covering &amp; Accessories</span>
-                    <span className="font-bold text-white tabular-nums">
+                    <span>
                       {formatNPR(liveCalc.result.summary.coveringSubtotalNPR, {
                         decimals: 0,
                       })}
                     </span>
                   </div>
-                  <div className="flex justify-between text-[#c2d2c3]">
+                  <div>
                     <span>
                       03 · Drip Irrigation{" "}
                       {values.includeDrip
                         ? `(${liveCalc.result.geometry.numDripBeds} beds)`
                         : "(Off)"}
                     </span>
-                    <span className="font-bold text-white tabular-nums">
+                    <span>
                       {formatNPR(liveCalc.result.summary.dripSubtotalNPR, {
                         decimals: 0,
                       })}
                     </span>
                   </div>
-                  <div className="flex justify-between text-[#c2d2c3]">
+                  <div>
                     <span>04 · Labor &amp; Installation</span>
-                    <span className="font-bold text-white tabular-nums">
+                    <span>
                       {formatNPR(liveCalc.result.summary.laborCostNPR, {
                         decimals: 0,
                       })}
                     </span>
                   </div>
-                  <div className="flex justify-between text-[#c2d2c3]">
+                  <div>
                     <span>05 · Transport &amp; Insurance</span>
-                    <span className="font-bold text-white tabular-nums">
+                    <span>
                       {formatNPR(liveCalc.result.summary.logisticsSubtotalNPR, {
                         decimals: 0,
                       })}
                     </span>
                   </div>
 
-                  <div className="border-t border-white/15 pt-2.5 flex justify-between font-semibold text-white">
+                  <div className="font-semibold">
                     <span>Sub-Total</span>
                     <span className="tabular-nums">
                       {formatNPR(liveCalc.result.summary.subTotalNPR, { decimals: 2 })}
@@ -1558,7 +1475,7 @@ export function OrderWizardForm({
                   </div>
 
                   {liveCalc.result.summary.discountAmountNPR > 0 && (
-                    <div className="flex justify-between text-[#f3d99a]">
+                    <div className="text-[#157440]">
                       <span>Discount</span>
                       <span className="tabular-nums">
                         -
@@ -1569,7 +1486,7 @@ export function OrderWizardForm({
                     </div>
                   )}
 
-                  <div className="flex justify-between text-[#c2d2c3]">
+                  <div>
                     <span>
                       VAT (
                       {liveCalc.result.summary.vatEnabled
@@ -1583,44 +1500,16 @@ export function OrderWizardForm({
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#d7edc9] p-4 text-[#153d2b]">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-extrabold uppercase tracking-[0.16em]">
-                      Grand Total
-                    </span>
-                    <span className="text-2xl font-extrabold tracking-tight tabular-nums">
-                      {formatNPR(liveCalc.result.summary.grandTotalNPR, {
-                        decimals: 2,
-                      })}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-[#28563a]">
-                    <span>
-                      {formatNPR(liveCalc.result.summary.costPerSqmNPR, {
-                        decimals: 0,
-                      })}
-                      /m²
-                    </span>
-                    <span>
-                      {formatNPR(liveCalc.result.summary.costPerSqftNPR, {
-                        decimals: 0,
-                      })}
-                      /ft²
-                    </span>
-                  </div>
-                  <p className="mt-2.5 border-t border-[#153d2b]/15 pt-2 text-[11px] leading-5 text-[#244b32]">
-                    {liveCalc.result.summary.amountInWords}
-                  </p>
-                </div>
+                <p className="boq-words">{liveCalc.result.summary.amountInWords}</p>
               </>
             ) : (
-              <p className="text-xs text-[#c2d2c3]">
+              <p className="boq-words">
                 Adjust dimensions to view live NPR cost summary.
               </p>
             )}
           </div>
         </aside>
       </div>
-    </div>
+    </main>
   );
 }
