@@ -159,7 +159,83 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   dxf.pair(0, "SECTION");
   dxf.pair(2, "ENTITIES");
 
-  void plan;
+  const txtH = Math.max(0.28, Math.min(0.6, Math.max(input.lengthM, input.widthM) * 0.018));
+  const bubbleR = txtH * 1.15;
+  const bayL = input.lengthM / Math.max(1, input.numBaysLength);
+  const spanW = input.widthM / Math.max(1, input.numSpansWidth);
+  const halfPit = input.pitSizeM / 2;
+  const halfPier = input.pierSizeM / 2;
+
+  // =========================================================================
+  // 1. FLOOR PLAN & FOUNDATION GRID (Origin 0,0 -> X=lengthM, Y=widthM)
+  // =========================================================================
+  dxf.text("TITLEBLOCK", 0, input.widthM + bubbleR * 3.8, txtH * 1.4,
+    `FOUNDATION, STRUCTURAL GRID & DRIP PLAN (${input.lengthM}m x ${input.widthM}m)`);
+
+  // Footprint outline
+  dxf.rect("STEEL_MAIN", 0, 0, input.lengthM, input.widthM);
+
+  // Length grid lines (1..N along X)
+  for (const la of plan.lengthAxes) {
+    dxf.line("GRID", la.zM, -bubbleR * 2, la.zM, input.widthM + bubbleR * 1.2);
+    dxf.circle("GRID", la.zM, input.widthM + bubbleR * 2.2, bubbleR);
+    dxf.text("GRID", la.zM - txtH * 0.3, input.widthM + bubbleR * 1.85, txtH * 0.85, la.label);
+  }
+
+  // Width grid lines (A..M along Y)
+  for (const wa of plan.widthAxes) {
+    dxf.line("GRID", -bubbleR * 1.8, wa.xM, input.lengthM + bubbleR * 1.2, wa.xM);
+    dxf.circle("GRID", -bubbleR * 2.9, wa.xM, bubbleR);
+    dxf.text("GRID", -bubbleR * 3.15, wa.xM - txtH * 0.3, txtH * 0.85, wa.label);
+  }
+
+  // Columns, M15 piers & excavation pits
+  for (const col of plan.columns) {
+    dxf.rect("FOUNDATION", col.zM - halfPit, col.xM - halfPit, input.pitSizeM, input.pitSizeM);
+    dxf.rect("STEEL_MAIN", col.zM - halfPier, col.xM - halfPier, input.pierSizeM, input.pierSizeM);
+    dxf.circle("STEEL_MAIN", col.zM, col.xM, 0.05);
+  }
+
+  // Raised beds & drip lines
+  if (input.includeDrip && plan.beds.length > 0) {
+    dxf.line("IRRIGATION", 0.35, 0.2, 0.35, input.widthM - 0.2); // submain header
+    for (const bed of plan.beds) {
+      dxf.rect("IRRIGATION", bed.zStartM, bed.xStartM, bed.zEndM - bed.zStartM, bed.xEndM - bed.xStartM);
+      for (const dy of bed.dripXsM) {
+        dxf.line("IRRIGATION", bed.zStartM, dy, bed.zEndM, dy);
+      }
+    }
+  }
+
+  // Collision-free entry door on front wall (x = lengthM) centered in a span
+  const dY1 = plan.doorCenterXM - plan.doorWidthM / 2;
+  const dY2 = plan.doorCenterXM + plan.doorWidthM / 2;
+  dxf.rect("STEEL_SEC", input.lengthM - 0.08, dY1, 0.16, plan.doorWidthM);
+  dxf.line("STEEL_SEC", input.lengthM, dY1, input.lengthM + plan.doorWidthM * 0.5, dY1);
+  dxf.line("STEEL_SEC", input.lengthM, dY2, input.lengthM + plan.doorWidthM * 0.5, dY2);
+  dxf.text("DIMS", input.lengthM + 0.3, plan.doorCenterXM - txtH * 0.25, txtH * 0.8,
+    `DOOR ${fmt(plan.doorWidthM)}m`);
+
+  // Section cut markers A-A and B-B
+  dxf.line("DIMS", input.lengthM * 0.5, -1.2, input.lengthM * 0.5, input.widthM + 1.2);
+  dxf.text("DIMS", input.lengthM * 0.5 + 0.2, input.widthM + 0.9, txtH * 0.8, "A-A");
+  dxf.line("DIMS", -1.2, input.widthM * 0.5, input.lengthM + 1.2, input.widthM * 0.5);
+  dxf.text("DIMS", input.lengthM + 0.6, input.widthM * 0.5 + 0.2, txtH * 0.8, "B-B");
+
+  // North arrow
+  const nX = input.lengthM + 2.8;
+  const nY = input.widthM - 1.2;
+  dxf.line("DETAILS", nX, nY, nX, nY + 1.8);
+  dxf.line("DETAILS", nX, nY + 1.8, nX - 0.35, nY + 1.1);
+  dxf.line("DETAILS", nX, nY + 1.8, nX + 0.35, nY + 1.1);
+  dxf.text("DETAILS", nX - txtH * 0.3, nY + 2.1, txtH, "N");
+
+  // Plan Dimensions
+  dxf.dimLinearH(0, input.lengthM, 0, -bubbleR * 3.4, `LENGTH = ${fmt(input.lengthM)}m`, txtH);
+  dxf.dimLinearV(0, input.widthM, input.lengthM, input.lengthM + bubbleR * 3.6, `WIDTH = ${fmt(input.widthM)}m`, txtH);
+
+  void bayL;
+  void spanW;
   void computeExactRoofPoints;
 
   dxf.pair(0, "ENDSEC");
