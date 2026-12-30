@@ -234,9 +234,66 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   dxf.dimLinearH(0, input.lengthM, 0, -bubbleR * 3.4, `LENGTH = ${fmt(input.lengthM)}m`, txtH);
   dxf.dimLinearV(0, input.widthM, input.lengthM, input.lengthM + bubbleR * 3.6, `WIDTH = ${fmt(input.widthM)}m`, txtH);
 
+  // =========================================================================
+  // 2. FRONT CROSS-SECTION A-A (Above Plan)
+  // =========================================================================
+  const secY = input.widthM + Math.max(8, bubbleR * 9);
+  dxf.text("TITLEBLOCK", 0, secY + input.ridgeHeightM + txtH * 3.6, txtH * 1.4,
+    `SECTION A-A: FRONT CROSS-SECTION (${input.roofShape === "V" ? "V-SHAPE GABLE" : "CURVED ARCH"})`);
+
+  // Ground line
+  dxf.line("DETAILS", -1.5, secY, input.widthM + 1.5, secY);
+
+  // Columns, piers, pits, valley gutters
+  for (let s = 0; s <= input.numSpansWidth; s++) {
+    const cx = s * spanW;
+    dxf.rect("FOUNDATION", cx - halfPit, secY - input.foundationDepthM, input.pitSizeM, input.foundationDepthM);
+    dxf.rect("STEEL_MAIN", cx - halfPier, secY - input.foundationDepthM, input.pierSizeM, input.foundationDepthM + 0.1);
+    dxf.line("STEEL_MAIN", cx, secY - input.foundationDepthM + 0.1, cx, secY + input.gutterHeightM);
+    if (s > 0 && s < input.numSpansWidth) {
+      // Multi-span valley gutter
+      dxf.rect("CLADDING", cx - 0.15, secY + input.gutterHeightM - 0.08, 0.3, 0.12);
+    }
+    dxf.circle("GRID", cx, secY + input.ridgeHeightM + bubbleR * 1.8, bubbleR);
+    dxf.text("GRID", cx - txtH * 0.25, secY + input.ridgeHeightM + bubbleR * 1.5, txtH * 0.85,
+      plan.widthAxes[s].label);
+  }
+
+  // Exact roof spans, tie chords, king posts & web struts
+  for (let s = 0; s < input.numSpansWidth; s++) {
+    const centerX = (s + 0.5) * spanW;
+    const pts = computeExactRoofPoints(spanW, input.gutterHeightM, input.ridgeHeightM, input.roofShape, 24);
+    for (let i = 1; i < pts.length; i++) {
+      dxf.line(
+        "STEEL_MAIN",
+        centerX + pts[i - 1][0],
+        secY + pts[i - 1][1],
+        centerX + pts[i][0],
+        secY + pts[i][1]
+      );
+      dxf.line(
+        "CLADDING",
+        centerX + pts[i - 1][0],
+        secY + pts[i - 1][1] + 0.06,
+        centerX + pts[i][0],
+        secY + pts[i][1] + 0.06
+      );
+    }
+    // Bottom tie chord & king post
+    dxf.line("STEEL_SEC", s * spanW, secY + input.gutterHeightM, (s + 1) * spanW, secY + input.gutterHeightM);
+    dxf.line("STEEL_SEC", centerX, secY + input.gutterHeightM, centerX, secY + input.ridgeHeightM);
+    if (input.roofShape === "V") {
+      dxf.line("STEEL_SEC", centerX, secY + input.gutterHeightM, centerX - spanW / 4, secY + (input.gutterHeightM + input.ridgeHeightM) / 2);
+      dxf.line("STEEL_SEC", centerX, secY + input.gutterHeightM, centerX + spanW / 4, secY + (input.gutterHeightM + input.ridgeHeightM) / 2);
+    }
+  }
+
+  // Section dimensions
+  dxf.dimLinearH(0, input.widthM, secY - input.foundationDepthM, secY - input.foundationDepthM - txtH * 3.5, `W = ${fmt(input.widthM)}m`, txtH);
+  dxf.dimLinearV(secY, secY + input.gutterHeightM, 0, -txtH * 4.5, `G=${fmt(input.gutterHeightM)}m`, txtH);
+  dxf.dimLinearV(secY, secY + input.ridgeHeightM, input.widthM, input.widthM + txtH * 2.5, `R=${fmt(input.ridgeHeightM)}m`, txtH);
+
   void bayL;
-  void spanW;
-  void computeExactRoofPoints;
 
   dxf.pair(0, "ENDSEC");
   dxf.pair(0, "EOF");
