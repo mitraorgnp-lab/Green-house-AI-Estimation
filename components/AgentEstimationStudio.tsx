@@ -407,7 +407,7 @@ export function AgentEstimationStudio({
             <FileText size={16} /> Paper Bill
           </button>
           <button type="button" onClick={() => setViewMode("eng-estimate")} aria-pressed={viewMode === "eng-estimate"}>
-            <ClipboardList size={16} /> 3-Page Eng. Estimate
+            <ClipboardList size={16} /> Eng. Package (5p)
           </button>
         </div>
         <div className="ae-tools">
@@ -1762,6 +1762,7 @@ export function AgentEstimationStudio({
           customerName={customerName}
           customerPan={customerPan}
           customerPhone={customerPhone}
+          district={location}
           location={displayLocation}
           lengthM={lengthM}
           widthM={widthM}

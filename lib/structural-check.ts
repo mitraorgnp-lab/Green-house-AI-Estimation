@@ -1,0 +1,522 @@
+/**
+ * Preliminary Structural Design Basis & Load Check Engine (SI Units)
+ *
+ * Implements transparent, auditable preliminary checks referencing:
+ * - IS 875 (Part 1: Dead Loads, Part 2: Imposed/Crop Loads, Part 3: Wind Loads)
+ * - NBC 104 / NBC 105 (Nepal wind & seismic design context)
+ * - IS 800:2007 (Limit state design of steel — hollow circular sections)
+ * - IS 1161 (Steel tubes for structural purposes, default YSt-210)
+ * - IS 456:2000 (Plain Cement Concrete M15 footings & bearing)
+ *
+ * IMPORTANT: These are PRELIMINARY calculations for review by a qualified
+ * NEC-registered Civil/Structural Engineer. They do NOT constitute certified
+ * structural design or municipal/DoA approval without site-specific verification.
+ */
+
+export interface TubeSectionProps {
+  name: string;
+  odMm: number;
+  thicknessMm: number;
+  innerDiameterMm: number;
+  areaMm2: number;
+  momentOfInertiaMm4: number;
+  elasticModulusMm3: number;
+  plasticModulusMm3: number;
+  radiusOfGyrationMm: number;
+  dtRatio: number;
+  sectionClass:
+    | "Plastic (Class 1)"
+    | "Compact (Class 2)"
+    | "Semi-Compact (Class 3)"
+    | "Slender (Class 4)";
+}
+
+export interface StructuralCheckInput {
+  // Geometry
+  lengthM: number;
+  widthM: number;
+  gutterHeightM: number;
+  ridgeHeightM: number;
+  roofShape: "V" | "Curve";
+  effectiveBaySpacingM: number;
+  numSpansWidth: number;
+  spanWidthM: number;
+  roofSpanSurfaceLengthM: number;
+  purlinLinesPerSpan?: number;
+  foundationDepthM: number;
+  pierSizeM?: number;
+  pitSizeM?: number;
+  totalSteelWeightKg?: number;
+
+  // Sections
+  columnPipe: { name: string; odMm: number; thicknessMm: number };
+  trussPipe: { name: string; odMm: number; thicknessMm: number };
+  purlinPipe: { name: string; odMm: number; thicknessMm: number };
+  pipeMaterialType: string;
+
+  // Site / Load Basis (overridable by engineer)
+  district: string;
+  fieldType?: string;
+  hasSidewallCladding: boolean;
+  basicWindSpeedMs?: number;
+  riskFactorK1?: number;
+  terrainCategory?: 1 | 2 | 3;
+  topographyK3?: number;
+  cropLiveLoadKpa?: number;
+  soilBearingKpa?: number;
+  steelFyMpa?: number;
+}
+
+export interface StructuralCheckItem {
+  id: string;
+  code: string;
+  title: string;
+  standardRef: string;
+  formula: string;
+  demandLabel: string;
+  capacityLabel: string;
+  ratio: number;
+  ratioKind: "D/C" | "FS";
+  limitLabel: string;
+  status: "PASS" | "REVIEW_REQUIRED";
+  recommendation?: string;
+}
+
+export interface StructuralCheckReport {
+  basis: {
+    district: string;
+    fieldType: string;
+    pipeMaterialType: string;
+    steelFyMpa: number;
+    youngsModulusMpa: number;
+    basicWindSpeedMs: number;
+    riskFactorK1: number;
+    terrainCategory: 1 | 2 | 3;
+    terrainFactorK2: number;
+    topographyK3: number;
+    designWindSpeedMs: number;
+    designWindPressureKpa: number;
+    soilBearingKpa: number;
+    pierSizeM: number;
+    pitSizeM: number;
+    foundationDepthM: number;
+    hasSidewallCladding: boolean;
+  };
+  sections: {
+    column: TubeSectionProps;
+    truss: TubeSectionProps;
+    purlin: TubeSectionProps;
+  };
+  loads: {
+    deadLoadKpa: number;
+    cropLiveLoadKpa: number;
+    windRoofPressureKpa: number;
+    windRoofUpliftKpa: number;
+    windWallPressureKpa: number;
+    tributaryAreaM2: number;
+  };
+  checks: StructuralCheckItem[];
+  passedCount: number;
+  reviewCount: number;
+  overallStatus: "PRELIMINARY_PASS" | "REVIEW_REQUIRED";
+  disclaimers: string[];
+}
+
+const HIGH_WIND_DISTRICTS = new Set([
+  "Mustang",
+  "Manang",
+  "Jumla",
+  "Humla",
+  "Dolpa",
+  "Mugu",
+  "Solukhumbu",
+  "Rasuwa",
+  "Taplejung",
+  "Sankhuwasabha",
+]);
+
+function r2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function r3(n: number): number {
+  return Math.round(n * 1000) / 1000;
+}
+
+/**
+ * Default district basic wind speed (Vb) in m/s per NBC 104 / IS 875 Zone IV
+ * baseline, elevated for exposed high-altitude Himalayan valley/ridge districts.
+ */
+export function getDefaultDistrictWindSpeedMs(district: string): number {
+  const normalized = (district || "").trim();
+  return HIGH_WIND_DISTRICTS.has(normalized) ? 50 : 47;
+}
+
+/**
+ * Exact section properties for a Circular Hollow Section (CHS) per IS 1161 / IS 800:2007 Table 2.
+ */
+export function computeChsSectionProps(
+  odMm: number,
+  thicknessMm: number,
+  fyMpa = 210,
+  name = "CHS Tube"
+): TubeSectionProps {
+  const D = Math.max(10, Number(odMm) || 48.3);
+  const t = Math.max(0.5, Math.min(D * 0.45, Number(thicknessMm) || 2.0));
+  const d = D - 2 * t;
+  const areaMm2 = (Math.PI / 4) * (D * D - d * d);
+  const momentOfInertiaMm4 = (Math.PI / 64) * (D ** 4 - d ** 4);
+  const elasticModulusMm3 = (2 * momentOfInertiaMm4) / D;
+  const plasticModulusMm3 = (D ** 3 - d ** 3) / 6;
+  const radiusOfGyrationMm = Math.sqrt(momentOfInertiaMm4 / areaMm2);
+  const dtRatio = D / t;
+  const epsilon = Math.sqrt(250 / Math.max(100, fyMpa));
+  const eps2 = epsilon * epsilon;
+
+  let sectionClass: TubeSectionProps["sectionClass"];
+  if (dtRatio <= 50 * eps2) {
+    sectionClass = "Plastic (Class 1)";
+  } else if (dtRatio <= 70 * eps2) {
+    sectionClass = "Compact (Class 2)";
+  } else if (dtRatio <= 146 * eps2) {
+    sectionClass = "Semi-Compact (Class 3)";
+  } else {
+    sectionClass = "Slender (Class 4)";
+  }
+
+  return {
+    name,
+    odMm: r2(D),
+    thicknessMm: r2(t),
+    innerDiameterMm: r2(d),
+    areaMm2: r2(areaMm2),
+    momentOfInertiaMm4: Math.round(momentOfInertiaMm4),
+    elasticModulusMm3: Math.round(elasticModulusMm3),
+    plasticModulusMm3: Math.round(plasticModulusMm3),
+    radiusOfGyrationMm: r2(radiusOfGyrationMm),
+    dtRatio: r2(dtRatio),
+    sectionClass,
+  };
+}
+
+function getK2Factor(terrainCategory: 1 | 2 | 3): number {
+  if (terrainCategory === 1) return 1.05;
+  if (terrainCategory === 3) return 0.91;
+  return 1.0;
+}
+
+/**
+ * Run preliminary IS 875 / IS 800:2007 / IS 456:2000 structural adequacy checks.
+ */
+export function runPreliminaryStructuralChecks(
+  input: StructuralCheckInput
+): StructuralCheckReport {
+  const fieldType = input.fieldType || "Open Plain Field";
+  const steelFyMpa = Math.max(150, input.steelFyMpa ?? 210);
+  const youngsModulusMpa = 200000;
+  const gammaM0 = 1.1;
+
+  const lengthM = Math.max(2, input.lengthM);
+  const widthM = Math.max(2, input.widthM);
+  const gutterHeightM = Math.max(1.8, input.gutterHeightM);
+  const effectiveBaySpacingM = Math.max(0.5, input.effectiveBaySpacingM);
+  const numSpansWidth = Math.max(1, input.numSpansWidth);
+  const spanWidthM = Math.max(1, input.spanWidthM);
+  const roofSpanSurfaceLengthM = Math.max(spanWidthM, input.roofSpanSurfaceLengthM);
+  const purlinLinesPerSpan = Math.max(3, input.purlinLinesPerSpan ?? 4);
+  const foundationDepthM = Math.max(0.3, input.foundationDepthM);
+  const pierSizeM = Math.max(0.2, input.pierSizeM ?? 0.3);
+  const pitSizeM = Math.max(pierSizeM, input.pitSizeM ?? 0.45);
+  const soilBearingKpa = Math.max(25, input.soilBearingKpa ?? 100);
+
+  // Wind basis (IS 875 Part 3)
+  const basicWindSpeedMs = Math.max(
+    20,
+    input.basicWindSpeedMs ?? getDefaultDistrictWindSpeedMs(input.district)
+  );
+  const riskFactorK1 = Math.max(0.5, input.riskFactorK1 ?? 0.82); // 15-yr agricultural greenhouse
+  const terrainCategory: 1 | 2 | 3 = input.terrainCategory ?? 2;
+  const terrainFactorK2 = getK2Factor(terrainCategory);
+  const topographyK3 = Math.max(
+    0.8,
+    input.topographyK3 ?? (fieldType === "Terraced / Hilly Land" ? 1.15 : 1.0)
+  );
+
+  const designWindSpeedMs = basicWindSpeedMs * riskFactorK1 * terrainFactorK2 * topographyK3;
+  const designWindPressureKpa = (0.6 * designWindSpeedMs * designWindSpeedMs) / 1000;
+
+  // Gravity & wind area loads
+  const footprintAreaM2 = lengthM * widthM;
+  const steelDlKpa =
+    input.totalSteelWeightKg && input.totalSteelWeightKg > 0
+      ? (input.totalSteelWeightKg * 9.81) / 1000 / footprintAreaM2
+      : 0.09; // typical light polyhouse framing ~9 kg/m²
+  const claddingDlKpa = 0.03; // 200 micron UV/Seal film + locking profiles
+  const deadLoadKpa = Math.max(0.08, steelDlKpa + claddingDlKpa);
+  const cropLiveLoadKpa = Math.max(
+    0,
+    input.cropLiveLoadKpa ?? (fieldType === "Nursery / Seedling" ? 0.15 : 0.25)
+  );
+
+  const cpRoofDown = input.roofShape === "V" ? 0.25 : 0.2;
+  const cpRoofUplift = 0.8; // net roof uplift coefficient (external suction + internal pressure)
+  const cpWall = input.hasSidewallCladding ? 0.55 : 0.25;
+
+  const windRoofPressureKpa = designWindPressureKpa * cpRoofDown;
+  const windRoofUpliftKpa = designWindPressureKpa * cpRoofUplift;
+  const windWallPressureKpa = designWindPressureKpa * cpWall;
+
+  // Section properties
+  const colSec = computeChsSectionProps(
+    input.columnPipe.odMm,
+    input.columnPipe.thicknessMm,
+    steelFyMpa,
+    input.columnPipe.name
+  );
+  const trussSec = computeChsSectionProps(
+    input.trussPipe.odMm,
+    input.trussPipe.thicknessMm,
+    steelFyMpa,
+    input.trussPipe.name
+  );
+  const purlinSec = computeChsSectionProps(
+    input.purlinPipe.odMm,
+    input.purlinPipe.thicknessMm,
+    steelFyMpa,
+    input.purlinPipe.name
+  );
+
+  // Interior column tributary width is 1 full span for multi-span; half span for single span
+  const tribWidthM = numSpansWidth > 1 ? spanWidthM : spanWidthM / 2;
+  const tributaryAreaM2 = effectiveBaySpacingM * tribWidthM;
+
+  // Factored roof load intensity (IS 800 Table 4)
+  const factoredRoofLoadKpa = Math.max(
+    1.5 * (deadLoadKpa + cropLiveLoadKpa),
+    1.2 * (deadLoadKpa + cropLiveLoadKpa + windRoofPressureKpa)
+  );
+
+  // -------------------------------------------------------------------------
+  // CHK-01: Column Slenderness & Combined Axial + Wind Bending (IS 800)
+  // -------------------------------------------------------------------------
+  const klMm = 1.0 * gutterHeightM * 1000;
+  const slenderness = klMm / colSec.radiusOfGyrationMm;
+  const alphaB = 0.34; // Buckling Class 'b' for hot-finished/cold-formed CHS (IS 800 Table 10)
+  const fccMpa = (Math.PI * Math.PI * youngsModulusMpa) / (slenderness * slenderness);
+  const lambdaBar = Math.sqrt(steelFyMpa / fccMpa);
+  const phi = 0.5 * (1 + alphaB * (lambdaBar - 0.2) + lambdaBar * lambdaBar);
+  const chi = Math.min(
+    1,
+    1 / (phi + Math.sqrt(Math.max(0, phi * phi - lambdaBar * lambdaBar)))
+  );
+  const fcdMpa = (chi * steelFyMpa) / gammaM0;
+  const colPdKn = (colSec.areaMm2 * fcdMpa) / 1000;
+  const colMdKnm = (colSec.plasticModulusMm3 * steelFyMpa) / gammaM0 / 1e6;
+
+  const colPuKn = factoredRoofLoadKpa * tributaryAreaM2;
+  const wallWindLineLoadKnm = windWallPressureKpa * effectiveBaySpacingM; // kN/m on perimeter column
+  const colMuKnm = (1.2 * wallWindLineLoadKnm * gutterHeightM * gutterHeightM) / 8;
+
+  const colInteraction = colPuKn / colPdKn + colMuKnm / colMdKnm;
+  const slendernessRatio = slenderness / 180;
+  const chk01Ratio = Math.max(colInteraction, slendernessRatio);
+  const chk01Pass = slenderness <= 180 && colInteraction <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-02: Roof Arch / Gable Rafter Bending (IS 800 Cl. 8.2)
+  // -------------------------------------------------------------------------
+  const trussQuKnm = factoredRoofLoadKpa * effectiveBaySpacingM;
+  const trussEffectiveSpanM =
+    input.roofShape === "V"
+      ? (roofSpanSurfaceLengthM / 2) / 2 // web-strut supported half rafter
+      : spanWidthM / 2; // tied arch effective half-span bending segment
+  const trussMuKnm =
+    input.roofShape === "V"
+      ? (trussQuKnm * trussEffectiveSpanM * trussEffectiveSpanM) / 8
+      : (trussQuKnm * trussEffectiveSpanM * trussEffectiveSpanM) / 10;
+  const trussMdKnm = (trussSec.plasticModulusMm3 * steelFyMpa) / gammaM0 / 1e6;
+  const chk02Ratio = trussMuKnm / trussMdKnm;
+  const chk02Pass = chk02Ratio <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-03: Longitudinal Purlin Bending & Service Deflection (L/150)
+  // -------------------------------------------------------------------------
+  const purlinTribWidthM =
+    roofSpanSurfaceLengthM / Math.max(2, purlinLinesPerSpan - 1);
+  const purlinMuKnm =
+    (factoredRoofLoadKpa * purlinTribWidthM * effectiveBaySpacingM * effectiveBaySpacingM) /
+    10;
+  const purlinMdKnm = (purlinSec.plasticModulusMm3 * steelFyMpa) / gammaM0 / 1e6;
+  const purlinBendRatio = purlinMuKnm / purlinMdKnm;
+
+  const bayMm = effectiveBaySpacingM * 1000;
+  const servicePurlinLoadNPerMm = (deadLoadKpa + cropLiveLoadKpa) * purlinTribWidthM; // 1 kN/m === 1 N/mm
+  const purlinDeflMm =
+    (5 * servicePurlinLoadNPerMm * bayMm ** 4) /
+    (384 * youngsModulusMpa * purlinSec.momentOfInertiaMm4);
+  const purlinAllowDeflMm = bayMm / 150;
+  const purlinDeflRatio = purlinDeflMm / purlinAllowDeflMm;
+  const chk03Ratio = Math.max(purlinBendRatio, purlinDeflRatio);
+  const chk03Pass = chk03Ratio <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-04: Foundation Soil Bearing Pressure (IS 456:2000 Cl. 34)
+  // -------------------------------------------------------------------------
+  const pierAreaM2 = pierSizeM * pierSizeM;
+  const pierWeightKn = 24 * pierAreaM2 * foundationDepthM;
+  const pServiceKn = (deadLoadKpa + cropLiveLoadKpa) * tributaryAreaM2 + pierWeightKn;
+  const bearingStressKpa = pServiceKn / pierAreaM2;
+  const chk04Ratio = bearingStressKpa / soilBearingKpa;
+  const chk04Pass = chk04Ratio <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-05: Wind Uplift & Footing Anchorage Factor of Safety (FS >= 1.50)
+  // -------------------------------------------------------------------------
+  const netUpliftKn = Math.max(
+    0.01,
+    (windRoofUpliftKpa - 0.9 * deadLoadKpa) * tributaryAreaM2
+  );
+  const soilSkinFrictionKpa = 15; // conservative assumed skin friction in ordinary soil
+  const upliftResistKn =
+    pierWeightKn + 4 * pierSizeM * foundationDepthM * soilSkinFrictionKpa;
+  const upliftFs = upliftResistKn / netUpliftKn;
+  const chk05Pass = upliftFs >= 1.5;
+
+  const checks: StructuralCheckItem[] = [
+    {
+      id: "chk-column",
+      code: "CHK-01",
+      title: "Column Slenderness & Combined Axial + Wind Bending",
+      standardRef: "IS 800:2007 Cl. 7.1.2 & 9.3",
+      formula: "λ = KL/r ≤ 180; Pu/Pd + Mu/Md ≤ 1.0 (Class b, α=0.34)",
+      demandLabel: `λ=${r2(slenderness)}, Pu=${r2(colPuKn)} kN, Mu=${r2(colMuKnm)} kN·m`,
+      capacityLabel: `λ≤180, Pd=${r2(colPdKn)} kN, Md=${r2(colMdKnm)} kN·m`,
+      ratio: r2(chk01Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk01Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk01Pass
+        ? undefined
+        : slenderness > 180
+          ? "Upgrade column OD/thickness (e.g., 76.1mm OD), reduce gutter height, or add mid-height horizontal girts/bracing."
+          : "Upgrade column section (e.g., 76.1mm OD), add knee braces, or reduce bay spacing to ≤ 2.5m.",
+    },
+    {
+      id: "chk-truss",
+      code: "CHK-02",
+      title:
+        input.roofShape === "V"
+          ? "Gable Rafter / Truss Flexural Capacity"
+          : "Curved Arch Hoop Flexural Capacity",
+      standardRef: "IS 800:2007 Cl. 8.2",
+      formula:
+        input.roofShape === "V"
+          ? "Mu = qu·Lseg²/8 ≤ Md = Zp·fy/γm0"
+          : "Mu = qu·(S/2)²/10 ≤ Md = Zp·fy/γm0",
+      demandLabel: `Mu=${r2(trussMuKnm)} kN·m (qu=${r2(trussQuKnm)} kN/m)`,
+      capacityLabel: `Md=${r2(trussMdKnm)} kN·m`,
+      ratio: r2(chk02Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk02Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk02Pass
+        ? undefined
+        : "Use heavier arch/rafter pipe, add intermediate web struts/chord hangers, or reduce bay spacing.",
+    },
+    {
+      id: "chk-purlin",
+      code: "CHK-03",
+      title: "Longitudinal Purlin Bending & Deflection",
+      standardRef: "IS 800:2007 Cl. 5.6.1 (Limit L/150)",
+      formula: "Mu = wu·s·L²/10 ≤ Md; δ = 5qL⁴/(384EI) ≤ L/150",
+      demandLabel: `Mu=${r2(purlinMuKnm)} kN·m, δ=${r2(purlinDeflMm)} mm`,
+      capacityLabel: `Md=${r2(purlinMdKnm)} kN·m, δ_all=${r2(purlinAllowDeflMm)} mm`,
+      ratio: r2(chk03Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk03Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk03Pass
+        ? undefined
+        : "Upgrade purlin pipe OD/wall thickness, add an extra intermediate purlin line, or reduce bay spacing to 2.0–2.5m.",
+    },
+    {
+      id: "chk-bearing",
+      code: "CHK-04",
+      title: "M15 Footing Soil Bearing Pressure",
+      standardRef: "IS 456:2000 Cl. 34",
+      formula: "q_actual = (P_serv + W_pier) / B² ≤ qa",
+      demandLabel: `q_actual=${r2(bearingStressKpa)} kPa (${r2(pServiceKn)} kN)`,
+      capacityLabel: `qa=${r2(soilBearingKpa)} kPa (${pierSizeM.toFixed(2)}m sq. pier)`,
+      ratio: r2(chk04Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk04Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk04Pass
+        ? undefined
+        : "Enlarge concrete footing pad width (e.g., 0.45×0.45m or 0.60×0.60m) and verify site soil bearing capacity via test pit.",
+    },
+    {
+      id: "chk-uplift",
+      code: "CHK-05",
+      title: "Wind Uplift & Anchorage Factor of Safety",
+      standardRef: "IS 875 (Part 3) Net Uplift",
+      formula: "FS = (W_pier + 4·B·D·f_s) / T_uplift ≥ 1.50",
+      demandLabel: `T_uplift=${r2(netUpliftKn)} kN (service)`,
+      capacityLabel: `R_resist=${r2(upliftResistKn)} kN (fs=15 kPa)`,
+      ratio: r2(upliftFs),
+      ratioKind: "FS",
+      limitLabel: "≥ 1.50",
+      status: chk05Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk05Pass
+        ? undefined
+        : "Deepen footing to ≥ 0.75–0.90m, widen concrete pier to 0.45×0.45m+, or add base anchor/deadman steel bars.",
+    },
+  ];
+
+  const passedCount = checks.filter((c) => c.status === "PASS").length;
+  const reviewCount = checks.length - passedCount;
+
+  return {
+    basis: {
+      district: input.district || "Kaski",
+      fieldType,
+      pipeMaterialType: input.pipeMaterialType,
+      steelFyMpa,
+      youngsModulusMpa,
+      basicWindSpeedMs: r2(basicWindSpeedMs),
+      riskFactorK1: r2(riskFactorK1),
+      terrainCategory,
+      terrainFactorK2: r2(terrainFactorK2),
+      topographyK3: r2(topographyK3),
+      designWindSpeedMs: r2(designWindSpeedMs),
+      designWindPressureKpa: r3(designWindPressureKpa),
+      soilBearingKpa: r2(soilBearingKpa),
+      pierSizeM: r2(pierSizeM),
+      pitSizeM: r2(pitSizeM),
+      foundationDepthM: r2(foundationDepthM),
+      hasSidewallCladding: input.hasSidewallCladding,
+    },
+    sections: {
+      column: colSec,
+      truss: trussSec,
+      purlin: purlinSec,
+    },
+    loads: {
+      deadLoadKpa: r3(deadLoadKpa),
+      cropLiveLoadKpa: r3(cropLiveLoadKpa),
+      windRoofPressureKpa: r3(windRoofPressureKpa),
+      windRoofUpliftKpa: r3(windRoofUpliftKpa),
+      windWallPressureKpa: r3(windWallPressureKpa),
+      tributaryAreaM2: r2(tributaryAreaM2),
+    },
+    checks,
+    passedCount,
+    reviewCount,
+    overallStatus: reviewCount === 0 ? "PRELIMINARY_PASS" : "REVIEW_REQUIRED",
+    disclaimers: [
+      "PRELIMINARY SCREENING ONLY — Does not replace full 3D finite-element analysis, connection/weld design, seismic checks (NBC 105), or geotechnical soil testing.",
+      "Must be verified, adjusted for local site exposure/snow loads, and formally stamped by a licensed NEC-registered Civil/Structural Engineer prior to construction or municipal/DoA submission.",
+      "Assumed IS 1161 YSt-210 steel grade (fy = 210 MPa), ordinary soil bearing (100 kPa), and skin friction (15 kPa) unless overridden above.",
+    ],
+  };
+}
