@@ -293,7 +293,36 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   dxf.dimLinearV(secY, secY + input.gutterHeightM, 0, -txtH * 4.5, `G=${fmt(input.gutterHeightM)}m`, txtH);
   dxf.dimLinearV(secY, secY + input.ridgeHeightM, input.widthM, input.widthM + txtH * 2.5, `R=${fmt(input.ridgeHeightM)}m`, txtH);
 
-  void bayL;
+  // =========================================================================
+  // 3. SIDE ELEVATION B-B (Above Cross-Section, 1:1 Uniform Scale)
+  // =========================================================================
+  const elevY = secY + input.ridgeHeightM + Math.max(8, bubbleR * 9);
+  dxf.text("TITLEBLOCK", 0, elevY + input.ridgeHeightM + txtH * 3.6, txtH * 1.4,
+    `ELEVATION B-B: SIDE ELEVATION (${input.numBaysLength} BAYS @ ${fmt(bayL)}m c/c)`);
+
+  dxf.line("DETAILS", -1.5, elevY, input.lengthM + 1.5, elevY);
+  // Purlin lines
+  dxf.line("STEEL_MAIN", 0, elevY + input.ridgeHeightM, input.lengthM, elevY + input.ridgeHeightM);
+  dxf.line("STEEL_MAIN", 0, elevY + input.gutterHeightM, input.lengthM, elevY + input.gutterHeightM);
+  dxf.line("STEEL_SEC", 0, elevY + (input.gutterHeightM + input.ridgeHeightM) / 2, input.lengthM, elevY + (input.gutterHeightM + input.ridgeHeightM) / 2);
+  // Apron & Vent lines
+  dxf.line("CLADDING", 0, elevY + input.apronHeightM, input.lengthM, elevY + input.apronHeightM);
+
+  for (let b = 0; b <= input.numBaysLength; b++) {
+    const bx = b * bayL;
+    dxf.rect("FOUNDATION", bx - halfPit, elevY - input.foundationDepthM, input.pitSizeM, input.foundationDepthM);
+    dxf.line("STEEL_MAIN", bx, elevY - input.foundationDepthM + 0.1, bx, elevY + input.gutterHeightM);
+    dxf.line("STEEL_SEC", bx, elevY + input.gutterHeightM, bx, elevY + input.ridgeHeightM);
+    dxf.circle("GRID", bx, elevY + input.ridgeHeightM + bubbleR * 1.8, bubbleR);
+    dxf.text("GRID", bx - txtH * 0.25, elevY + input.ridgeHeightM + bubbleR * 1.5, txtH * 0.85,
+      plan.lengthAxes[b].label);
+  }
+  // Corner diagonal bracing
+  dxf.line("STEEL_SEC", 0, elevY, bayL, elevY + input.gutterHeightM);
+  dxf.line("STEEL_SEC", input.lengthM, elevY, input.lengthM - bayL, elevY + input.gutterHeightM);
+
+  dxf.dimLinearH(0, input.lengthM, elevY - input.foundationDepthM, elevY - input.foundationDepthM - txtH * 3.5, `L = ${fmt(input.lengthM)}m`, txtH);
+  dxf.dimLinearH(0, bayL, elevY + input.ridgeHeightM, elevY + input.ridgeHeightM + bubbleR * 0.3, `${fmt(bayL)}m`, txtH * 0.85);
 
   dxf.pair(0, "ENDSEC");
   dxf.pair(0, "EOF");
