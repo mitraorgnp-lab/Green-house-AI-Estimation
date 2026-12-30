@@ -151,9 +151,15 @@ export interface AgentEstimationResult {
     pierLengthM: number;
     pierBreadthM: number;
     pierDepthM: number;
+    columnPipeName: string;
     columnPipeOdMm: number;
+    columnPipeThicknessMm: number;
+    trussPipeName: string;
     trussPipeOdMm: number;
+    trussPipeThicknessMm: number;
+    purlinPipeName: string;
     purlinPipeOdMm: number;
+    purlinPipeThicknessMm: number;
     numFrames: number;
     roofSpanArcOrSlopeM: number;
     columnPipeNetM: number;
@@ -649,9 +655,15 @@ export function calculateAgentEstimation(
       pierLengthM,
       pierBreadthM,
       pierDepthM,
+      columnPipeName: colPipe?.name ?? `${input.pipeMaterialType} 60mm OD`,
       columnPipeOdMm: colPipe?.outerDiameterMm ?? 60.3,
+      columnPipeThicknessMm: colPipe?.thicknessMm ?? 2.5,
+      trussPipeName: archPipe?.name ?? `${input.pipeMaterialType} 48mm OD`,
       trussPipeOdMm: archPipe?.outerDiameterMm ?? 48.3,
+      trussPipeThicknessMm: archPipe?.thicknessMm ?? 2.0,
+      purlinPipeName: purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm OD`,
       purlinPipeOdMm: purlinPipe?.outerDiameterMm ?? 33.7,
+      purlinPipeThicknessMm: purlinPipe?.thicknessMm ?? 1.8,
       numFrames: numPillarLinesLength,
       roofSpanArcOrSlopeM,
       columnPipeNetM: round2(colNetM),
