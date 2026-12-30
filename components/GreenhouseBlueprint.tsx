@@ -577,215 +577,158 @@ export function GreenhouseBlueprint({
   };
 
   // =========================================================================
-  // 3. TOP-DOWN FLOOR PLAN (Pillar Grid + Drip Beds)
+  // 3. FOUNDATION, STRUCTURAL GRID & DRIP PLAN (COLLISION-FREE DOOR & BEDS)
   // =========================================================================
   const renderFloorPlan = () => {
-    const W = 680;
-    const H = 310;
-    const padX = 64;
-    const padTop = 58;
-    const padBot = 44;
-    const availW = W - padX * 2;
-    const availH = H - padTop - padBot;
-
-    const scale = Math.min(
-      availW / Math.max(geometry.lengthM, 1),
-      availH / Math.max(geometry.widthM, 1)
-    );
-    const rectW = geometry.lengthM * scale;
-    const rectH = geometry.widthM * scale;
+    const W = 720;
+    const H = 340;
+    const scale = pickStandardScale(geometry.lengthM + 3, geometry.widthM + 3, 195, 76);
+    const pxPerM = Math.min(540 / Math.max(geometry.lengthM, 2), 186 / Math.max(geometry.widthM, 2));
+    const rectW = geometry.lengthM * pxPerM;
+    const rectH = geometry.widthM * pxPerM;
     const startX = (W - rectW) / 2;
-    const startY = padTop + (availH - rectH) / 2;
+    const startY = 70 + (186 - rectH) / 2;
 
-    const bayPx = rectW / geometry.numBaysLength;
-    const spanPx = rectH / geometry.numSpansWidth;
+    const toPlanX = (zM: number) => startX + zM * pxPerM;
+    const toPlanY = (xM: number) => startY + xM * pxPerM;
+    const pierPx = Math.max(5, pierSizeM * pxPerM);
+    const pitPx = Math.max(8, pitSizeM * pxPerM);
 
-    const beds = includeDrip ? geometry.numDripBeds : 0;
-    const bedSpacingPx = beds > 0 ? rectH / (beds + 0.5) : 0;
+    const doorCenterY = toPlanY(plan.doorCenterXM);
+    const doorHalfPx = (plan.doorWidthM / 2) * pxPerM;
 
     return (
       <svg
         ref={planRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full rounded-2xl border border-[#dce4d8] bg-[#fbfaf5]"
+        className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
       >
         <defs>
-          <pattern id="bpGridPlan" width="22" height="22" patternUnits="userSpaceOnUse">
-            <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#eef1e8" strokeWidth="1" />
+          <pattern id="bpGridPlan2" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#f0f4f1" strokeWidth="0.8" />
           </pattern>
         </defs>
-        <rect width={W} height={H} fill="url(#bpGridPlan)" />
+        <rect width={W} height={H} fill="url(#bpGridPlan2)" />
 
-        <text x={18} y={26} fontSize="11.5" fontWeight="700" fill="#153d2b" letterSpacing="0.5">
-          FLOOR PLAN · PILLAR GRID &amp;{" "}
-          {includeDrip ? "DRIP IRRIGATION LAYOUT" : "GROWING FOOTPRINT"}
+        <text x={16} y={22} fontSize="11" fontWeight="800" fill="#153d2b" letterSpacing="0.4">
+          FOUNDATION, STRUCTURAL GRID &amp; {includeDrip ? "DRIP LAYOUT" : "FLOOR"} PLAN
         </text>
-        <text x={18} y={42} fontSize="10.5" fill="#617263">
-          {geometry.areaSqm} sq.m ({geometry.areaSqft.toLocaleString()} sq.ft) · Grid:{" "}
-          {geometry.numPillarLinesLength} × {geometry.numPillarLinesWidth} = {geometry.totalColumns} Pillars
-          {includeDrip
-            ? ` · ${geometry.numDripBeds} Beds (@ ${bedSpacingM}m) × ${dripLinesPerBed} Line(s)`
-            : ""}
+        <text x={16} y={36} fontSize="9" fill="#415b4a" fontFamily="monospace">
+          {geometry.areaSqm} m² ({geometry.areaSqft.toFixed(0)} ft²) · Grid {geometry.numPillarLinesWidth}×{geometry.numPillarLinesLength} = {geometry.totalColumns} Piers ·
+          Door centered in Span {plan.doorSpanIndex + 1} · Scale {scale.label}
         </text>
 
-        <rect
-          x={startX}
-          y={startY}
-          width={rectW}
-          height={rectH}
-          fill="#ffffff"
-          stroke="#153d2b"
-          strokeWidth={2}
-        />
+        {/* North Arrow */}
+        <g transform={`translate(${W - 44}, 42)`}>
+          <circle cx={0} cy={0} r={14} fill="#ffffff" stroke="#153d2b" strokeWidth={1} />
+          <polygon points="0,-10 -4,4 0,1 4,4" fill="#153d2b" />
+          <text x={0} y={-16} textAnchor="middle" fontSize="8" fontWeight="800" fill="#153d2b" fontFamily="monospace">
+            N
+          </text>
+        </g>
 
-        {includeDrip && beds > 0 && (
+        {/* Grid Lines & Bubbles */}
+        {plan.lengthAxes.map((la, i) => {
+          const x = toPlanX(la.zM);
+          const showLabel = geometry.numBaysLength <= 18 || i % 2 === 0 || i === geometry.numBaysLength;
+          return (
+            <g key={la.label}>
+              <line x1={x} y1={startY - 12} x2={x} y2={startY + rectH + 12} stroke="#9fb3a5" strokeWidth={0.7} strokeDasharray="4 3" />
+              {showLabel && <GridBubble cx={x} cy={startY - 20} label={la.label} r={8} />}
+            </g>
+          );
+        })}
+        {plan.widthAxes.map((wa) => {
+          const y = toPlanY(wa.xM);
+          return (
+            <g key={wa.label}>
+              <line x1={startX - 12} y1={y} x2={startX + rectW + 14} y2={y} stroke="#7c9684" strokeWidth={0.85} strokeDasharray="5 3" />
+              <GridBubble cx={startX - 24} cy={y} label={wa.label} r={8} />
+            </g>
+          );
+        })}
+
+        {/* Perimeter Footprint */}
+        <rect x={startX} y={startY} width={rectW} height={rectH} fill="rgba(255,255,255,0.65)" stroke="#153d2b" strokeWidth={2} />
+
+        {/* True-Scale Raised Crop Beds & Drip Lines */}
+        {includeDrip && plan.beds.length > 0 && (
           <g>
-            <line
-              x1={startX - 34}
-              y1={startY + rectH / 2}
-              x2={startX + 8}
-              y2={startY + rectH / 2}
-              stroke="#2a6f8f"
-              strokeWidth={3}
-            />
-            <rect
-              x={startX - 38}
-              y={startY + rectH / 2 - 11}
-              width={22}
-              height={22}
-              rx={4}
-              fill="#e7f3f7"
-              stroke="#2a6f8f"
-              strokeWidth={1.3}
-            />
-            <text
-              x={startX - 27}
-              y={startY + rectH / 2 + 3.5}
-              textAnchor="middle"
-              fontSize="8"
-              fontWeight="700"
-              fill="#2a6f8f"
-            >
-              F/V
-            </text>
-            <line
-              x1={startX + 8}
-              y1={startY + 6}
-              x2={startX + 8}
-              y2={startY + rectH - 6}
-              stroke="#2a6f8f"
-              strokeWidth={2.5}
-            />
-            {Array.from({ length: beds }, (_, b) => {
-              const by = startY + (b + 0.25) * bedSpacingPx;
-              const bh = Math.max(4, bedSpacingPx * 0.68);
-              const lines = Math.min(3, Math.max(1, dripLinesPerBed));
-              return (
-                <g key={b}>
-                  <rect
-                    x={startX + 12}
-                    y={by}
-                    width={Math.max(10, rectW - 20)}
-                    height={bh}
-                    rx={2}
-                    fill="#e4eddd"
-                    stroke="#b6cdb6"
+            {/* Submain Header */}
+            <line x1={startX + 4} y1={startY + 4} x2={startX + 4} y2={startY + rectH - 4} stroke="#1d4ed8" strokeWidth={2.2} />
+            {plan.beds.map((bed) => (
+              <g key={bed.index}>
+                <rect
+                  x={toPlanX(bed.zStartM)}
+                  y={toPlanY(bed.xStartM)}
+                  width={Math.max(8, (bed.zEndM - bed.zStartM) * pxPerM)}
+                  height={Math.max(4, (bed.xEndM - bed.xStartM) * pxPerM)}
+                  fill="#e4f2e6"
+                  stroke="#79a480"
+                  strokeWidth={0.8}
+                />
+                {bed.dripXsM.map((dy, li) => (
+                  <line
+                    key={li}
+                    x1={toPlanX(bed.zStartM)}
+                    y1={toPlanY(dy)}
+                    x2={toPlanX(bed.zEndM)}
+                    y2={toPlanY(dy)}
+                    stroke="#0284c7"
                     strokeWidth={0.9}
+                    strokeDasharray="3 2"
                   />
-                  {Array.from({ length: lines }, (_, l) => {
-                    const ly = by + ((l + 1) / (lines + 1)) * bh;
-                    return (
-                      <line
-                        key={l}
-                        x1={startX + 8}
-                        y1={ly}
-                        x2={startX + rectW - 8}
-                        y2={ly}
-                        stroke="#2a6f8f"
-                        strokeWidth={1.1}
-                        strokeDasharray="4 2"
-                      />
-                    );
-                  })}
-                </g>
-              );
-            })}
+                ))}
+              </g>
+            ))}
           </g>
         )}
 
-        {Array.from({ length: geometry.numBaysLength + 1 }, (_, i) => {
-          const x = startX + i * bayPx;
+        {/* Section Cut Markers A-A and B-B */}
+        <g>
+          <line x1={startX + rectW * 0.5} y1={startY - 8} x2={startX + rectW * 0.5} y2={startY + rectH + 8} stroke="#b91c1c" strokeWidth={1} strokeDasharray="7 3 2 3" />
+          <text x={startX + rectW * 0.5 + 4} y={startY + rectH + 14} fontSize="7.5" fontWeight="800" fill="#b91c1c" fontFamily="monospace">
+            A–A
+          </text>
+          <line x1={startX - 8} y1={startY + rectH * 0.5} x2={startX + rectW + 8} y2={startY + rectH * 0.5} stroke="#0f766e" strokeWidth={1} strokeDasharray="7 3 2 3" />
+          <text x={startX + rectW + 10} y={startY + rectH * 0.5 - 4} fontSize="7.5" fontWeight="800" fill="#0f766e" fontFamily="monospace">
+            B–B
+          </text>
+        </g>
+
+        {/* Scaled Piers & Excavation Pits */}
+        {plan.columns.map((col) => {
+          const cx = toPlanX(col.zM);
+          const cy = toPlanY(col.xM);
           return (
-            <line
-              key={`v-${i}`}
-              x1={x}
-              y1={startY}
-              x2={x}
-              y2={startY + rectH}
-              stroke="#dce4d8"
-              strokeWidth={0.9}
-              strokeDasharray="3 3"
-            />
-          );
-        })}
-        {Array.from({ length: geometry.numSpansWidth + 1 }, (_, j) => {
-          const y = startY + j * spanPx;
-          return (
-            <line
-              key={`h-${j}`}
-              x1={startX}
-              y1={y}
-              x2={startX + rectW}
-              y2={y}
-              stroke="#9aab9a"
-              strokeWidth={j === 0 || j === geometry.numSpansWidth ? 1.5 : 1.1}
-            />
+            <g key={col.gridRef}>
+              <rect x={cx - pitPx / 2} y={cy - pitPx / 2} width={pitPx} height={pitPx} fill="none" stroke="#64748b" strokeWidth={0.65} strokeDasharray="2 1.5" />
+              <rect x={cx - pierPx / 2} y={cy - pierPx / 2} width={pierPx} height={pierPx} fill="#153d2b" stroke="#ffffff" strokeWidth={0.7} />
+            </g>
           );
         })}
 
-        {Array.from({ length: geometry.numBaysLength + 1 }, (_, i) =>
-          Array.from({ length: geometry.numSpansWidth + 1 }, (_, j) => (
-            <circle
-              key={`p-${i}-${j}`}
-              cx={startX + i * bayPx}
-              cy={startY + j * spanPx}
-              r={3.2}
-              fill={steelColor}
-              stroke="#ffffff"
-              strokeWidth={1}
-            />
-          ))
-        )}
+        {/* Collision-free Entry Door centered inside span */}
+        <g>
+          <rect x={startX + rectW - 2.5} y={doorCenterY - doorHalfPx} width={5} height={doorHalfPx * 2} fill="#f59e0b" stroke="#92400e" strokeWidth={1} />
+          {/* Door swing leaves */}
+          <path d={`M ${startX + rectW} ${doorCenterY - doorHalfPx} A ${doorHalfPx} ${doorHalfPx} 0 0 1 ${startX + rectW + doorHalfPx} ${doorCenterY}`} fill="none" stroke="#92400e" strokeWidth={0.85} strokeDasharray="2 2" />
+          <path d={`M ${startX + rectW} ${doorCenterY + doorHalfPx} A ${doorHalfPx} ${doorHalfPx} 0 0 0 ${startX + rectW + doorHalfPx} ${doorCenterY}`} fill="none" stroke="#92400e" strokeWidth={0.85} strokeDasharray="2 2" />
+          <text x={startX + rectW + doorHalfPx + 6} y={doorCenterY + 3} fontSize="7.5" fontWeight="800" fill="#92400e" fontFamily="monospace">
+            DOOR {plan.doorWidthM.toFixed(1)}m
+          </text>
+        </g>
 
-        <rect
-          x={startX + rectW - 3}
-          y={startY + rectH / 2 - 12}
-          width={6}
-          height={24}
-          fill="#a66f24"
-          stroke="#754c13"
-          strokeWidth={1}
-        />
-        <text
-          x={startX + rectW + 8}
-          y={startY + rectH / 2 + 3}
-          fontSize="9.5"
-          fontWeight="700"
-          fill="#754c13"
-        >
-          DOOR
+        {/* Bottom Length Dimension */}
+        <line x1={startX} y1={H - 42} x2={startX + rectW} y2={H - 42} stroke="#153d2b" strokeWidth={1.1} />
+        <line x1={startX} y1={H - 47} x2={startX} y2={H - 37} stroke="#153d2b" strokeWidth={1.1} />
+        <line x1={startX + rectW} y1={H - 47} x2={startX + rectW} y2={H - 37} stroke="#153d2b" strokeWidth={1.1} />
+        <rect x={W / 2 - 58} y={H - 50} width={116} height={14} fill="#ffffff" />
+        <text x={W / 2} y={H - 40} textAnchor="middle" fontSize="9" fontWeight="800" fill="#153d2b" fontFamily="monospace">
+          {geometry.lengthM.toFixed(2)}m × {geometry.widthM.toFixed(2)}m
         </text>
 
-        <text
-          x={W / 2}
-          y={H - 14}
-          textAnchor="middle"
-          fontSize="11"
-          fontWeight="700"
-          fill="#153d2b"
-        >
-          Length: {geometry.lengthM}m ({geometry.numBaysLength} bays × {geometry.effectiveBaySpacingM}m)
-        </text>
+        <ScaleBar x={20} y={H - 22} pxPerM={pxPerM} scaleLabel={scale.label} />
       </svg>
     );
   };
