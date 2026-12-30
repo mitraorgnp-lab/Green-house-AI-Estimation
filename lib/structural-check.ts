@@ -65,6 +65,11 @@ export interface StructuralCheckInput {
   cropLiveLoadKpa?: number;
   soilBearingKpa?: number;
   steelFyMpa?: number;
+  seismicZoneZ?: number;
+  snowLoadKpa?: number;
+  boltDiameterMm?: 10 | 12 | 16;
+  boltsPerJoint?: number;
+  weldLegMm?: number;
 }
 
 export interface StructuralCheckItem {
@@ -101,6 +106,13 @@ export interface StructuralCheckReport {
     pitSizeM: number;
     foundationDepthM: number;
     hasSidewallCladding: boolean;
+    seismicZoneZ: number;
+    seismicCoeffCd: number;
+    snowLoadKpa: number;
+    snowShapeFactor: number;
+    boltDiameterMm: 10 | 12 | 16;
+    boltsPerJoint: number;
+    weldLegMm: number;
   };
   sections: {
     column: TubeSectionProps;
@@ -110,9 +122,12 @@ export interface StructuralCheckReport {
   loads: {
     deadLoadKpa: number;
     cropLiveLoadKpa: number;
+    roofSnowLoadKpa: number;
     windRoofPressureKpa: number;
     windRoofUpliftKpa: number;
     windWallPressureKpa: number;
+    seismicWeightKn: number;
+    seismicBaseShearKn: number;
     tributaryAreaM2: number;
   };
   checks: StructuralCheckItem[];
@@ -135,6 +150,59 @@ const HIGH_WIND_DISTRICTS = new Set([
   "Sankhuwasabha",
 ]);
 
+const HIGH_SEISMIC_DISTRICTS = new Set([
+  "Kathmandu",
+  "Lalitpur",
+  "Bhaktapur",
+  "Kaski",
+  "Gorkha",
+  "Lamjung",
+  "Dhading",
+  "Sindhupalchok",
+  "Dolakha",
+  "Rasuwa",
+  "Nuwakot",
+  "Kavrepalanchok",
+  "Jumla",
+  "Humla",
+  "Mugu",
+  "Dolpa",
+  "Bajhang",
+  "Bajura",
+  "Darchula",
+  "Baitadi",
+  "Dadeldhura",
+  "Doti",
+  "Achham",
+  "Kalikot",
+  "Dailekh",
+  "Jajarkot",
+  "Rukum East",
+  "Rukum West",
+  "Myagdi",
+  "Baglung",
+  "Parbat",
+  "Mustang",
+  "Manang",
+]);
+
+const SNOW_LOAD_DISTRICTS = new Set([
+  "Mustang",
+  "Manang",
+  "Jumla",
+  "Humla",
+  "Dolpa",
+  "Mugu",
+  "Solukhumbu",
+  "Rasuwa",
+  "Taplejung",
+  "Sankhuwasabha",
+  "Dolakha",
+  "Gorkha",
+  "Bajhang",
+  "Darchula",
+]);
+
 function r2(n: number): number {
   return Math.round(n * 100) / 100;
 }
@@ -150,6 +218,23 @@ function r3(n: number): number {
 export function getDefaultDistrictWindSpeedMs(district: string): number {
   const normalized = (district || "").trim();
   return HIGH_WIND_DISTRICTS.has(normalized) ? 50 : 47;
+}
+
+/**
+ * Default NBC 105:2020 seismic zone factor Z (PGA/g baseline for 475-yr return).
+ */
+export function getDefaultDistrictSeismicZoneZ(district: string): number {
+  const normalized = (district || "").trim();
+  return HIGH_SEISMIC_DISTRICTS.has(normalized) ? 0.35 : 0.30;
+}
+
+/**
+ * Default ground snow load S0 (kPa) per IS 875 (Part 4) screening baseline
+ * for exposed high-altitude Himalayan districts.
+ */
+export function getDefaultDistrictSnowLoadKpa(district: string): number {
+  const normalized = (district || "").trim();
+  return SNOW_LOAD_DISTRICTS.has(normalized) ? 0.75 : 0;
 }
 
 /**
@@ -258,6 +343,29 @@ export function runPreliminaryStructuralChecks(
     input.cropLiveLoadKpa ?? (fieldType === "Nursery / Seedling" ? 0.15 : 0.25)
   );
 
+  // Snow basis (IS 875 Part 4)
+  const snowLoadKpa = Math.max(
+    0,
+    input.snowLoadKpa ?? getDefaultDistrictSnowLoadKpa(input.district)
+  );
+  const roofRiseM = Math.max(0.1, input.ridgeHeightM - gutterHeightM);
+  const roofSlopeDeg = (Math.atan2(roofRiseM, spanWidthM / 2) * 180) / Math.PI;
+  const snowShapeFactor =
+    roofSlopeDeg <= 30 ? 0.8 : Math.max(0, (0.8 * (60 - roofSlopeDeg)) / 30);
+  const roofSnowLoadKpa = snowLoadKpa * snowShapeFactor;
+
+  // Seismic basis (NBC 105:2020 Cl. 6.1 equivalent static)
+  const seismicZoneZ = Math.max(
+    0.1,
+    input.seismicZoneZ ?? getDefaultDistrictSeismicZoneZ(input.district)
+  );
+  const seismicCoeffCd = (seismicZoneZ * 1.0 * 2.5) / (2.0 * 1.5); // I=1.0, C(T)=2.5, Rμ=2.0, Ωu=1.5
+
+  // Eave connection inputs
+  const boltDiameterMm: 10 | 12 | 16 = input.boltDiameterMm ?? 10;
+  const boltsPerJoint = Math.max(1, Math.round(input.boltsPerJoint ?? 2));
+  const weldLegMm = Math.max(2, Math.min(8, input.weldLegMm ?? 3));
+
   const cpRoofDown = input.roofShape === "V" ? 0.25 : 0.2;
   const cpRoofUplift = 0.8; // net roof uplift coefficient (external suction + internal pressure)
   const cpWall = input.hasSidewallCladding ? 0.55 : 0.25;
@@ -292,8 +400,8 @@ export function runPreliminaryStructuralChecks(
 
   // Factored roof load intensity (IS 800 Table 4)
   const factoredRoofLoadKpa = Math.max(
-    1.5 * (deadLoadKpa + cropLiveLoadKpa),
-    1.2 * (deadLoadKpa + cropLiveLoadKpa + windRoofPressureKpa)
+    1.5 * (deadLoadKpa + Math.max(cropLiveLoadKpa, roofSnowLoadKpa)),
+    1.2 * (deadLoadKpa + cropLiveLoadKpa + roofSnowLoadKpa + windRoofPressureKpa)
   );
 
   // -------------------------------------------------------------------------
@@ -364,7 +472,9 @@ export function runPreliminaryStructuralChecks(
   // -------------------------------------------------------------------------
   const pierAreaM2 = pierSizeM * pierSizeM;
   const pierWeightKn = 24 * pierAreaM2 * foundationDepthM;
-  const pServiceKn = (deadLoadKpa + cropLiveLoadKpa) * tributaryAreaM2 + pierWeightKn;
+  const pServiceKn =
+    (deadLoadKpa + Math.max(cropLiveLoadKpa, roofSnowLoadKpa)) * tributaryAreaM2 +
+    pierWeightKn;
   const bearingStressKpa = pServiceKn / pierAreaM2;
   const chk04Ratio = bearingStressKpa / soilBearingKpa;
   const chk04Pass = chk04Ratio <= 1.0;
@@ -381,6 +491,46 @@ export function runPreliminaryStructuralChecks(
     pierWeightKn + 4 * pierSizeM * foundationDepthM * soilSkinFrictionKpa;
   const upliftFs = upliftResistKn / netUpliftKn;
   const chk05Pass = upliftFs >= 1.5;
+
+  // -------------------------------------------------------------------------
+  // CHK-06: Seismic Base Shear & Column Lateral Flexure (NBC 105:2020 Cl. 6.1)
+  // -------------------------------------------------------------------------
+  const numBaysEst = Math.max(1, Math.round(lengthM / effectiveBaySpacingM));
+  const numCols = (numSpansWidth + 1) * (numBaysEst + 1);
+  const seismicWeightKn =
+    (deadLoadKpa + 0.25 * cropLiveLoadKpa + 0.25 * roofSnowLoadKpa) *
+    footprintAreaM2;
+  const seismicBaseShearKn = seismicCoeffCd * seismicWeightKn;
+  const colSeismicShearKn = seismicBaseShearKn / Math.max(1, numCols);
+  const colSeismicMomentKnm = colSeismicShearKn * gutterHeightM;
+  const chk06Ratio = colSeismicMomentKnm / colMdKnm;
+  const chk06Pass = chk06Ratio <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-07: Roof Snow & Dead Gravity Load Check (IS 875 Part 4 Cl. 4)
+  // -------------------------------------------------------------------------
+  const snowFactoredKpa = 1.5 * (deadLoadKpa + roofSnowLoadKpa);
+  const snowQuKnm = snowFactoredKpa * effectiveBaySpacingM;
+  const snowMuKnm =
+    input.roofShape === "V"
+      ? (snowQuKnm * trussEffectiveSpanM * trussEffectiveSpanM) / 8
+      : (snowQuKnm * trussEffectiveSpanM * trussEffectiveSpanM) / 10;
+  const chk07Ratio = snowMuKnm / trussMdKnm;
+  const chk07Pass = chk07Ratio <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-08: Eave Joint Bolt Shear & Site Weld Throat (IS 800 Cl. 10.3 & 10.5)
+  // -------------------------------------------------------------------------
+  const jointDemandKn = Math.max(colPuKn, 1.5 * netUpliftKn);
+  const anbMm2 = 0.78 * (Math.PI / 4) * boltDiameterMm * boltDiameterMm;
+  const boltCapKn =
+    (boltsPerJoint * (400 * anbMm2)) / (Math.sqrt(3) * 1.25 * 1000); // Grade 4.6, γmb=1.25
+  const effWeldLenMm = Math.min(Math.PI * trussSec.odMm, 120);
+  const weldCapKn =
+    (330 * (0.7 * weldLegMm) * effWeldLenMm) / (Math.sqrt(3) * 1.5 * 1000); // Site weld, fu=330 MPa, γmw=1.50
+  const connCapKn = Math.min(boltCapKn, weldCapKn);
+  const chk08Ratio = jointDemandKn / connCapKn;
+  const chk08Pass = chk08Ratio <= 1.0;
 
   const checks: StructuralCheckItem[] = [
     {
@@ -471,6 +621,54 @@ export function runPreliminaryStructuralChecks(
         ? undefined
         : "Deepen footing to ≥ 0.75–0.90m, widen concrete pier to 0.45×0.45m+, or add base anchor/deadman steel bars.",
     },
+    {
+      id: "chk-seismic",
+      code: "CHK-06",
+      title: "Seismic Base Shear & Column Lateral Flexure",
+      standardRef: "NBC 105:2020 Cl. 6.1",
+      formula: "V = Cd·W (Cd = Z·I·C/(Rμ·Ωu)); M_seis = (V/N)·H ≤ Md",
+      demandLabel: `Vb=${r2(seismicBaseShearKn)} kN, Ms=${r2(colSeismicMomentKnm)} kN·m`,
+      capacityLabel: `Md=${r2(colMdKnm)} kN·m (${numCols} cols, Z=${r2(seismicZoneZ)})`,
+      ratio: r2(chk06Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk06Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk06Pass
+        ? undefined
+        : "Add longitudinal/transverse X-bracing, increase column section, or verify fixed-base anchor moment resistance.",
+    },
+    {
+      id: "chk-snow",
+      code: "CHK-07",
+      title: "Roof Snow & Dead Gravity Flexural Check",
+      standardRef: "IS 875 (Part 4) Cl. 4",
+      formula: "S_roof = μ·S0; wu = 1.5·(DL + S_roof); Mu ≤ Md",
+      demandLabel: `S0=${r2(snowLoadKpa)} kPa, S_roof=${r2(roofSnowLoadKpa)} kPa, Mu=${r2(snowMuKnm)} kN·m`,
+      capacityLabel: `Md=${r2(trussMdKnm)} kN·m (μ=${r2(snowShapeFactor)}, α=${r2(roofSlopeDeg)}°)`,
+      ratio: r2(chk07Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk07Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk07Pass
+        ? undefined
+        : "Steepen roof pitch (>30°), upgrade arch/rafter pipe, reduce bay spacing, or design for manual snow shedding.",
+    },
+    {
+      id: "chk-connection",
+      code: "CHK-08",
+      title: "Eave Joint Bolt Shear & Site Weld Throat",
+      standardRef: "IS 800:2007 Cl. 10.3 & 10.5",
+      formula: "V_joint = max(Pu, 1.5·Tu) ≤ min(V_bolt, V_weld)",
+      demandLabel: `V_joint=${r2(jointDemandKn)} kN`,
+      capacityLabel: `Bolt ${boltsPerJoint}×M${boltDiameterMm}=${r2(boltCapKn)} kN; Weld ${weldLegMm}mm=${r2(weldCapKn)} kN`,
+      ratio: r2(chk08Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk08Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk08Pass
+        ? undefined
+        : "Upgrade bolt diameter (M12/M16), add extra bolts/gusset U-clamp, or increase fillet weld leg to 4–5mm.",
+    },
   ];
 
   const passedCount = checks.filter((c) => c.status === "PASS").length;
@@ -495,6 +693,13 @@ export function runPreliminaryStructuralChecks(
       pitSizeM: r2(pitSizeM),
       foundationDepthM: r2(foundationDepthM),
       hasSidewallCladding: input.hasSidewallCladding,
+      seismicZoneZ: r2(seismicZoneZ),
+      seismicCoeffCd: r3(seismicCoeffCd),
+      snowLoadKpa: r2(snowLoadKpa),
+      snowShapeFactor: r2(snowShapeFactor),
+      boltDiameterMm,
+      boltsPerJoint,
+      weldLegMm,
     },
     sections: {
       column: colSec,
@@ -504,9 +709,12 @@ export function runPreliminaryStructuralChecks(
     loads: {
       deadLoadKpa: r3(deadLoadKpa),
       cropLiveLoadKpa: r3(cropLiveLoadKpa),
+      roofSnowLoadKpa: r3(roofSnowLoadKpa),
       windRoofPressureKpa: r3(windRoofPressureKpa),
       windRoofUpliftKpa: r3(windRoofUpliftKpa),
       windWallPressureKpa: r3(windWallPressureKpa),
+      seismicWeightKn: r2(seismicWeightKn),
+      seismicBaseShearKn: r2(seismicBaseShearKn),
       tributaryAreaM2: r2(tributaryAreaM2),
     },
     checks,
@@ -514,9 +722,9 @@ export function runPreliminaryStructuralChecks(
     reviewCount,
     overallStatus: reviewCount === 0 ? "PRELIMINARY_PASS" : "REVIEW_REQUIRED",
     disclaimers: [
-      "PRELIMINARY SCREENING ONLY — Does not replace full 3D finite-element analysis, connection/weld design, seismic checks (NBC 105), or geotechnical soil testing.",
-      "Must be verified, adjusted for local site exposure/snow loads, and formally stamped by a licensed NEC-registered Civil/Structural Engineer prior to construction or municipal/DoA submission.",
-      "Assumed IS 1161 YSt-210 steel grade (fy = 210 MPa), ordinary soil bearing (100 kPa), and skin friction (15 kPa) unless overridden above.",
+      "PRELIMINARY SCREENING ONLY — Does not replace full 3D finite-element analysis, detailed gusset/weld design, or geotechnical soil testing.",
+      "Must be verified, adjusted for local site exposure, seismic detailing (NBC 105:2020), and snow loads (IS 875 Part 4), and formally stamped by a licensed NEC-registered Civil/Structural Engineer prior to construction or municipal/DoA submission.",
+      "Assumed IS 1161 YSt-210 steel grade (fy = 210 MPa), ordinary soil bearing (100 kPa), Grade 4.6 eave bolts, site fillet welds (fu = 330 MPa, γmw = 1.50), and skin friction (15 kPa) unless overridden above.",
     ],
   };
 }
