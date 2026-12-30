@@ -296,8 +296,6 @@ export function runPreliminaryStructuralChecks(
     1.2 * (deadLoadKpa + cropLiveLoadKpa + windRoofPressureKpa)
   );
 
-  void foundationDepthM;
-
   // -------------------------------------------------------------------------
   // CHK-01: Column Slenderness & Combined Axial + Wind Bending (IS 800)
   // -------------------------------------------------------------------------
@@ -361,6 +359,29 @@ export function runPreliminaryStructuralChecks(
   const chk03Ratio = Math.max(purlinBendRatio, purlinDeflRatio);
   const chk03Pass = chk03Ratio <= 1.0;
 
+  // -------------------------------------------------------------------------
+  // CHK-04: Foundation Soil Bearing Pressure (IS 456:2000 Cl. 34)
+  // -------------------------------------------------------------------------
+  const pierAreaM2 = pierSizeM * pierSizeM;
+  const pierWeightKn = 24 * pierAreaM2 * foundationDepthM;
+  const pServiceKn = (deadLoadKpa + cropLiveLoadKpa) * tributaryAreaM2 + pierWeightKn;
+  const bearingStressKpa = pServiceKn / pierAreaM2;
+  const chk04Ratio = bearingStressKpa / soilBearingKpa;
+  const chk04Pass = chk04Ratio <= 1.0;
+
+  // -------------------------------------------------------------------------
+  // CHK-05: Wind Uplift & Footing Anchorage Factor of Safety (FS >= 1.50)
+  // -------------------------------------------------------------------------
+  const netUpliftKn = Math.max(
+    0.01,
+    (windRoofUpliftKpa - 0.9 * deadLoadKpa) * tributaryAreaM2
+  );
+  const soilSkinFrictionKpa = 15; // conservative assumed skin friction in ordinary soil
+  const upliftResistKn =
+    pierWeightKn + 4 * pierSizeM * foundationDepthM * soilSkinFrictionKpa;
+  const upliftFs = upliftResistKn / netUpliftKn;
+  const chk05Pass = upliftFs >= 1.5;
+
   const checks: StructuralCheckItem[] = [
     {
       id: "chk-column",
@@ -418,6 +439,38 @@ export function runPreliminaryStructuralChecks(
         ? undefined
         : "Upgrade purlin pipe OD/wall thickness, add an extra intermediate purlin line, or reduce bay spacing to 2.0–2.5m.",
     },
+    {
+      id: "chk-bearing",
+      code: "CHK-04",
+      title: "M15 Footing Soil Bearing Pressure",
+      standardRef: "IS 456:2000 Cl. 34",
+      formula: "q_actual = (P_serv + W_pier) / B² ≤ qa",
+      demandLabel: `q_actual=${r2(bearingStressKpa)} kPa (${r2(pServiceKn)} kN)`,
+      capacityLabel: `qa=${r2(soilBearingKpa)} kPa (${pierSizeM.toFixed(2)}m sq. pier)`,
+      ratio: r2(chk04Ratio),
+      ratioKind: "D/C",
+      limitLabel: "≤ 1.00",
+      status: chk04Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk04Pass
+        ? undefined
+        : "Enlarge concrete footing pad width (e.g., 0.45×0.45m or 0.60×0.60m) and verify site soil bearing capacity via test pit.",
+    },
+    {
+      id: "chk-uplift",
+      code: "CHK-05",
+      title: "Wind Uplift & Anchorage Factor of Safety",
+      standardRef: "IS 875 (Part 3) Net Uplift",
+      formula: "FS = (W_pier + 4·B·D·f_s) / T_uplift ≥ 1.50",
+      demandLabel: `T_uplift=${r2(netUpliftKn)} kN (service)`,
+      capacityLabel: `R_resist=${r2(upliftResistKn)} kN (fs=15 kPa)`,
+      ratio: r2(upliftFs),
+      ratioKind: "FS",
+      limitLabel: "≥ 1.50",
+      status: chk05Pass ? "PASS" : "REVIEW_REQUIRED",
+      recommendation: chk05Pass
+        ? undefined
+        : "Deepen footing to ≥ 0.75–0.90m, widen concrete pier to 0.45×0.45m+, or add base anchor/deadman steel bars.",
+    },
   ];
 
   const passedCount = checks.filter((c) => c.status === "PASS").length;
@@ -460,6 +513,10 @@ export function runPreliminaryStructuralChecks(
     passedCount,
     reviewCount,
     overallStatus: reviewCount === 0 ? "PRELIMINARY_PASS" : "REVIEW_REQUIRED",
-    disclaimers: [],
+    disclaimers: [
+      "PRELIMINARY SCREENING ONLY — Does not replace full 3D finite-element analysis, connection/weld design, seismic checks (NBC 105), or geotechnical soil testing.",
+      "Must be verified, adjusted for local site exposure/snow loads, and formally stamped by a licensed NEC-registered Civil/Structural Engineer prior to construction or municipal/DoA submission.",
+      "Assumed IS 1161 YSt-210 steel grade (fy = 210 MPa), ordinary soil bearing (100 kPa), and skin friction (15 kPa) unless overridden above.",
+    ],
   };
 }
