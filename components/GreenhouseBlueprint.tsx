@@ -1,7 +1,16 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { Download } from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import { Download, FileCode2, Printer } from "lucide-react";
+import {
+  computeBlueprintPlanLayout,
+  computeExactRoofPoints,
+  pickStandardScale,
+  type BlueprintInput,
+  type BlueprintMember,
+  type BlueprintTitleMeta,
+} from "@/lib/blueprint-geometry";
+import { buildGreenhouseDxf } from "@/lib/dxf-export";
 import type { StructuralGeometry } from "@/lib/types";
 
 interface GreenhouseBlueprintProps {
@@ -13,9 +22,82 @@ interface GreenhouseBlueprintProps {
   dripLinesPerBed: number;
   bedSpacingM: number;
   mode?: "compact" | "full";
+  // Optional CAD metadata & member schedule (full engineer-ready package)
+  blueprintMeta?: BlueprintTitleMeta;
+  members?: BlueprintMember[];
+  bedWidthM?: number;
+  walkwayGapM?: number;
+  hasJali?: boolean;
+  polymerName?: string;
+  meshName?: string;
+  pitSizeM?: number;
+  pierSizeM?: number;
+  sheetLabel?: string;
+  onPrintBlueprints?: () => void;
 }
 
 type DrawingTab = "cross-section" | "side-elevation" | "floor-plan";
+
+function buildDefaultMembers(pipeMaterialType: string): BlueprintMember[] {
+  const isGI = pipeMaterialType === "GI Pipe";
+  const std = isGI ? "IS 1161 / NS (Hot-Dip GI)" : "IS 1161 / NS (Painted MS)";
+  return [
+    { tag: "C1", role: "Main Column", spec: `${pipeMaterialType} 60.3mm OD × 2.5mm`, odMm: 60.3, thicknessMm: 2.5, material: pipeMaterialType, standard: std },
+    { tag: "R1", role: "Arch / Rafter", spec: `${pipeMaterialType} 48.3mm OD × 2.0mm`, odMm: 48.3, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
+    { tag: "T1", role: "Tie Chord / King Post", spec: `${pipeMaterialType} 48.3mm OD × 2.0mm`, odMm: 48.3, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
+    { tag: "P1", role: "Longitudinal Purlin", spec: `${pipeMaterialType} 33.7mm OD × 1.8mm`, odMm: 33.7, thicknessMm: 1.8, material: pipeMaterialType, standard: std },
+    { tag: "B1", role: "Wind Bracing", spec: `${pipeMaterialType} 26.9mm OD × 1.6mm`, odMm: 26.9, thicknessMm: 1.6, material: pipeMaterialType, standard: std },
+    { tag: "D1", role: "Door Frame", spec: `${pipeMaterialType} 40×40mm × 1.8mm`, odMm: 40.0, thicknessMm: 1.8, material: pipeMaterialType, standard: std },
+  ];
+}
+
+function GridBubble({ cx, cy, label, r = 9 }: { cx: number; cy: number; label: string; r?: number }) {
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={r} fill="#ffffff" stroke="#153d2b" strokeWidth={1.1} />
+      <text
+        x={cx}
+        y={cy + 3.2}
+        textAnchor="middle"
+        fontSize="8.5"
+        fontWeight="700"
+        fill="#153d2b"
+        fontFamily="monospace"
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
+function ScaleBar({
+  x,
+  y,
+  pxPerM,
+  scaleLabel,
+}: {
+  x: number;
+  y: number;
+  pxPerM: number;
+  scaleLabel: string;
+}) {
+  const barMeters = pxPerM * 5 <= 110 ? 5 : pxPerM * 2 <= 110 ? 2 : 1;
+  const segPx = Math.max(18, barMeters * pxPerM);
+  const halfPx = segPx / 2;
+  return (
+    <g>
+      <rect x={x} y={y} width={halfPx} height={4.5} fill="#153d2b" stroke="#153d2b" strokeWidth={0.7} />
+      <rect x={x + halfPx} y={y} width={halfPx} height={4.5} fill="#ffffff" stroke="#153d2b" strokeWidth={0.7} />
+      <text x={x} y={y + 13} fontSize="7.5" fill="#153d2b" fontFamily="monospace">0</text>
+      <text x={x + segPx} y={y + 13} textAnchor="end" fontSize="7.5" fill="#153d2b" fontFamily="monospace">
+        {barMeters}m
+      </text>
+      <text x={x + segPx + 8} y={y + 5} fontSize="7.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+        SCALE {scaleLabel}
+      </text>
+    </g>
+  );
+}
 
 export function GreenhouseBlueprint({
   geometry,
@@ -26,20 +108,106 @@ export function GreenhouseBlueprint({
   dripLinesPerBed,
   bedSpacingM,
   mode = "compact",
+  blueprintMeta,
+  members: customMembers,
+  bedWidthM,
+  walkwayGapM,
+  hasJali = true,
+  polymerName = "200 Micron UV Polymer Film",
+  meshName = "40-Mesh UV Insect Net",
+  pitSizeM = 0.45,
+  pierSizeM = 0.3,
+  sheetLabel = "Sheet 1 of 1",
+  onPrintBlueprints,
 }: GreenhouseBlueprintProps) {
   const [activeTab, setActiveTab] = useState<DrawingTab>("cross-section");
   const crossRef = useRef<SVGSVGElement | null>(null);
   const sideRef = useRef<SVGSVGElement | null>(null);
   const planRef = useRef<SVGSVGElement | null>(null);
+  const detailsRef = useRef<SVGSVGElement | null>(null);
 
   const isGI = pipeMaterialType === "GI Pipe";
-  const steelColor = isGI ? "#2c5440" : "#1f3229";
-  const steelAccent = isGI ? "#398052" : "#506557";
+  const steelColor = isGI ? "#153d2b" : "#1f2e26";
+  const steelAccent = isGI ? "#287a50" : "#506557";
 
-  const downloadSvg = (
-    ref: React.RefObject<SVGSVGElement | null>,
-    filename: string
-  ) => {
+  const members = useMemo(
+    () => (customMembers && customMembers.length > 0 ? customMembers : buildDefaultMembers(pipeMaterialType)),
+    [customMembers, pipeMaterialType]
+  );
+
+  const meta: BlueprintTitleMeta = useMemo(
+    () =>
+      blueprintMeta ?? {
+        docNumber: `AAG-DRG-${new Date().getFullYear()}-${Math.round(geometry.lengthM)}X${Math.round(geometry.widthM)}-01`,
+        revision: "Rev. 00 (Preliminary)",
+        date: new Date().toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        projectName: `${geometry.lengthM}m × ${geometry.widthM}m ${geometry.roofShape === "V" ? "V-Shape Gable" : "Curved Arch"} Agricultural Greenhouse`,
+        clientName: "[To be filled — Client Name]",
+        siteLocation: "Nepal",
+        district: "Kaski",
+        companyName: "Aagami Agriculture Suppliers",
+        companyAddress: "Birauta, Pokhara-17, Kaski, Nepal",
+        companyPhone: "061-455304",
+        fieldType: "Open Plain Field",
+      },
+    [blueprintMeta, geometry.lengthM, geometry.widthM, geometry.roofShape]
+  );
+
+  const bpInput: BlueprintInput = useMemo(
+    () => ({
+      lengthM: geometry.lengthM,
+      widthM: geometry.widthM,
+      gutterHeightM: geometry.gutterHeightM,
+      ridgeHeightM: geometry.ridgeHeightM,
+      roofShape: geometry.roofShape,
+      numBaysLength: geometry.numBaysLength,
+      effectiveBaySpacingM: geometry.effectiveBaySpacingM,
+      numSpansWidth: geometry.numSpansWidth,
+      spanWidthM: geometry.spanWidthM,
+      foundationDepthM: geometry.foundationDepthM,
+      pitSizeM,
+      pierSizeM,
+      pipeMaterialType,
+      apronHeightM,
+      sidewallVentHeightM,
+      hasJali,
+      polymerName,
+      meshName,
+      includeDrip,
+      numBeds: geometry.numDripBeds,
+      bedWidthM: bedWidthM ?? Math.max(0.6, bedSpacingM - 0.35),
+      walkwayGapM: walkwayGapM ?? 0.4,
+      dripLinesPerBed,
+      members,
+      meta,
+    }),
+    [
+      geometry,
+      pitSizeM,
+      pierSizeM,
+      pipeMaterialType,
+      apronHeightM,
+      sidewallVentHeightM,
+      hasJali,
+      polymerName,
+      meshName,
+      includeDrip,
+      bedWidthM,
+      walkwayGapM,
+      bedSpacingM,
+      dripLinesPerBed,
+      members,
+      meta,
+    ]
+  );
+
+  const plan = useMemo(() => computeBlueprintPlanLayout(bpInput), [bpInput]);
+
+  const downloadSvg = (ref: React.RefObject<SVGSVGElement | null>, filename: string) => {
     if (!ref.current) return;
     const serializer = new XMLSerializer();
     const svgStr = serializer.serializeToString(ref.current);
@@ -48,6 +216,17 @@ export function GreenhouseBlueprint({
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadDxf = () => {
+    const dxfContent = buildGreenhouseDxf(bpInput);
+    const blob = new Blob([dxfContent], { type: "application/dxf;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${meta.docNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}-blueprint.dxf`;
     a.click();
     URL.revokeObjectURL(url);
   };
