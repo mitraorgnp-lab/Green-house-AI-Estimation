@@ -17,6 +17,7 @@ export interface BlueprintMember {
 export interface BlueprintTitleMeta {
   docNumber: string;
   revision: string;
+  revisionNote?: string;
   date: string;
   projectName: string;
   clientName: string;
@@ -26,6 +27,9 @@ export interface BlueprintTitleMeta {
   companyAddress: string;
   companyPhone: string;
   fieldType: string;
+  preparedBy?: string;
+  checkedBy?: string;
+  necRegNo?: string;
 }
 
 export interface BlueprintInput {

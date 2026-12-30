@@ -329,12 +329,18 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   // =========================================================================
   const tbX = input.lengthM + 6.5;
   const tbY = 0;
-  const tbW = 14.0;
+  const tbW = 15.0;
   const tbRowH = txtH * 2.1;
+  const revLine = input.meta.revisionNote
+    ? `REV NOTE: ${input.meta.revisionNote}`
+    : `REV NOTE: Preliminary issue for engineer verification`;
+  const prepLine = `PREPARED BY: ${input.meta.preparedBy?.trim() || "__________________"}`;
+  const checkLine = `CHECKED BY: ${input.meta.checkedBy?.trim() || "__________________"} | NEC REG: ${input.meta.necRegNo?.trim() || "____________"}`;
   const rows: string[] = [
     `COMPANY: ${input.meta.companyName}`,
     `ADDRESS: ${input.meta.companyAddress} | TEL: ${input.meta.companyPhone}`,
     `DRG NO: ${input.meta.docNumber} | REV: ${input.meta.revision} | DATE: ${input.meta.date}`,
+    revLine,
     `PROJECT: ${input.meta.projectName}`,
     `CLIENT: ${input.meta.clientName}`,
     `SITE: ${input.meta.siteLocation} (${input.meta.district})`,
@@ -342,7 +348,9 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
     `ROOF: ${input.roofShape === "V" ? "V-SHAPE GABLE" : "CURVED ARCH"} | G=${input.gutterHeightM}m R=${input.ridgeHeightM}m`,
     `--- MEMBER SCHEDULE ---`,
     ...input.members.map((m) => `${m.tag} (${m.role}): ${m.spec} [${m.standard}]`),
-    `--- APPROVAL NOTICE ---`,
+    `--- APPROVAL SIGN-OFF ---`,
+    prepLine,
+    checkLine,
     `PRELIMINARY CAD DRAWING - VERIFY & STAMP BY NEC ENGINEER`,
   ];
   const tbH = rows.length * tbRowH + tbRowH;
@@ -350,6 +358,143 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   rows.forEach((line, idx) => {
     const ry = tbY + tbH - (idx + 1.2) * tbRowH;
     dxf.text("TITLEBLOCK", tbX + 0.4, ry, txtH * 0.72, line);
+  });
+
+  // =========================================================================
+  // 5. ENLARGED CONSTRUCTION DETAILS D1-D3 (Above Title Block, No Overlap)
+  // =========================================================================
+  const detX = tbX;
+  const detY = Math.max(secY, tbH + 3.5);
+  const panelW = 5.0;
+  const panelH = 4.8;
+  const detTxt = Math.max(0.16, txtH * 0.46);
+
+  dxf.text(
+    "TITLEBLOCK",
+    detX,
+    detY + panelH + detTxt * 2.2,
+    txtH * 1.1,
+    "ENLARGED CONSTRUCTION DETAILS (D1 - D3)"
+  );
+  dxf.rect("DETAILS", detX, detY, panelW * 3, panelH);
+  dxf.line("DETAILS", detX + panelW, detY, detX + panelW, detY + panelH);
+  dxf.line("DETAILS", detX + panelW * 2, detY, detX + panelW * 2, detY + panelH);
+
+  // DETAIL D1: M15 FOUNDATION PIER (SCALE 1:20)
+  dxf.text("DETAILS", detX + 0.25, detY + panelH - 0.42, detTxt * 1.05, "DETAIL D1: M15 FOUNDATION PIER");
+  dxf.text("DIMS", detX + 0.25, detY + panelH - 0.72, detTxt * 0.85, "SCALE 1:20 | IS 456 (1:2:4 PCC)");
+  const d1GlY = detY + 2.85;
+  dxf.line("DETAILS", detX + 0.25, d1GlY, detX + panelW - 0.25, d1GlY);
+  // Drainage trench
+  dxf.line("FOUNDATION", detX + 0.35, d1GlY, detX + 0.55, d1GlY - 0.45);
+  dxf.line("FOUNDATION", detX + 0.55, d1GlY - 0.45, detX + 0.95, d1GlY - 0.45);
+  dxf.line("FOUNDATION", detX + 0.95, d1GlY - 0.45, detX + 1.1, d1GlY);
+  dxf.text("DIMS", detX + 0.3, d1GlY + 0.14, detTxt * 0.75, "GL +/-0.00");
+  dxf.text("DIMS", detX + 0.28, d1GlY - 0.68, detTxt * 0.72, "DRAIN TRENCH");
+  // Excavation pit & 75mm PCC blinding bed
+  dxf.rect("FOUNDATION", detX + 1.45, detY + 0.85, 1.85, 2.0);
+  dxf.rect("FOUNDATION", detX + 1.45, detY + 0.85, 1.85, 0.26);
+  // M15 Pier (+100mm above GL collar)
+  dxf.rect("STEEL_MAIN", detX + 1.75, detY + 1.11, 1.25, 2.04);
+  // Embedded C1 column shaft & DIA 12 anchor bar
+  dxf.rect("STEEL_MAIN", detX + 2.22, detY + 1.32, 0.31, 2.38);
+  dxf.line("STEEL_SEC", detX + 1.88, detY + 1.48, detX + 2.86, detY + 1.48);
+  // Callouts
+  dxf.text("DIMS", detX + 2.66, detY + 3.46, detTxt * 0.75, "C1 COLUMN");
+  dxf.text("DIMS", detX + 3.08, detY + 3.0, detTxt * 0.72, "+100mm COLLAR");
+  dxf.text("DIMS", detX + 3.08, detY + 2.1, detTxt * 0.75, `M15 ${fmt(input.pierSizeM)}x${fmt(input.pierSizeM)}m`);
+  dxf.text("DIMS", detX + 3.08, detY + 1.46, detTxt * 0.72, "DIA 12 ANCHOR");
+  dxf.text("DIMS", detX + 3.08, detY + 0.94, detTxt * 0.72, "75mm PCC BED");
+  dxf.text(
+    "DIMS",
+    detX + 0.35,
+    detY + 0.38,
+    detTxt * 0.78,
+    `PIT ${fmt(input.pitSizeM)}x${fmt(input.pitSizeM)}x${fmt(input.foundationDepthM)}m DEEP`
+  );
+
+  // DETAIL D2: EAVE / TRUSS / GUTTER JOINT (SCALE 1:10)
+  const d2X = detX + panelW;
+  dxf.text("DETAILS", d2X + 0.25, detY + panelH - 0.42, detTxt * 1.05, "DETAIL D2: EAVE / TRUSS JOINT");
+  dxf.text("DIMS", d2X + 0.25, detY + panelH - 0.72, detTxt * 0.85, "SCALE 1:10 | CLAMP & BOLT");
+  // Column top
+  dxf.rect("STEEL_MAIN", d2X + 2.25, detY + 0.65, 0.5, 2.0);
+  // Tie chord T1
+  dxf.rect("STEEL_SEC", d2X + 0.45, detY + 2.28, 4.1, 0.36);
+  // Angled rafters R1
+  dxf.line("STEEL_MAIN", d2X + 2.5, detY + 2.64, d2X + 0.45, detY + 3.6);
+  dxf.line("STEEL_MAIN", d2X + 2.5, detY + 2.64, d2X + 4.55, detY + 3.6);
+  dxf.line("STEEL_MAIN", d2X + 2.5, detY + 2.48, d2X + 0.45, detY + 3.44);
+  dxf.line("STEEL_MAIN", d2X + 2.5, detY + 2.48, d2X + 4.55, detY + 3.44);
+  // Valley gutter G1
+  dxf.line("CLADDING", d2X + 1.98, detY + 2.98, d2X + 2.1, detY + 2.64);
+  dxf.line("CLADDING", d2X + 2.1, detY + 2.64, d2X + 2.9, detY + 2.64);
+  dxf.line("CLADDING", d2X + 2.9, detY + 2.64, d2X + 3.02, detY + 2.98);
+  // GI U-Clamp & M10/M12 Bolt
+  dxf.rect("STEEL_SEC", d2X + 2.12, detY + 2.14, 0.76, 0.62);
+  dxf.circle("STEEL_SEC", d2X + 2.5, detY + 2.46, 0.08);
+  // Callouts
+  dxf.text("DIMS", d2X + 3.05, detY + 3.05, detTxt * 0.75, "GI GUTTER (G1)");
+  dxf.text("DIMS", d2X + 3.05, detY + 1.72, detTxt * 0.72, "GI U-CLAMP +");
+  dxf.text("DIMS", d2X + 3.05, detY + 1.44, detTxt * 0.72, "M10/M12 BOLT");
+  dxf.text("DIMS", d2X + 0.42, detY + 1.9, detTxt * 0.75, "TIE CHORD (T1)");
+  dxf.text("DIMS", d2X + 0.35, detY + 0.38, detTxt * 0.72, "TORQUE BOLTS & TOUCH-UP ZINC");
+
+  // DETAIL D3: CLADDING LOCKING & APRON (SCALE 1:10)
+  const d3X = detX + panelW * 2;
+  dxf.text("DETAILS", d3X + 0.25, detY + panelH - 0.42, detTxt * 1.05, "DETAIL D3: CLADDING LOCKING");
+  dxf.text("DIMS", d3X + 0.25, detY + panelH - 0.72, detTxt * 0.85, "SCALE 1:10 | C-PROFILE & APRON");
+  // Column segment
+  dxf.rect("STEEL_MAIN", d3X + 0.85, detY + 0.95, 0.38, 2.75);
+  // GI/Al C-Profile channel
+  dxf.line("STEEL_MAIN", d3X + 1.23, detY + 2.5, d3X + 1.72, detY + 2.5);
+  dxf.line("STEEL_MAIN", d3X + 1.72, detY + 2.5, d3X + 1.72, detY + 3.05);
+  dxf.line("STEEL_MAIN", d3X + 1.72, detY + 3.05, d3X + 1.23, detY + 3.05);
+  // Zigzag spring wire
+  dxf.line("STEEL_SEC", d3X + 1.34, detY + 2.58, d3X + 1.62, detY + 2.68);
+  dxf.line("STEEL_SEC", d3X + 1.62, detY + 2.68, d3X + 1.34, detY + 2.78);
+  dxf.line("STEEL_SEC", d3X + 1.34, detY + 2.78, d3X + 1.62, detY + 2.88);
+  dxf.line("STEEL_SEC", d3X + 1.62, detY + 2.88, d3X + 1.34, detY + 2.98);
+  // Roof polymer film
+  dxf.line("CLADDING", d3X + 1.66, detY + 2.8, d3X + 1.66, detY + 3.72);
+  // Sidewall insect net (if present)
+  if (input.hasJali) {
+    dxf.line("CLADDING", d3X + 1.66, detY + 1.72, d3X + 1.66, detY + 2.7);
+  }
+  // Apron + 150mm soil tuck + Ground line
+  dxf.line("DETAILS", d3X + 0.35, detY + 1.25, d3X + panelW - 0.3, detY + 1.25);
+  dxf.line("CLADDING", d3X + 1.66, detY + 1.75, d3X + 1.66, detY + 0.92);
+  dxf.line("CLADDING", d3X + 1.66, detY + 0.92, d3X + 2.15, detY + 0.92);
+  // Callouts
+  dxf.text("DIMS", d3X + 1.98, detY + 3.45, detTxt * 0.72, "ROOF POLYMER FILM");
+  dxf.text("DIMS", d3X + 1.98, detY + 2.95, detTxt * 0.72, "GI/AL C-PROFILE");
+  dxf.text("DIMS", d3X + 1.98, detY + 2.68, detTxt * 0.72, "ZIGZAG SPRING WIRE");
+  if (input.hasJali) {
+    dxf.text("DIMS", d3X + 1.98, detY + 2.15, detTxt * 0.72, "SIDEWALL JALI / NET");
+  }
+  dxf.text("DIMS", d3X + 1.98, detY + 1.6, detTxt * 0.72, `${fmt(input.apronHeightM)}m APRON SHEET`);
+  dxf.text("DIMS", d3X + 2.25, detY + 0.88, detTxt * 0.7, "150mm SOIL TUCK");
+  dxf.text("DIMS", d3X + 0.35, detY + 0.38, detTxt * 0.72, "TAUT TENSIONING | NO WIND GAPS");
+
+  // =========================================================================
+  // 6. GENERAL STRUCTURAL NOTES (Above Details D1-D3)
+  // =========================================================================
+  const notesY = detY + panelH + 2.2;
+  const noteRowH = txtH * 1.8;
+  const notes = [
+    "GENERAL STRUCTURAL NOTES",
+    "1. All dimensions are in meters (m) unless noted; verify site layout before excavation.",
+    "2. Concrete: M15 (1:2:4) PCC per IS 456:2000 with 20mm down aggregate; cure min. 7 days.",
+    `3. Structural steel: ${input.pipeMaterialType} per IS 1161 / NS; coat weld joints with cold-galv/primer.`,
+    `4. Cladding: ${input.polymerName}${input.hasJali ? `; ${input.meshName}` : "; Open sidewalls"}.`,
+    "5. Verify local wind (IS 875 Pt 3), seismic (NBC 105), snow (Pt 4) & soil bearing on site.",
+    "6. Do NOT scale drawings; requires review & stamp by licensed NEC-registered engineer.",
+  ];
+  const notesH = notes.length * noteRowH + noteRowH * 0.8;
+  dxf.rect("DETAILS", detX, notesY, panelW * 3, notesH);
+  notes.forEach((line, idx) => {
+    const ry = notesY + notesH - (idx + 1.1) * noteRowH;
+    dxf.text(idx === 0 ? "TITLEBLOCK" : "DETAILS", detX + 0.35, ry, idx === 0 ? txtH * 0.85 : txtH * 0.66, line);
   });
 
   dxf.pair(0, "ENDSEC");
