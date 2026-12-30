@@ -169,6 +169,102 @@ export function StructuralCalcSheet({
         </label>
       </div>
 
+      {/* 1. Design Basis & Factored Load Summary */}
+      <div className="print-avoid-break">
+        <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
+          1. Site Design Basis &amp; Load Summary (SI Units)
+        </h3>
+        <table className="paper-bill-table text-[10px]">
+          <tbody>
+            <tr>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold w-[22%]">District / Exposure</td>
+              <td className="px-2 py-1 w-[28%]">
+                {report.basis.district} ({report.basis.fieldType})
+              </td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold w-[22%]">Design Wind Vz</td>
+              <td className="px-2 py-1 font-mono w-[28%]">
+                Vb={report.basis.basicWindSpeedMs} × k1={report.basis.riskFactorK1} × k2={report.basis.terrainFactorK2} × k3={report.basis.topographyK3} = <strong>{report.basis.designWindSpeedMs} m/s</strong>
+              </td>
+            </tr>
+            <tr>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Wind Pressure pz</td>
+              <td className="px-2 py-1 font-mono">
+                0.6×Vz² = <strong>{report.basis.designWindPressureKpa} kPa</strong> (Uplift {report.loads.windRoofUpliftKpa} kPa)
+              </td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Gravity Loads</td>
+              <td className="px-2 py-1 font-mono">
+                DL={report.loads.deadLoadKpa} kPa · Crop LL={report.loads.cropLiveLoadKpa} kPa
+              </td>
+            </tr>
+            <tr>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Steel / Foundation</td>
+              <td className="px-2 py-1 font-mono">
+                {report.basis.pipeMaterialType} (fy={report.basis.steelFyMpa} MPa) · Pier {report.basis.pierSizeM.toFixed(2)}²×{report.basis.foundationDepthM.toFixed(2)}m
+              </td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Soil &amp; Tributary</td>
+              <td className="px-2 py-1 font-mono">
+                qa={report.basis.soilBearingKpa} kPa · Atrib={report.loads.tributaryAreaM2} m² · {report.basis.hasSidewallCladding ? "Enclosed/Jali" : "Open Sides"}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* 2. CHS Section Properties */}
+      <div className="print-avoid-break">
+        <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
+          2. Hollow Circular Tube Section Properties (IS 1161 / IS 800 Table 2)
+        </h3>
+        <table className="paper-bill-table text-[9.5px]">
+          <thead>
+            <tr className="bg-[#153d2b] text-white print:bg-[#e7f3eb] print:text-[#111815]">
+              <th className="px-2 py-1 text-left">Tag / Member</th>
+              <th className="px-1.5 py-1 text-right">OD × t (mm)</th>
+              <th className="px-1.5 py-1 text-right">Area (mm²)</th>
+              <th className="px-1.5 py-1 text-right">I (mm⁴)</th>
+              <th className="px-1.5 py-1 text-right">Ze (mm³)</th>
+              <th className="px-1.5 py-1 text-right">Zp (mm³)</th>
+              <th className="px-1.5 py-1 text-right">r (mm)</th>
+              <th className="px-2 py-1 text-center">Class (D/t)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["C1 Column", report.sections.column],
+                ["R1 Arch / Rafter", report.sections.truss],
+                ["P1 Purlin", report.sections.purlin],
+              ] as const
+            ).map(([label, s]) => (
+              <tr key={label}>
+                <td className="px-2 py-1 font-semibold">
+                  {label} — <span className="font-normal text-[#415b4a]">{s.name}</span>
+                </td>
+                <td className="px-1.5 py-1 text-right font-mono tabular-nums">
+                  {s.odMm} × {s.thicknessMm}
+                </td>
+                <td className="px-1.5 py-1 text-right font-mono tabular-nums">{s.areaMm2}</td>
+                <td className="px-1.5 py-1 text-right font-mono tabular-nums">
+                  {s.momentOfInertiaMm4.toLocaleString()}
+                </td>
+                <td className="px-1.5 py-1 text-right font-mono tabular-nums">
+                  {s.elasticModulusMm3.toLocaleString()}
+                </td>
+                <td className="px-1.5 py-1 text-right font-mono tabular-nums">
+                  {s.plasticModulusMm3.toLocaleString()}
+                </td>
+                <td className="px-1.5 py-1 text-right font-mono tabular-nums">
+                  {s.radiusOfGyrationMm}
+                </td>
+                <td className="px-2 py-1 text-center font-mono text-[9px]">
+                  {s.sectionClass} ({s.dtRatio})
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
     </article>
   );
 }
