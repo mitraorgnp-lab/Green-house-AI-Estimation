@@ -133,8 +133,31 @@ describe("Blueprint CAD Geometry & AutoCAD R12 DXF Export", () => {
     expect(dxf).toContain("NEC ENGINEER");
     expect(dxf).toContain("SECTION A-A");
     expect(dxf).toContain("ELEVATION B-B");
+    expect(dxf).toContain("DETAIL D1: M15 FOUNDATION PIER");
+    expect(dxf).toContain("DETAIL D2: EAVE / TRUSS JOINT");
+    expect(dxf).toContain("DETAIL D3: CLADDING LOCKING");
+    expect(dxf).toContain("GENERAL STRUCTURAL NOTES");
     expect(dxf).toContain("LINE");
     expect(dxf).toContain("CIRCLE");
     expect(dxf).toContain("TEXT");
+  });
+
+  it("embeds optional revision note and reviewer metadata inside the DXF title block", () => {
+    const dxf = buildGreenhouseDxf({
+      ...sampleInput,
+      meta: {
+        ...sampleInput.meta,
+        revision: "Rev. 01",
+        revisionNote: "Updated for Mustang wind check",
+        preparedBy: "Estimator A",
+        checkedBy: "Reviewer B",
+        necRegNo: "12345-CIVIL",
+      },
+    });
+    expect(dxf).toContain("Rev. 01");
+    expect(dxf).toContain("Updated for Mustang wind check");
+    expect(dxf).toContain("Estimator A");
+    expect(dxf).toContain("Reviewer B");
+    expect(dxf).toContain("12345-CIVIL");
   });
 });

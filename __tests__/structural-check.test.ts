@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   computeChsSectionProps,
+  getDefaultDistrictSeismicZoneZ,
+  getDefaultDistrictSnowLoadKpa,
   getDefaultDistrictWindSpeedMs,
   runPreliminaryStructuralChecks,
 } from "../lib/structural-check";
@@ -18,14 +20,22 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     expect(props.sectionClass).toBe("Plastic (Class 1)");
   });
 
-  it("elevates default wind speed for high-altitude Himalayan districts", () => {
+  it("elevates default wind speed, seismic zone, and snow load for Himalayan/hill districts", () => {
     expect(getDefaultDistrictWindSpeedMs("Mustang")).toBe(50);
     expect(getDefaultDistrictWindSpeedMs("Manang")).toBe(50);
     expect(getDefaultDistrictWindSpeedMs("Kaski")).toBe(47);
     expect(getDefaultDistrictWindSpeedMs("Chitwan")).toBe(47);
+
+    expect(getDefaultDistrictSeismicZoneZ("Kathmandu")).toBe(0.35);
+    expect(getDefaultDistrictSeismicZoneZ("Kaski")).toBe(0.35);
+    expect(getDefaultDistrictSeismicZoneZ("Chitwan")).toBe(0.30);
+
+    expect(getDefaultDistrictSnowLoadKpa("Mustang")).toBe(0.75);
+    expect(getDefaultDistrictSnowLoadKpa("Jumla")).toBe(0.75);
+    expect(getDefaultDistrictSnowLoadKpa("Kaski")).toBe(0);
   });
 
-  it("returns all 5 IS 875/800/456 checks and computes exact design wind pressure", () => {
+  it("returns all 8 IS 875/800/456/NBC 105 checks and computes exact design wind pressure", () => {
     const report = runPreliminaryStructuralChecks({
       lengthM: 24,
       widthM: 8,
@@ -47,14 +57,27 @@ describe("Preliminary Structural Design Basis & Checks", () => {
       hasSidewallCladding: true,
     });
 
-    expect(report.checks).toHaveLength(5);
+    expect(report.checks).toHaveLength(8);
+    expect(report.checks.map((c) => c.code)).toEqual([
+      "CHK-01",
+      "CHK-02",
+      "CHK-03",
+      "CHK-04",
+      "CHK-05",
+      "CHK-06",
+      "CHK-07",
+      "CHK-08",
+    ]);
     const expectedVz = 47 * 0.82 * 1.0 * 1.0;
     expect(report.basis.designWindSpeedMs).toBeCloseTo(expectedVz, 1);
     expect(report.basis.designWindPressureKpa).toBeCloseTo(
       (0.6 * expectedVz * expectedVz) / 1000,
       2
     );
-    expect(report.passedCount + report.reviewCount).toBe(5);
+    expect(report.basis.seismicZoneZ).toBe(0.35);
+    expect(report.basis.snowLoadKpa).toBe(0);
+    expect(report.loads.seismicBaseShearKn).toBeGreaterThan(0);
+    expect(report.passedCount + report.reviewCount).toBe(8);
     expect(report.disclaimers.length).toBeGreaterThanOrEqual(2);
     for (const c of report.checks) {
       expect(Number.isFinite(c.ratio)).toBe(true);
@@ -115,5 +138,52 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     const lightUplift = light.checks.find((c) => c.code === "CHK-05")!;
     const upUplift = upgraded.checks.find((c) => c.code === "CHK-05")!;
     expect(upUplift.ratio).toBeGreaterThan(lightUplift.ratio);
+  });
+
+  it("applies snow load, seismic zone, and bolt/weld upgrades accurately in CHK-06..CHK-08", () => {
+    const base = {
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.5,
+      roofShape: "V" as const,
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.54,
+      foundationDepthM: 0.6,
+      pierSizeM: 0.3,
+      columnPipe: { name: 'GI 2"', odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1"', odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe",
+      district: "Mustang",
+      hasSidewallCladding: true,
+    };
+
+    const m10 = runPreliminaryStructuralChecks({
+      ...base,
+      boltDiameterMm: 10,
+      boltsPerJoint: 2,
+      weldLegMm: 3,
+      snowLoadKpa: 0.75,
+    });
+    const m16 = runPreliminaryStructuralChecks({
+      ...base,
+      boltDiameterMm: 16,
+      boltsPerJoint: 4,
+      weldLegMm: 5,
+      snowLoadKpa: 0,
+    });
+
+    expect(m10.loads.roofSnowLoadKpa).toBeGreaterThan(0);
+    expect(m16.loads.roofSnowLoadKpa).toBe(0);
+    expect(m10.checks.find((c) => c.code === "CHK-07")!.ratio).toBeGreaterThan(
+      m16.checks.find((c) => c.code === "CHK-07")!.ratio
+    );
+    expect(m16.checks.find((c) => c.code === "CHK-08")!.ratio).toBeLessThan(
+      m10.checks.find((c) => c.code === "CHK-08")!.ratio
+    );
+    expect(m10.checks.find((c) => c.code === "CHK-06")!.ratio).toBeGreaterThan(0);
   });
 });
