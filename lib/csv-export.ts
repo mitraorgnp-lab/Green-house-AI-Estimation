@@ -1,3 +1,5 @@
+import type { AgentEstimationResult } from "./agent-calculator";
+import type { EngineeringEstimatePackage } from "./engineering-estimate";
 import type { EstimateSummary, StandardBoqItem, StructureBoqItem } from "./types";
 
 function escapeCsvCell(value: string | number | null | undefined): string {
@@ -177,6 +179,107 @@ export function buildOrderBoqCsv(params: {
   rows.push(["Cost per sq.m (NPR)", "", params.summary.costPerSqmNPR]);
 
   // Prepend UTF-8 BOM so Nepali Devanagari characters (जाली) open cleanly in Excel
+  const csvBody = rows
+    .map((r) => r.map(escapeCsvCell).join(","))
+    .join("\r\n");
+  return `\uFEFF${csvBody}`;
+}
+
+export function buildEngineeringBoqCsv(
+  pkg: EngineeringEstimatePackage,
+  result: AgentEstimationResult
+): string {
+  const rows: Array<Array<string | number>> = [];
+
+  rows.push([pkg.contractorName]);
+  rows.push(["GREENHOUSE ENGINEERING ESTIMATE — MEASUREMENT BOOK & BOQ"]);
+  rows.push(["Document No.", pkg.docNumber, "MB Ref.", pkg.mbNumber]);
+  rows.push(["Revision", pkg.revision, "Date", pkg.preparationDate]);
+  rows.push(["Project Name", pkg.projectName, "Location", pkg.projectLocation]);
+  rows.push(["Client", pkg.clientName, "Phone", pkg.clientPhone]);
+  rows.push([]);
+
+  // Measurement Book (MB)
+  rows.push(["SECTION 1: MEASUREMENT BOOK (MB) TAKEOFF"]);
+  rows.push([
+    "S.N.",
+    "Item Code",
+    "Description",
+    "Location",
+    "Nos",
+    "Length (m)",
+    "Breadth (m)",
+    "Height/Depth (m)",
+    "Quantity",
+    "Unit",
+    "Formula",
+    "Remarks",
+  ]);
+  for (const row of pkg.mbRows) {
+    rows.push([
+      row.sn,
+      row.itemCode,
+      row.description,
+      row.location,
+      row.nos,
+      row.lengthM ?? "",
+      row.breadthM ?? "",
+      row.heightDepthM ?? "",
+      row.quantity,
+      row.unit,
+      row.formula,
+      row.remarks,
+    ]);
+  }
+  rows.push([]);
+
+  // Detailed BOQ
+  rows.push(["SECTION 2: DETAILED ENGINEERING ESTIMATE (BOQ)"]);
+  rows.push([
+    "S.N.",
+    "Part",
+    "Item Code",
+    "Description",
+    "MB Ref.",
+    "Qty",
+    "Unit",
+    "Rate (NPR)",
+    "Amount (NPR)",
+    "Basis",
+  ]);
+  for (const row of pkg.estimateRows) {
+    rows.push([
+      row.sn,
+      row.part,
+      row.itemCode,
+      row.description,
+      row.mbRef,
+      row.quantity,
+      row.unit,
+      row.rateNPR,
+      row.amountNPR,
+      row.basis,
+    ]);
+  }
+  rows.push([]);
+
+  // Part Totals & Grand Summary
+  rows.push(["SECTION 3: ABSTRACT SUMMARY (NPR)"]);
+  rows.push(["Component", "Amount (NPR)"]);
+  rows.push(["Part A — Civil & M15 Foundation Works", pkg.partTotals.A]);
+  rows.push(["Part B — Structural Steel Pipe Works", pkg.partTotals.B]);
+  rows.push(["Part C — Roof Polymer & Sidewall Jali Cladding", pkg.partTotals.C]);
+  rows.push(["Part D — Irrigation, Headworks & Climate Sensors", pkg.partTotals.D]);
+  rows.push(["Part E — Minor Consumables & Erection", pkg.partTotals.E]);
+  rows.push(["Sub-Total (Parts A–E)", result.subTotalNPR]);
+  rows.push([
+    `VAT (${result.vatEnabled ? result.vatRatePercent : 0}%)`,
+    result.vatAmountNPR,
+  ]);
+  rows.push(["GRAND TOTAL (NPR)", result.grandTotalNPR]);
+  rows.push(["Amount in Words", result.amountInWords]);
+  rows.push(["Cost per sq.m (NPR)", result.costPerSqmNPR]);
+
   const csvBody = rows
     .map((r) => r.map(escapeCsvCell).join(","))
     .join("\r\n");
