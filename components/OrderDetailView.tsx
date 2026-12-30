@@ -20,6 +20,11 @@ import {
   Wrench,
 } from "lucide-react";
 import { buildGreenhouseVisualPrompt, type VisualViewType } from "@/lib/ai-visuals";
+import {
+  parsePipeOdThickness,
+  type BlueprintMember,
+  type BlueprintTitleMeta,
+} from "@/lib/blueprint-geometry";
 import { buildOrderBoqCsv } from "@/lib/csv-export";
 import {
   addLocalOrderVisual,
@@ -139,6 +144,51 @@ export function OrderDetailView({
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
   };
+
+  const blueprintMembers: BlueprintMember[] = useMemo(() => {
+    const isGI = order.pipeMaterialType === "GI Pipe";
+    const std = isGI ? "IS 1161 / NS (Hot-Dip GI)" : "IS 1161 / NS (Painted MS)";
+    const col = structureBoq.find((i) => i.id === "struct-columns");
+    const arch = structureBoq.find((i) => i.id === "struct-roof-arches");
+    const tie = structureBoq.find((i) => i.id === "struct-truss-ties");
+    const purlin = structureBoq.find((i) => i.id === "struct-purlins");
+    const brace = structureBoq.find((i) => i.id === "struct-bracing");
+    const door = structureBoq.find((i) => i.id === "struct-door-frame");
+    const colDim = parsePipeOdThickness(col?.pipeSpec ?? "", 60.3, 2.5);
+    const archDim = parsePipeOdThickness(arch?.pipeSpec ?? "", 48.3, 2.0);
+    const purlinDim = parsePipeOdThickness(purlin?.pipeSpec ?? "", 33.7, 1.8);
+    const braceDim = parsePipeOdThickness(brace?.pipeSpec ?? "", 26.9, 1.6);
+    const doorDim = parsePipeOdThickness(door?.pipeSpec ?? "", 40.0, 1.8);
+    return [
+      { tag: "C1", role: "Main Column", spec: col?.pipeSpec ?? `${order.pipeMaterialType} 60.3×2.5mm`, odMm: colDim.odMm, thicknessMm: colDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "R1", role: "Arch / Rafter", spec: arch?.pipeSpec ?? `${order.pipeMaterialType} 48.3×2.0mm`, odMm: archDim.odMm, thicknessMm: archDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "T1", role: "Tie Chord / King Post", spec: tie?.pipeSpec ?? arch?.pipeSpec ?? `${order.pipeMaterialType} 48.3×2.0mm`, odMm: archDim.odMm, thicknessMm: archDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "P1", role: "Longitudinal Purlin", spec: purlin?.pipeSpec ?? `${order.pipeMaterialType} 33.7×1.8mm`, odMm: purlinDim.odMm, thicknessMm: purlinDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "B1", role: "Wind Bracing", spec: brace?.pipeSpec ?? `${order.pipeMaterialType} 26.9×1.6mm`, odMm: braceDim.odMm, thicknessMm: braceDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "D1", role: "Door Frame", spec: door?.pipeSpec ?? `${order.pipeMaterialType} 40×1.8mm`, odMm: doorDim.odMm, thicknessMm: doorDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+    ];
+  }, [structureBoq, order.pipeMaterialType]);
+
+  const blueprintMeta: BlueprintTitleMeta = useMemo(
+    () => ({
+      docNumber: order.quoteNumber,
+      revision: "Rev. 00 (Preliminary)",
+      date: new Date(order.orderDate).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }),
+      projectName: `${order.lengthM}m × ${order.widthM}m ${order.roofShape === "V" ? "V-Shape Gable" : "Curved Arch"} Greenhouse`,
+      clientName: order.clientName,
+      siteLocation: order.clientAddress,
+      district: order.clientDistrict,
+      companyName: settings.companyName,
+      companyAddress: settings.companyAddress,
+      companyPhone: settings.companyPhone,
+      fieldType: order.fieldType,
+    }),
+    [order, settings]
+  );
 
   const selectedVisual = useMemo(
     () =>
@@ -657,7 +707,11 @@ export function OrderDetailView({
       {/* ================================================================= */}
       <div
         className={`${
-          activeTab === "bill" ? "block" : "hidden print:block"
+          activeTab === "bill"
+            ? "block"
+            : activeTab === "blueprint"
+              ? "hidden"
+              : "hidden print:block"
         } mx-auto max-w-[880px] paper-bill-sheet p-3 sm:p-5 print-container`}
       >
         {/* Classic Double-Frame Paper Border */}
@@ -1190,11 +1244,11 @@ export function OrderDetailView({
       </div>
 
       {/* ================================================================= */}
-      {/* TAB 2: STRUCTURAL BLUEPRINTS */}
+      {/* TAB 2: ENGINEER-READY BLUEPRINTS, DXF EXPORT & STRUCTURAL CALCS   */}
       {/* ================================================================= */}
       {activeTab === "blueprint" && (
-        <div className="no-print space-y-6">
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="space-y-6 print-container">
+          <div className="no-print grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
             {[
               { label: "Footprint", val: `${order.lengthM}m × ${order.widthM}m` },
               { label: "Area", val: `${order.areaSqm} m²` },
@@ -1238,6 +1292,13 @@ export function OrderDetailView({
             dripLinesPerBed={order.dripLinesPerBed}
             bedSpacingM={order.bedSpacingM}
             mode="full"
+            blueprintMeta={blueprintMeta}
+            members={blueprintMembers}
+            hasJali={Boolean(order.meshName)}
+            polymerName={order.polymerName}
+            meshName={order.meshName}
+            sheetLabel="Sheet 1 of 2"
+            onPrintBlueprints={() => window.print()}
           />
         </div>
       )}
