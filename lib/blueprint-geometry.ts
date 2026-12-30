@@ -168,3 +168,97 @@ export function pickStandardScale(
     mmPerMeter: 1000 / maxDenom,
   };
 }
+
+function indexToGridLetter(idx: number): string {
+  let n = idx;
+  let out = "";
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return out;
+}
+
+/**
+ * Computes exact plan coordinates for grid axes, columns, collision-free entry door,
+ * and true-scale raised beds + drip lateral lines.
+ */
+export function computeBlueprintPlanLayout(input: BlueprintInput): BlueprintPlanLayout {
+  const numSpans = Math.max(1, input.numSpansWidth);
+  const numBays = Math.max(1, input.numBaysLength);
+  const spanW = input.widthM / numSpans;
+  const bayL = input.lengthM / numBays;
+
+  const widthAxes = Array.from({ length: numSpans + 1 }, (_, i) => ({
+    label: indexToGridLetter(i),
+    xM: i * spanW,
+  }));
+
+  const lengthAxes = Array.from({ length: numBays + 1 }, (_, j) => ({
+    label: String(j + 1),
+    zM: j * bayL,
+  }));
+
+  const columns: BlueprintPlanLayout["columns"] = [];
+  for (const wa of widthAxes) {
+    for (const la of lengthAxes) {
+      columns.push({
+        xM: wa.xM,
+        zM: la.zM,
+        gridRef: `${wa.label}-${la.label}`,
+      });
+    }
+  }
+
+  // Always center door inside a span — NEVER on an interior column axis (e.g., 2-span houses)
+  const doorSpanIndex = Math.floor(numSpans / 2);
+  const doorCenterXM = (doorSpanIndex + 0.5) * spanW;
+  const doorWidthM = Math.min(2.0, spanW * 0.45);
+
+  // True-scale raised crop beds centered inside width
+  const beds: BlueprintPlanLayout["beds"] = [];
+  const bedLengthM = Math.max(1, input.lengthM - 1.0);
+  const zStartM = (input.lengthM - bedLengthM) / 2;
+  const zEndM = zStartM + bedLengthM;
+
+  if (input.includeDrip && input.numBeds > 0) {
+    const bw = Math.max(0.4, input.bedWidthM);
+    const gap = Math.max(0.2, input.walkwayGapM);
+    const pitch = bw + gap;
+    const rawSpan = input.numBeds * bw + Math.max(0, input.numBeds - 1) * gap;
+    const scaleFit = rawSpan > input.widthM - 0.6 ? (input.widthM - 0.6) / rawSpan : 1;
+    const effBw = bw * scaleFit;
+    const effPitch = pitch * scaleFit;
+    const totalBedsSpan = effBw + (input.numBeds - 1) * effPitch;
+    const firstStart = (input.widthM - totalBedsSpan) / 2;
+    const lines = Math.max(1, Math.min(3, Math.round(input.dripLinesPerBed)));
+
+    for (let i = 0; i < input.numBeds; i++) {
+      const xStartM = firstStart + i * effPitch;
+      const xEndM = xStartM + effBw;
+      const dripXsM = Array.from(
+        { length: lines },
+        (_, l) => xStartM + ((l + 1) / (lines + 1)) * effBw
+      );
+      beds.push({
+        index: i + 1,
+        xStartM,
+        xEndM,
+        zStartM,
+        zEndM,
+        dripXsM,
+      });
+    }
+  }
+
+  return {
+    widthAxes,
+    lengthAxes,
+    columns,
+    doorSpanIndex,
+    doorCenterXM,
+    doorWidthM,
+    beds,
+    bedLengthM,
+  };
+}
