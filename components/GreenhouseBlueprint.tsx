@@ -852,96 +852,153 @@ export function GreenhouseBlueprint({
 
   if (mode === "full") {
     return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-white/85 p-5 shadow-sm print-avoid-break">
-            <div className="mb-3.5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-extrabold tracking-[0.18em] text-[#6c8b6c]">
-                  DRAWING 01
-                </span>
-                <h3 className="text-sm font-extrabold text-[#153d2b]">
-                  Front Cross-Section
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => downloadSvg(crossRef, "greenhouse-cross-section.svg")}
-                className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f6f4ec] px-3 py-1.5 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
-              >
-                <Download className="h-3.5 w-3.5" />
-                SVG
-              </button>
-            </div>
-            {renderCrossSection()}
+      <div className="space-y-4 print-container">
+        {/* Screen-only Action Toolbar */}
+        <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#dce4d8] bg-white px-4 py-3 shadow-xs">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[0.1em] text-[#153d2b]">
+              CAD-Standard Blueprint Set · Uniform Metric Scales
+            </p>
+            <p className="text-[11px] text-[#526356]">
+              Exact circular arch, structural grid axes, enlarged details (D1–D3), member schedule &amp; NEC stamp block.
+            </p>
           </div>
-
-          <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-white/85 p-5 shadow-sm print-avoid-break">
-            <div className="mb-3.5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-extrabold tracking-[0.18em] text-[#6c8b6c]">
-                  DRAWING 02
-                </span>
-                <h3 className="text-sm font-extrabold text-[#153d2b]">
-                  Side Elevation (Pillar Spacing ≤ 3m)
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => downloadSvg(sideRef, "greenhouse-side-elevation.svg")}
-                className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f6f4ec] px-3 py-1.5 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
-              >
-                <Download className="h-3.5 w-3.5" />
-                SVG
-              </button>
-            </div>
-            {renderSideElevation()}
-          </div>
-        </div>
-
-        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-white/85 p-5 shadow-sm print-avoid-break">
-          <div className="mb-3.5 flex items-center justify-between">
-            <div>
-              <span className="text-[10px] font-extrabold tracking-[0.18em] text-[#6c8b6c]">
-                DRAWING 03
-              </span>
-              <h3 className="text-sm font-extrabold text-[#153d2b]">
-                Top-Down Structural Grid &amp; Drip Plan
-              </h3>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => downloadSvg(planRef, "greenhouse-floor-plan.svg")}
-              className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f6f4ec] px-3 py-1.5 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
+              onClick={downloadDxf}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#153d2b] bg-[#eff8f1] px-3.5 py-1.5 text-xs font-bold text-[#153d2b] transition hover:bg-[#dce9d5]"
             >
-              <Download className="h-3.5 w-3.5" />
-              SVG
+              <FileCode2 className="h-3.5 w-3.5" />
+              Export AutoCAD .DXF
             </button>
-          </div>
-          {renderFloorPlan()}
-        </div>
-
-        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-white/85 p-5 shadow-sm print-avoid-break">
-          <div className="mb-3.5 flex items-center justify-between">
-            <div>
-              <span className="text-[10px] font-extrabold tracking-[0.18em] text-[#6c8b6c]">
-                DRAWING 04
-              </span>
-              <h3 className="text-sm font-extrabold text-[#153d2b]">
-                Enlarged Structural Details (D1–D3)
-              </h3>
-            </div>
             <button
               type="button"
-              onClick={() => downloadSvg(detailsRef, "greenhouse-details.svg")}
-              className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f6f4ec] px-3 py-1.5 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
+              onClick={() => downloadSvg(crossRef, `${meta.docNumber}-section-AA.svg`)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-white px-3 py-1.5 text-xs font-semibold text-[#244b32] hover:bg-[#f1f5ed]"
             >
               <Download className="h-3.5 w-3.5" />
-              SVG
+              Sec SVG
             </button>
+            <button
+              type="button"
+              onClick={() => downloadSvg(planRef, `${meta.docNumber}-plan.svg`)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-white px-3 py-1.5 text-xs font-semibold text-[#244b32] hover:bg-[#f1f5ed]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Plan SVG
+            </button>
+            {onPrintBlueprints && (
+              <button
+                type="button"
+                onClick={onPrintBlueprints}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#287a50]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print Blueprints
+              </button>
+            )}
           </div>
-          {renderDetailsSheet()}
         </div>
+
+        {/* Framed CAD Sheet */}
+        <article className="paper-bill-sheet p-3 sm:p-4 print-container">
+          <div className="border-2 border-[#1b2821] p-2.5 sm:p-3 space-y-2.5">
+            {/* Sheet Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#153d2b] pb-1.5">
+              <div>
+                <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#355c3d]">
+                  Structural Drawing Sheet · SI Units (Meters / Millimeters) · {sheetLabel}
+                </p>
+                <h2 className="text-sm font-black uppercase tracking-tight text-[#111815]">
+                  {meta.projectName}
+                </h2>
+              </div>
+              <span className="rounded border border-[#b45309] bg-[#fffbeb] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#92400e]">
+                Preliminary — Requires NEC Engineer Review &amp; Stamp
+              </span>
+            </div>
+
+            {/* Section A-A & Elevation B-B */}
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 print-avoid-break">
+              {renderCrossSection()}
+              {renderSideElevation()}
+            </div>
+
+            {/* Foundation, Grid & Drip Plan */}
+            <div className="print-avoid-break">{renderFloorPlan()}</div>
+
+            {/* Enlarged Construction Details D1-D3 */}
+            <div className="print-avoid-break">{renderDetailsSheet()}</div>
+
+            {/* Member Schedule + General Notes */}
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 print-avoid-break">
+              <div className="lg:col-span-7">
+                <table className="paper-bill-table text-[9px]">
+                  <thead>
+                    <tr className="bg-[#153d2b] text-white">
+                      <th className="px-1.5 py-1 text-center w-8">Tag</th>
+                      <th className="px-2 py-1 text-left">Member Role</th>
+                      <th className="px-2 py-1 text-left">Section / Specification</th>
+                      <th className="px-2 py-1 text-left">Standard</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((m) => (
+                      <tr key={m.tag}>
+                        <td className="px-1.5 py-1 text-center font-mono font-bold text-[#153d2b]">
+                          {m.tag}
+                        </td>
+                        <td className="px-2 py-1 font-semibold">{m.role}</td>
+                        <td className="px-2 py-1 font-mono">{m.spec}</td>
+                        <td className="px-2 py-1 text-[#415b4a]">{m.standard}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="lg:col-span-5 border border-[#2b3830] bg-[#fcfbf6] p-2 text-[8.5px] leading-[1.35] text-[#1f2e26]">
+                <p className="font-extrabold uppercase tracking-[0.06em] text-[#111815] mb-1">
+                  General Structural Notes
+                </p>
+                <ol className="list-decimal pl-3.5 space-y-0.5">
+                  <li>All dimensions in meters unless noted; verify site layout prior to excavation.</li>
+                  <li>Concrete: M15 (1:2:4) PCC with 20mm down aggregate; cure min. 7 days.</li>
+                  <li>Steel: {pipeMaterialType} per IS 1161 / NS; weld joints cold-galv/primer coated.</li>
+                  <li>Cladding: {polymerName}{hasJali ? `; ${meshName}` : ""}.</li>
+                  <li>Do NOT scale drawings; follow figured dimensions and NEC engineer instructions.</li>
+                </ol>
+              </div>
+            </div>
+
+            {/* Official CAD Title Block & NEC Stamp Area */}
+            <table className="paper-bill-table text-[9px] print-avoid-break">
+              <tbody>
+                <tr>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold w-[14%]">Contractor</td>
+                  <td className="px-2 py-1 font-bold w-[36%]">
+                    {meta.companyName} · {meta.companyAddress}
+                  </td>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold w-[13%]">Drawing No.</td>
+                  <td className="px-2 py-1 font-mono font-bold w-[37%]">
+                    {meta.docNumber} · {meta.revision} · {meta.date}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold">Client / Site</td>
+                  <td className="px-2 py-1">
+                    {meta.clientName} — {meta.siteLocation} ({meta.district})
+                  </td>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold">Approvals</td>
+                  <td className="px-2 py-1">
+                    Prepared: ________ &nbsp; Checked: ________ &nbsp; <strong>NEC Eng. / Stamp:</strong> ____________
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
       </div>
     );
   }
@@ -951,9 +1008,9 @@ export function GreenhouseBlueprint({
       <div className="flex items-center gap-1 rounded-full bg-[#f1f5ed] p-1 border border-[#e0e7dc]">
         {(
           [
-            { id: "cross-section", label: "Section" },
-            { id: "side-elevation", label: "Elevation" },
-            { id: "floor-plan", label: "Floor Plan" },
+            { id: "cross-section", label: "Section A–A" },
+            { id: "side-elevation", label: "Elevation B–B" },
+            { id: "floor-plan", label: "Grid Plan" },
           ] as const
         ).map((tab) => (
           <button
