@@ -733,6 +733,123 @@ export function GreenhouseBlueprint({
     );
   };
 
+  // =========================================================================
+  // 4. ENLARGED CONSTRUCTION DETAILS (D1 FOUNDATION, D2 JOINT, D3 CLADDING)
+  // =========================================================================
+  const renderDetailsSheet = () => {
+    return (
+      <svg
+        ref={detailsRef}
+        viewBox="0 0 720 205"
+        className="w-full h-auto rounded-lg border border-[#2b3830] bg-[#ffffff]"
+      >
+        {/* Dividers */}
+        <line x1="240" y1="0" x2="240" y2="205" stroke="#2b3830" strokeWidth="1" />
+        <line x1="480" y1="0" x2="480" y2="205" stroke="#2b3830" strokeWidth="1" />
+
+        {/* DETAIL D1: M15 FOUNDATION PIER */}
+        <g transform="translate(0,0)">
+          <text x="12" y="18" fontSize="9.5" fontWeight="800" fill="#153d2b">
+            DETAIL D1 · M15 FOOTING PIER
+          </text>
+          <text x="12" y="29" fontSize="7.5" fill="#415b4a" fontFamily="monospace">
+            SCALE 1:20 · IS 456 (1:2:4 PCC)
+          </text>
+          {/* Ground & Trench */}
+          <line x1="16" y1="78" x2="224" y2="78" stroke="#1b2821" strokeWidth="1.4" />
+          <path d="M 16,78 L 28,96 L 52,96 L 60,78" fill="#dbeafe" stroke="#1d4ed8" strokeWidth="0.9" />
+          <text x="16" y="73" fontSize="6.5" fill="#153d2b" fontFamily="monospace">GL ±0.00</text>
+          <text x="16" y="106" fontSize="6" fill="#1d4ed8" fontFamily="monospace">Drain Trench</text>
+          {/* Excavation Pit */}
+          <rect x="74" y="78" width="92" height="92" fill="#f3f4f6" stroke="#64748b" strokeDasharray="3 2" strokeWidth="1" />
+          {/* 75mm PCC Blinding / Soling */}
+          <rect x="74" y="158" width="92" height="12" fill="#cbd5e1" stroke="#334155" strokeWidth="0.8" />
+          {/* M15 Pier */}
+          <rect x="88" y="64" width="64" height="94" fill="#d6dfd9" stroke="#1b2821" strokeWidth="1.3" />
+          {/* Steel Column + Cross Anchor Bar */}
+          <rect x="112" y="38" width="16" height="114" fill="#64748b" stroke="#153d2b" strokeWidth="1.1" />
+          <line x1="94" y1="142" x2="146" y2="142" stroke="#153d2b" strokeWidth="2.8" />
+          {/* Callouts */}
+          <text x="134" y="48" fontSize="6.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">C1 Column</text>
+          <text x="156" y="70" fontSize="6.5" fill="#153d2b" fontFamily="monospace">+100mm Collar</text>
+          <text x="170" y="114" fontSize="6.5" fill="#153d2b" fontFamily="monospace">M15 Pier</text>
+          <text x="170" y="123" fontSize="6.5" fill="#415b4a" fontFamily="monospace">{pierSizeM.toFixed(2)}×{pierSizeM.toFixed(2)}m</text>
+          <text x="170" y="143" fontSize="6" fill="#153d2b" fontFamily="monospace">Ø12 Anchor</text>
+          <text x="170" y="166" fontSize="6" fill="#415b4a" fontFamily="monospace">75mm PCC Bed</text>
+          <text x="120" y="186" textAnchor="middle" fontSize="7" fontWeight="700" fill="#153d2b" fontFamily="monospace">
+            Pit {pitSizeM.toFixed(2)}×{pitSizeM.toFixed(2)}×{geometry.foundationDepthM.toFixed(2)}m deep
+          </text>
+        </g>
+
+        {/* DETAIL D2: COLUMN-TRUSS-GUTTER JOINT */}
+        <g transform="translate(240,0)">
+          <text x="12" y="18" fontSize="9.5" fontWeight="800" fill="#153d2b">
+            DETAIL D2 · EAVE / TRUSS JOINT
+          </text>
+          <text x="12" y="29" fontSize="7.5" fill="#415b4a" fontFamily="monospace">
+            SCALE 1:10 · CLAMP &amp; BOLT
+          </text>
+          {/* Vertical Column */}
+          <rect x="108" y="88" width="24" height="96" fill="#94a3b8" stroke="#153d2b" strokeWidth="1.2" />
+          {/* Tie Chord */}
+          <rect x="26" y="88" width="188" height="16" fill="#cbd5e1" stroke="#153d2b" strokeWidth="1.1" />
+          {/* Angled Rafters */}
+          <line x1="120" y1="88" x2="212" y2="46" stroke="#153d2b" strokeWidth="10" strokeLinecap="round" />
+          <line x1="120" y1="88" x2="212" y2="46" stroke="#cbd5e1" strokeWidth="7" strokeLinecap="round" />
+          <line x1="120" y1="88" x2="28" y2="46" stroke="#153d2b" strokeWidth="10" strokeLinecap="round" />
+          <line x1="120" y1="88" x2="28" y2="46" stroke="#cbd5e1" strokeWidth="7" strokeLinecap="round" />
+          {/* Valley Gutter */}
+          <path d="M 96,74 L 102,88 L 138,88 L 144,74" fill="#dbeafe" stroke="#1d4ed8" strokeWidth="2" />
+          {/* Gusset Clamp & M12 Bolt */}
+          <rect x="103" y="83" width="34" height="28" fill="none" stroke="#b45309" strokeWidth="1.8" strokeDasharray="3 1" />
+          <circle cx="120" cy="96" r="3.5" fill="#b45309" />
+          <text x="150" y="64" fontSize="6.5" fontWeight="700" fill="#1d4ed8" fontFamily="monospace">GI Gutter (G1)</text>
+          <text x="148" y="122" fontSize="6.5" fontWeight="700" fill="#b45309" fontFamily="monospace">GI U-Clamp +</text>
+          <text x="148" y="131" fontSize="6.5" fill="#b45309" fontFamily="monospace">M10/M12 Bolt</text>
+          <text x="30" y="120" fontSize="6.5" fill="#153d2b" fontFamily="monospace">Tie Chord (T1)</text>
+          <text x="120" y="196" textAnchor="middle" fontSize="6.5" fill="#415b4a" fontFamily="monospace">
+            Verify bolt torque &amp; anti-rust touch-up
+          </text>
+        </g>
+
+        {/* DETAIL D3: C-PROFILE, ZIGZAG & APRON */}
+        <g transform="translate(480,0)">
+          <text x="12" y="18" fontSize="9.5" fontWeight="800" fill="#153d2b">
+            DETAIL D3 · CLADDING LOCKING
+          </text>
+          <text x="12" y="29" fontSize="7.5" fill="#415b4a" fontFamily="monospace">
+            SCALE 1:10 · C-PROFILE &amp; APRON
+          </text>
+          {/* Steel Column segment */}
+          <rect x="52" y="42" width="18" height="122" fill="#94a3b8" stroke="#153d2b" strokeWidth="1.1" />
+          {/* C-Profile Channel */}
+          <path d="M 70,68 L 92,68 L 92,92 L 70,92" fill="#e2e8f0" stroke="#153d2b" strokeWidth="1.6" />
+          {/* Zigzag wire inside channel */}
+          <polyline points="74,72 88,76 74,80 88,84 74,88" fill="none" stroke="#b91c1c" strokeWidth="1.4" />
+          {/* UV Film above */}
+          <path d="M 88,44 L 88,78" stroke="#0284c7" strokeWidth="2.4" />
+          {/* Insect Net below */}
+          <path d="M 88,82 L 88,128" stroke="#16a34a" strokeWidth="2.2" strokeDasharray="3 2" />
+          {/* Apron tucked into soil */}
+          <path d="M 88,126 L 88,166 L 106,166" fill="none" stroke="#334155" strokeWidth="2.6" />
+          <line x1="16" y1="150" x2="224" y2="150" stroke="#1b2821" strokeWidth="1.2" />
+          {/* Labels */}
+          <text x="104" y="54" fontSize="6.5" fontWeight="700" fill="#0284c7" fontFamily="monospace">Roof Polymer Film</text>
+          <text x="104" y="76" fontSize="6.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">GI/Al C-Profile</text>
+          <text x="104" y="88" fontSize="6.5" fontWeight="700" fill="#b91c1c" fontFamily="monospace">Zigzag Spring Wire</text>
+          <text x="104" y="114" fontSize="6.5" fontWeight="700" fill="#16a34a" fontFamily="monospace">Sidewall Jali / Net</text>
+          <text x="104" y="138" fontSize="6.5" fontWeight="700" fill="#334155" fontFamily="monospace">
+            {apronHeightM.toFixed(1)}m Apron Sheet
+          </text>
+          <text x="114" y="168" fontSize="6" fill="#415b4a" fontFamily="monospace">150mm soil tuck</text>
+          <text x="120" y="196" textAnchor="middle" fontSize="6.5" fill="#415b4a" fontFamily="monospace">
+            Taut tensioning · No wind-flap gaps
+          </text>
+        </g>
+      </svg>
+    );
+  };
+
   if (mode === "full") {
     return (
       <div className="space-y-6">
@@ -802,6 +919,28 @@ export function GreenhouseBlueprint({
             </button>
           </div>
           {renderFloorPlan()}
+        </div>
+
+        <div className="rounded-[1.5rem] border border-[#e0e7dc] bg-white/85 p-5 shadow-sm print-avoid-break">
+          <div className="mb-3.5 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-extrabold tracking-[0.18em] text-[#6c8b6c]">
+                DRAWING 04
+              </span>
+              <h3 className="text-sm font-extrabold text-[#153d2b]">
+                Enlarged Structural Details (D1–D3)
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => downloadSvg(detailsRef, "greenhouse-details.svg")}
+              className="no-print inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-[#f6f4ec] px-3 py-1.5 text-xs font-semibold text-[#244b32] transition hover:bg-[#e4eddd]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              SVG
+            </button>
+          </div>
+          {renderDetailsSheet()}
         </div>
       </div>
     );
