@@ -273,4 +273,62 @@ describe("Engineering Estimate & Measurement Book (MB) Consistency", () => {
     const installLine = result.lineItems.find((l) => l.id === "installation")!;
     expect(installLine.qtyLabel).toBe("1 L.S.");
   });
+
+  it("reconciles every estimateRow qty * rate === amount exactly and isolates docNumbers by projectId", () => {
+    const input = makeInput({ lengthM: 24, widthM: 8, topShape: "Curve", roofSlopeDeg: 45 });
+    const result = calculateAgentEstimation(input, DEFAULT_AGENT_CATALOG);
+    const pkgA = buildEngineeringEstimatePackage({
+      projectId: "PRJA",
+      customerName: "Farm A",
+      customerPhone: "",
+      location: "Pokhara, Kaski",
+      lengthM: input.lengthM,
+      widthM: input.widthM,
+      gutterHeightM: input.gutterHeightM,
+      ridgeHeightM: input.ridgeHeightM,
+      columnSpacingM: input.columnSpacingM,
+      pipeMaterialType: input.pipeMaterialType,
+      sidewallNetHeightM: input.sidewallNetHeightM,
+      includeIrrigation: true,
+      dripLinesPerDam: 2,
+      includeMotor: input.includeMotor,
+      includeAutoMixture: input.includeAutoMixture,
+      lumpsumNote: "",
+      settings: DEFAULT_AGENT_CATALOG.settings,
+      result,
+    });
+    const pkgB = buildEngineeringEstimatePackage({
+      projectId: "PRJB",
+      customerName: "Farm B",
+      customerPhone: "",
+      location: "Jomsom, Mustang",
+      lengthM: input.lengthM,
+      widthM: input.widthM,
+      gutterHeightM: input.gutterHeightM,
+      ridgeHeightM: input.ridgeHeightM,
+      columnSpacingM: input.columnSpacingM,
+      pipeMaterialType: input.pipeMaterialType,
+      sidewallNetHeightM: input.sidewallNetHeightM,
+      includeIrrigation: true,
+      dripLinesPerDam: 2,
+      includeMotor: input.includeMotor,
+      includeAutoMixture: input.includeAutoMixture,
+      lumpsumNote: "",
+      settings: DEFAULT_AGENT_CATALOG.settings,
+      result,
+    });
+
+    expect(pkgA.docNumber).not.toBe(pkgB.docNumber);
+    for (const row of pkgA.estimateRows) {
+      const expected = Math.round(row.quantity * row.rateNPR * 100) / 100;
+      expect(expected).toBe(row.amountNPR);
+    }
+    const partsSum =
+      pkgA.partTotals.A +
+      pkgA.partTotals.B +
+      pkgA.partTotals.C +
+      pkgA.partTotals.D +
+      pkgA.partTotals.E;
+    expect(Math.abs(partsSum - result.subTotalNPR)).toBeLessThanOrEqual(0.01);
+  });
 });

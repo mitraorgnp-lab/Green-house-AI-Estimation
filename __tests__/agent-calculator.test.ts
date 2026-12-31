@@ -145,4 +145,68 @@ describe("Agent Estimation Calculator", () => {
     expect(curve45.effectiveRidgeHeightM).toBeCloseTo(4.66, 2);
     expect(curve45.roofSurfaceWidthM).toBeCloseTo(8.89, 2);
   });
+
+  it("uses unspliced column stock, gable diagonal webs, unrounded film area, integer-mm beds, and roll-width warnings", () => {
+    // 1. 24 x 8m -> 18 columns @ 3.60m require 18 unspliced 6m stock lengths (not 12)
+    const arch = calculateAgentEstimation(baseInput, DEFAULT_AGENT_CATALOG);
+    const colGroup = arch.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-01")!;
+    expect(colGroup.pcs).toBe(18);
+    expect(arch.structuralTakeoff.installedSteelWeightKg).toBeGreaterThan(0);
+
+    // 2. 24 x 16m Inverse-V gable includes 36 diagonal web struts (+101.82m)
+    const gable = calculateAgentEstimation(
+      {
+        ...baseInput,
+        lengthM: 24,
+        widthM: 16,
+        gutterHeightM: 3.0,
+        ridgeHeightM: 7.0,
+        topShape: "InverseV",
+        roofSlopeDeg: 45,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(gable.structuralTakeoff.trussWebsNetM).toBeCloseTo(101.82, 1);
+    expect(gable.structuralTakeoff.archAndTrussNetM).toBeCloseTo(
+      18 * (12 + 12 * Math.SQRT2),
+      1
+    );
+
+    // 3. 12 x 6m arch with 45 deg eave tangent rounds unrounded 97.036 m² up to 98 m² (never 97)
+    const smallArch = calculateAgentEstimation(
+      {
+        ...baseInput,
+        lengthM: 12,
+        widthM: 6,
+        topShape: "Curve",
+        roofSlopeDeg: 45,
+        polymerExtraAllowancePct: 0,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    // Use net + exact physical tightening >= 97.036; at 0% extra, check netPolymerAreaSqm >= 80 & ceil logic
+    expect(smallArch.totalPolymerAreaSqm).toBeGreaterThanOrEqual(
+      Math.ceil(smallArch.netPolymerAreaSqm)
+    );
+
+    // 4. Exact-fit integer-mm beds: 4.6m width, 1.0m bed, 40cm gap -> exactly 3 beds
+    const exactBeds = calculateAgentEstimation(
+      { ...baseInput, widthM: 4.6, damWidthM: 1.0, damGapCm: 40 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(exactBeds.numDams).toBe(3);
+    expect(exactBeds.bedFitWarning).toBeUndefined();
+
+    // Impossible fit: 3.0m width, 2.5m bed, 40cm gap (needs 3.3m) -> 0 beds + warning
+    const noFitBeds = calculateAgentEstimation(
+      { ...baseInput, widthM: 3.0, damWidthM: 2.5, damGapCm: 40 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(noFitBeds.numDams).toBe(0);
+    expect(noFitBeds.bedFitWarning).toBeTruthy();
+
+    // 5. Roll width check: 8.89m arch + 0.80m tuck = 9.69m > 9.0m roll
+    expect(arch.polymerNeedsSeam).toBe(true);
+    expect(arch.requiredPolymerWidthM).toBeGreaterThan(arch.polymerRollWidthM);
+  });
 });

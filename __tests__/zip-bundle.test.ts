@@ -134,6 +134,7 @@ describe("ZIP Engineering Bundle, Calc Overrides & Engineering CSV", () => {
       windSpeedMs: 50,
       terrainCategory: 1,
       soilBearingKpa: 120,
+      soilSkinFrictionKpa: 10,
       cropLiveLoadKpa: 0.25,
       steelFyMpa: 210,
       seismicZoneZ: 0.35,

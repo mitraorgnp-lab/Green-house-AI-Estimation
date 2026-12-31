@@ -659,4 +659,38 @@ describe("Nepal Formatting, PAN & Land Conversion Helpers", () => {
       }).success
     ).toBe(true);
   });
+
+  it("allocates unspliced 6m stock lengths for columns and uses semi-ellipse parity for tall arches", () => {
+    // 24 x 8m has 18 columns of 3.60m (3.0m gutter + 0.6m footing) -> 1 col/6m tube -> 18 stock lengths
+    const res = calculateGreenhouseEstimate(baseInput, mockCatalog);
+    const cols = res.structureBoq.find((i) => i.id === "struct-columns")!;
+    expect(cols.pieces6m).toBe(18);
+    expect(cols.formulaNote).toContain("unspliced stock");
+    expect(res.summary.installedSteelWeightKg).toBeDefined();
+    expect(res.summary.installedSteelWeightKg!).toBeLessThan(res.summary.totalSteelWeightKg);
+
+    // Tall arch: 4m span, 3m gutter, 6m ridge (rise 3m > halfSpan 2m) -> Ramanujan semi-ellipse ~7.93m
+    const tall = computeStructuralGeometry({
+      ...baseInput,
+      widthM: 4,
+      gutterHeightM: 3,
+      ridgeHeightM: 6,
+      roofShape: "Curve",
+    });
+    expect(tall.archRadiusM).toBeNull();
+    expect(tall.roofSpanSurfaceLengthM).toBeCloseTo(7.93, 1);
+
+    // Half-up paisa rounding on 1.5% insurance for 12 x 8m arch, 2m bays
+    const halfUp = calculateGreenhouseEstimate(
+      { ...baseInput, lengthM: 12, widthM: 8, columnSpacingM: 2, roofShape: "Curve" },
+      mockCatalog
+    );
+    const base =
+      halfUp.summary.materialSubtotalNPR +
+      halfUp.summary.laborCostNPR +
+      halfUp.summary.transportCostNPR;
+    expect(halfUp.summary.insuranceCostNPR).toBe(
+      Math.round((base * 1.5 + 1e-9)) / 100
+    );
+  });
 });

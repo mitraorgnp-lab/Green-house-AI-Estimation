@@ -20,24 +20,27 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     expect(props.sectionClass).toBe("Plastic (Class 1)");
   });
 
-  it("elevates default wind speed, seismic zone, and snow load for Himalayan/hill districts", () => {
-    expect(getDefaultDistrictWindSpeedMs("Mustang")).toBe(50);
-    expect(getDefaultDistrictWindSpeedMs("Manang")).toBe(50);
+  it("elevates default wind speed (NBC 104), seismic zone (NBC 105:2025), and snow load (NBC 106)", () => {
+    expect(getDefaultDistrictWindSpeedMs("Mustang")).toBe(55);
+    expect(getDefaultDistrictWindSpeedMs("Manang")).toBe(55);
     expect(getDefaultDistrictWindSpeedMs("Kaski")).toBe(47);
     expect(getDefaultDistrictWindSpeedMs("Chitwan")).toBe(47);
 
+    expect(getDefaultDistrictSeismicZoneZ("Chitwan", "Bharatpur")).toBe(0.40);
     expect(getDefaultDistrictSeismicZoneZ("Kathmandu")).toBe(0.35);
-    expect(getDefaultDistrictSeismicZoneZ("Kaski")).toBe(0.35);
-    expect(getDefaultDistrictSeismicZoneZ("Chitwan")).toBe(0.30);
+    expect(getDefaultDistrictSeismicZoneZ("Kaski", "Pokhara")).toBe(0.35);
+    expect(getDefaultDistrictSeismicZoneZ("Kaski", "Annapurna")).toBe(0.30);
+    expect(getDefaultDistrictSeismicZoneZ("Jhapa")).toBe(0.30);
 
     expect(getDefaultDistrictSnowLoadKpa("Mustang")).toBe(0.75);
     expect(getDefaultDistrictSnowLoadKpa("Jumla")).toBe(0.75);
+    expect(getDefaultDistrictSnowLoadKpa("Sindhupalchok")).toBe(0.75);
     expect(getDefaultDistrictSnowLoadKpa("Kaski")).toBe(0);
 
     // Official NEPAL_DISTRICTS naming & case-insensitivity
-    expect(getDefaultDistrictSeismicZoneZ("Eastern Rukum")).toBe(0.35);
-    expect(getDefaultDistrictSeismicZoneZ("Western Rukum")).toBe(0.35);
-    expect(getDefaultDistrictWindSpeedMs("mustang")).toBe(50);
+    expect(getDefaultDistrictSeismicZoneZ("Eastern Rukum")).toBe(0.40);
+    expect(getDefaultDistrictSeismicZoneZ("Western Rukum")).toBe(0.40);
+    expect(getDefaultDistrictWindSpeedMs("mustang")).toBe(55);
     expect(getDefaultDistrictSnowLoadKpa("  jumla  ")).toBe(0.75);
   });
 
@@ -191,5 +194,13 @@ describe("Preliminary Structural Design Basis & Checks", () => {
       m10.checks.find((c) => c.code === "CHK-08")!.ratio
     );
     expect(m10.checks.find((c) => c.code === "CHK-06")!.ratio).toBeGreaterThan(0);
+
+    // CHK-05 dead-weight-only check (soilSkinFrictionKpa = 0) gives strictly lower FS
+    const withSkin = runPreliminaryStructuralChecks({ ...base, soilSkinFrictionKpa: 15 });
+    const deadOnly = runPreliminaryStructuralChecks({ ...base, soilSkinFrictionKpa: 0 });
+    expect(deadOnly.checks.find((c) => c.code === "CHK-05")!.ratio).toBeLessThan(
+      withSkin.checks.find((c) => c.code === "CHK-05")!.ratio
+    );
+    expect(deadOnly.checks.find((c) => c.code === "CHK-05")!.capacityLabel).toContain("W_pier=");
   });
 });
