@@ -1006,6 +1006,36 @@ const TOKEN_TRANSLITERATION_MAP: Readonly<Record<string, string>> = {
   kathmandu: "kathmandu",
 };
 
+const STREET_LANDMARK_TOKENS = new Set([
+  "road",
+  "rd",
+  "marg",
+  "marga",
+  "chowk",
+  "chok",
+  "chock",
+  "bazar",
+  "bazaar",
+  "buspark",
+  "highway",
+  "hwy",
+  "path",
+  "sadak",
+  "galli",
+  "gali",
+  "bridge",
+  "pul",
+  "gate",
+  "mod",
+  "lane",
+  "street",
+  "st",
+  "avenue",
+  "ave",
+  "bypass",
+  "ringroad",
+]);
+
 function normalizeText(value: string): string {
   return (value || "")
     .toLowerCase()
@@ -1013,17 +1043,25 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-function tokenizeStem(value: string): string[] {
+function tokenizeRaw(value: string): string[] {
   return normalizeText(value)
     .split(" ")
     .map((t) => t.replace(/\d+/g, ""))
     .filter((t) => t.length > 0)
-    .map((t) => TOKEN_TRANSLITERATION_MAP[t] ?? t)
-    .filter((t) => !ADMIN_SUFFIX_TOKENS.has(t));
+    .map((t) => TOKEN_TRANSLITERATION_MAP[t] ?? t);
 }
 
-function containsTokenSequence(haystack: string[], needle: string[]): boolean {
-  if (needle.length === 0 || needle.length > haystack.length) return false;
+function tokenizeStem(value: string): string[] {
+  return tokenizeRaw(value).filter((t) => !ADMIN_SUFFIX_TOKENS.has(t));
+}
+
+function findSequenceIndices(
+  haystack: string[],
+  needle: string[],
+  options?: { ignoreIfFollowedByLandmark?: boolean }
+): number[] {
+  const hits: number[] = [];
+  if (needle.length === 0 || needle.length > haystack.length) return hits;
   for (let i = 0; i <= haystack.length - needle.length; i++) {
     let allMatch = true;
     for (let j = 0; j < needle.length; j++) {
@@ -1032,9 +1070,14 @@ function containsTokenSequence(haystack: string[], needle: string[]): boolean {
         break;
       }
     }
-    if (allMatch) return true;
+    if (!allMatch) continue;
+    if (options?.ignoreIfFollowedByLandmark) {
+      const next = haystack[i + needle.length];
+      if (next && STREET_LANDMARK_TOKENS.has(next)) continue;
+    }
+    hits.push(i);
   }
-  return false;
+  return hits;
 }
 
 export function lookupNbc105SeismicZoneZ(
@@ -1062,126 +1105,155 @@ export function lookupNbc105SeismicZoneZ(
     if (u.z > districtMaxZ) districtMaxZ = u.z;
   }
 
+  const makeExact = (unit: Nbc105LocalUnit): Nbc105SeismicLookupResult => ({
+    z: unit.z,
+    district: canonical,
+    matchedUnit: unit.localUnit,
+    source: "exact_local_unit",
+    districtMinZ,
+    districtMaxZ,
+  });
+
   const rawQuery = (localUnitOrLocality || "").trim();
   if (rawQuery) {
     const normQuery = normalizeText(rawQuery);
-    const queryTokens = tokenizeStem(rawQuery);
+    const paddedQuery = ` ${normQuery} `;
 
-    // Priority 1: Exact normalized full local unit name match
+    // Priority 1a: Exact normalized full local unit name match
     const exact = units.find((u) => normalizeText(u.localUnit) === normQuery);
-    if (exact) {
-      return {
-        z: exact.z,
-        district: canonical,
-        matchedUnit: exact.localUnit,
-        source: "exact_local_unit",
-        districtMinZ,
-        districtMaxZ,
-      };
-    }
+    if (exact) return makeExact(exact);
 
-    if (queryTokens.length > 0) {
+    // Priority 1b: Leading full local unit name match (e.g. "Dharan Upamahanagarpalika, Ward 5, Itahari Road")
+    const leadingFull = units
+      .filter((u) => {
+        const nu = normalizeText(u.localUnit);
+        return nu.length > 0 && normQuery.startsWith(`${nu} `);
+      })
+      .sort((a, b) => b.localUnit.length - a.localUnit.length);
+    if (leadingFull.length > 0) return makeExact(leadingFull[0]);
+
+    // Priority 1c: Earliest bounded full local unit name (including admin suffix)
+    const containedFull = units
+      .map((u) => {
+        const nu = normalizeText(u.localUnit);
+        const pos = nu.length > 0 ? paddedQuery.indexOf(` ${nu} `) : -1;
+        return { unit: u, pos, len: nu.length };
+      })
+      .filter((m) => m.pos >= 0)
+      .sort((a, b) => a.pos - b.pos || b.len - a.len);
+    if (containedFull.length > 0) return makeExact(containedFull[0].unit);
+
+    // Raw tokens preserve word order & road/landmark suffixes (e.g. "Itahari Road", "Baglung Buspark")
+    const rawTokens = tokenizeRaw(rawQuery);
+    const hasLeadingNonAdminToken = rawTokens.length > 0 && !ADMIN_SUFFIX_TOKENS.has(rawTokens[0]);
+
+    if (rawTokens.length > 0) {
       const prepared = units.map((u) => ({
         unit: u,
         stemTokens: tokenizeStem(u.localUnit),
       }));
 
-      // Priority 2: Contiguous stem token sequence match (longest stem wins)
-      const seqMatches = prepared
-        .filter(({ stemTokens }) => containsTokenSequence(queryTokens, stemTokens))
-        .sort((a, b) => {
-          const tokDiff = b.stemTokens.length - a.stemTokens.length;
-          if (tokDiff !== 0) return tokDiff;
-          return b.stemTokens.join(" ").length - a.stemTokens.join(" ").length;
+      // Helper to resolve competing candidates conservatively:
+      // Prefer a match at index 0; otherwise take the highest Z (conservative).
+      const resolveCandidates = (
+        candidates: Array<{ unit: Nbc105LocalUnit; index: number; len: number }>
+      ): Nbc105LocalUnit | null => {
+        if (candidates.length === 0) return null;
+        if (candidates.length === 1) return candidates[0].unit;
+        const atStart = candidates
+          .filter((c) => c.index === 0)
+          .sort((a, b) => b.len - a.len || b.unit.z - a.unit.z);
+        if (atStart.length > 0) return atStart[0].unit;
+        const sortedConservative = [...candidates].sort(
+          (a, b) => b.unit.z - a.unit.z || a.index - b.index || b.len - a.len
+        );
+        return sortedConservative[0].unit;
+      };
+
+      // Priority 2: Contiguous stem token sequence match on raw tokens, ignoring street/landmark qualifiers
+      const seqCandidates: Array<{ unit: Nbc105LocalUnit; index: number; len: number }> = [];
+      for (const { unit, stemTokens } of prepared) {
+        const hits = findSequenceIndices(rawTokens, stemTokens, {
+          ignoreIfFollowedByLandmark: true,
         });
-      if (seqMatches.length > 0) {
-        const best = seqMatches[0].unit;
-        return {
-          z: best.z,
-          district: canonical,
-          matchedUnit: best.localUnit,
-          source: "exact_local_unit",
-          districtMinZ,
-          districtMaxZ,
-        };
+        if (hits.length > 0) {
+          seqCandidates.push({
+            unit,
+            index: hits[0],
+            len: stemTokens.join(" ").length,
+          });
+        }
+      }
+      const bestSeq = resolveCandidates(seqCandidates);
+      if (bestSeq) return makeExact(bestSeq);
+
+      // Priority 2b: Exact stem-joined query (for queries like "Pokhara Lekhnath")
+      const queryStemStr = tokenizeStem(rawQuery).join(" ");
+      if (queryStemStr) {
+        const exactStemJoinedMatches = prepared
+          .filter(({ stemTokens }) => stemTokens.length > 0 && stemTokens.join(" ") === queryStemStr)
+          .sort((a, b) => b.stemTokens.length - a.stemTokens.length);
+        if (exactStemJoinedMatches.length > 0) {
+          return makeExact(exactStemJoinedMatches[0].unit);
+        }
       }
 
-      // Priority 2b: Query contains exact unit stem sequence with full unit name substring
-      const exactStemJoinedMatches = prepared
-        .filter(({ stemTokens }) => {
-          if (stemTokens.length === 0) return false;
-          const stemStr = stemTokens.join(" ");
-          const queryStr = queryTokens.join(" ");
-          return queryStr === stemStr;
-        })
-        .sort((a, b) => b.stemTokens.length - a.stemTokens.length);
-      if (exactStemJoinedMatches.length > 0) {
-        const best = exactStemJoinedMatches[0].unit;
-        return {
-          z: best.z,
-          district: canonical,
-          matchedUnit: best.localUnit,
-          source: "exact_local_unit",
-          districtMinZ,
-          districtMaxZ,
-        };
-      }
-
-      // Priority 3a: Prefix match for extended names (e.g. Janakpurdham -> Janakpur)
-      const prefixMatches = prepared.filter(({ stemTokens }) => {
-        if (stemTokens.length !== 1) return false;
+      // Priority 3a: Prefix match for extended names (e.g. Janakpurdham -> Janakpur), ignoring road/landmark tokens
+      const prefixCandidates: Array<{ unit: Nbc105LocalUnit; index: number; len: number }> = [];
+      for (const { unit, stemTokens } of prepared) {
+        if (stemTokens.length !== 1) continue;
         const stem = stemTokens[0];
-        if (stem.length < 5) return false;
-        return queryTokens.some((qt) => qt.startsWith(stem));
-      });
-      if (prefixMatches.length === 1) {
-        const best = prefixMatches[0].unit;
-        return {
-          z: best.z,
-          district: canonical,
-          matchedUnit: best.localUnit,
-          source: "exact_local_unit",
-          districtMinZ,
-          districtMaxZ,
-        };
+        if (stem.length < 5) continue;
+        const hitIdx = rawTokens.findIndex((qt, idx) => {
+          if (ADMIN_SUFFIX_TOKENS.has(qt) || !qt.startsWith(stem)) return false;
+          const next = rawTokens[idx + 1];
+          if (next && STREET_LANDMARK_TOKENS.has(next)) return false;
+          return true;
+        });
+        if (hitIdx >= 0) {
+          prefixCandidates.push({ unit, index: hitIdx, len: stem.length });
+        }
+      }
+      if (prefixCandidates.length === 1) {
+        return makeExact(prefixCandidates[0].unit);
       }
 
-      // Priority 3b: Unique first stem token (e.g. Pokhara-17 -> Pokhara Lekhnath)
+      // Priority 3b: Unique first stem token (e.g. Pokhara-17 -> Pokhara Lekhnath), ignoring road/landmark tokens
       const firstTokenCounts = new Map<string, number>();
       for (const { stemTokens } of prepared) {
         const first = stemTokens[0];
         if (first) firstTokenCounts.set(first, (firstTokenCounts.get(first) ?? 0) + 1);
       }
-      const uniqueFirstMatches = prepared.filter(({ stemTokens }) => {
+      const uniqueFirstCandidates: Array<{ unit: Nbc105LocalUnit; index: number; len: number }> = [];
+      for (const { unit, stemTokens } of prepared) {
         const first = stemTokens[0];
-        if (!first || first.length < 4) return false;
-        if ((firstTokenCounts.get(first) ?? 0) !== 1) return false;
-        return queryTokens.includes(first);
-      });
-      if (uniqueFirstMatches.length === 1) {
-        const best = uniqueFirstMatches[0].unit;
-        return {
-          z: best.z,
-          district: canonical,
-          matchedUnit: best.localUnit,
-          source: "exact_local_unit",
-          districtMinZ,
-          districtMaxZ,
-        };
+        if (!first || first.length < 4) continue;
+        if ((firstTokenCounts.get(first) ?? 0) !== 1) continue;
+        const hitIdx = rawTokens.findIndex((qt, idx) => {
+          if (qt !== first) return false;
+          const next = rawTokens[idx + 1];
+          if (next && STREET_LANDMARK_TOKENS.has(next)) return false;
+          return true;
+        });
+        if (hitIdx >= 0) {
+          uniqueFirstCandidates.push({ unit, index: hitIdx, len: first.length });
+        }
+      }
+      const bestUniqueFirst = resolveCandidates(uniqueFirstCandidates);
+      if (bestUniqueFirst && (hasLeadingNonAdminToken || uniqueFirstCandidates.length === 1)) {
+        return makeExact(bestUniqueFirst);
       }
 
-      // Priority 3c: Lekhnath alias for Pokhara Lekhnath Mahanagarpalika
-      if (canonical === "Kaski" && queryTokens.includes("lekhnath")) {
-        const pokhara = units.find((u) => u.localUnit.toLowerCase().includes("pokhara"));
-        if (pokhara) {
-          return {
-            z: pokhara.z,
-            district: canonical,
-            matchedUnit: pokhara.localUnit,
-            source: "exact_local_unit",
-            districtMinZ,
-            districtMaxZ,
-          };
+      // Priority 3c: Lekhnath alias for Pokhara Lekhnath Mahanagarpalika (unless followed by road/landmark)
+      if (canonical === "Kaski") {
+        const lekIdx = rawTokens.findIndex((t, idx) => {
+          if (t !== "lekhnath") return false;
+          const next = rawTokens[idx + 1];
+          return !(next && STREET_LANDMARK_TOKENS.has(next));
+        });
+        if (lekIdx >= 0) {
+          const pokhara = units.find((u) => u.localUnit.toLowerCase().includes("pokhara"));
+          if (pokhara) return makeExact(pokhara);
         }
       }
     }

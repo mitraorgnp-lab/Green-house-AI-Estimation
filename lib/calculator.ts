@@ -1,4 +1,5 @@
 import { amountInNepaleseWords, sqmToSqft } from "./nepal-format";
+import { optimizePipeCuttingStock, type PipeCutMember } from "./pipe-cutting-stock";
 import type {
   AccessoryMasterDTO,
   CalculationInput,
@@ -231,6 +232,7 @@ function buildStructureLine(params: {
   overrides?: OverridesMap;
   discretePieceLengthM?: number;
   discretePieceCount?: number;
+  cutMembers?: PipeCutMember[];
 }): StructureBoqItem {
   const {
     id,
@@ -242,11 +244,20 @@ function buildStructureLine(params: {
     overrides,
     discretePieceLengthM,
     discretePieceCount,
+    cutMembers,
   } = params;
   const stdLen = pipe.standardLengthM > 0 ? pipe.standardLengthM : 6.0;
   let autoPieces: number;
   let resolvedNote = formulaNote;
-  if (
+  if (cutMembers && cutMembers.length > 0) {
+    const plan = optimizePipeCuttingStock({
+      members: cutMembers,
+      stockLengthM: stdLen,
+      wastagePercent: pipeWastagePercent,
+    });
+    autoPieces = plan.totalStockPcs;
+    resolvedNote = `${formulaNote} · ${plan.summaryNote}`;
+  } else if (
     discretePieceLengthM !== undefined &&
     discretePieceCount !== undefined &&
     discretePieceLengthM > 0 &&
@@ -506,6 +517,32 @@ export function calculateGreenhouseEstimate(
   const numDoors = geometry.areaSqm > 500 ? 2 : 1;
   const totalDoorFrameNetM = numDoors * 14.0;
 
+  const nFramesTotal = geometry.numPillarLinesLength * geometry.numSpansWidth;
+  const trussCutMembers: PipeCutMember[] =
+    geometry.roofShape === "V"
+      ? [
+          { label: "Tie Beam", lengthM: geometry.spanWidthM, count: nFramesTotal },
+          { label: "King Post", lengthM: geometry.archRiseM, count: nFramesTotal },
+          {
+            label: "Diagonal Web",
+            lengthM: Math.hypot(geometry.spanWidthM / 4, geometry.archRiseM / 2),
+            count: nFramesTotal * 2,
+          },
+        ]
+      : [
+          { label: "Chord Tie", lengthM: geometry.spanWidthM, count: nFramesTotal },
+          { label: "Vertical Strut", lengthM: geometry.archRiseM, count: nFramesTotal },
+        ];
+  const archCutMembers: PipeCutMember[] =
+    geometry.roofShape === "V"
+      ? [{ label: "Gable Rafter", lengthM: roofSpanExactM / 2, count: nFramesTotal * 2 }]
+      : [{ label: "Arch Hoop", lengthM: roofSpanExactM, count: nFramesTotal }];
+  const wallBraceCount = Math.max(4, Math.round(4 * geometry.bracingFactor));
+  const roofBraceCount = Math.max(
+    bracedBayPairs * 2 * geometry.numSpansWidth,
+    Math.round(bracedBayPairs * 2 * geometry.numSpansWidth * geometry.bracingFactor)
+  );
+
   const structureBoq: StructureBoqItem[] = [
     buildStructureLine({
       id: "struct-columns",
@@ -515,8 +552,9 @@ export function calculateGreenhouseEstimate(
       pipeWastagePercent,
       formulaNote: `${geometry.totalColumns} cols (${geometry.numPillarLinesLength} lines @ ${geometry.effectiveBaySpacingM}m × ${geometry.numPillarLinesWidth} rows) × (${geometry.gutterHeightM}m + ${geometry.foundationDepthM}m footing)`,
       overrides,
-      discretePieceLengthM: singleColumnLengthM,
-      discretePieceCount: geometry.totalColumns,
+      cutMembers: [
+        { label: "Main Column", lengthM: singleColumnLengthM, count: geometry.totalColumns },
+      ],
     }),
     buildStructureLine({
       id: "struct-roof-arches",
@@ -534,8 +572,7 @@ export function calculateGreenhouseEstimate(
             ? `${geometry.numPillarLinesLength} arches × ${geometry.numSpansWidth} span(s) × ${geometry.roofSpanSurfaceLengthM}m arc (R=${geometry.archRadiusM}m, rise=${geometry.archRiseM}m)`
             : `${geometry.numPillarLinesLength} arches × ${geometry.numSpansWidth} span(s) × ${geometry.roofSpanSurfaceLengthM}m semi-ellipse (rise=${geometry.archRiseM}m)`,
       overrides,
-      discretePieceLengthM: roofSpanExactM,
-      discretePieceCount: geometry.numPillarLinesLength * geometry.numSpansWidth,
+      cutMembers: archCutMembers,
     }),
     buildStructureLine({
       id: "struct-truss-ties",
@@ -548,6 +585,7 @@ export function calculateGreenhouseEstimate(
       pipeWastagePercent,
       formulaNote: trussNote,
       overrides,
+      cutMembers: trussCutMembers,
     }),
     buildStructureLine({
       id: "struct-purlins",
@@ -557,6 +595,14 @@ export function calculateGreenhouseEstimate(
       pipeWastagePercent,
       formulaNote: `${purlinLinesCount} continuous lines × ${geometry.lengthM}m length`,
       overrides,
+      cutMembers: [
+        {
+          label: "Longitudinal Purlin",
+          lengthM: geometry.lengthM,
+          count: purlinLinesCount,
+          allowSplice: true,
+        },
+      ],
     }),
     buildStructureLine({
       id: "struct-endwall",
@@ -566,6 +612,18 @@ export function calculateGreenhouseEstimate(
       pipeWastagePercent,
       formulaNote: `Front & rear gable vertical posts + 2 horizontal locking girts across ${geometry.widthM}m width`,
       overrides,
+      cutMembers: [
+        {
+          label: "End-Wall Vertical Post",
+          lengthM: avgEndPostHeightM,
+          count: 2 * geometry.numSpansWidth * intermediatePostsPerSpan,
+        },
+        {
+          label: "End-Wall Horizontal Girt",
+          lengthM: geometry.spanWidthM,
+          count: 4 * geometry.numSpansWidth,
+        },
+      ],
     }),
     buildStructureLine({
       id: "struct-bracing",
@@ -575,6 +633,10 @@ export function calculateGreenhouseEstimate(
       pipeWastagePercent,
       formulaNote: `Corner wall + roof X-bracing × ${geometry.bracingFactor}x site factor (${profile.note})`,
       overrides,
+      cutMembers: [
+        { label: "Wall Diagonal Brace", lengthM: wallDiagonalM, count: wallBraceCount },
+        { label: "Roof Diagonal Brace", lengthM: roofDiagonalM, count: roofBraceCount },
+      ],
     }),
     buildStructureLine({
       id: "struct-door-frame",
@@ -584,6 +646,12 @@ export function calculateGreenhouseEstimate(
       pipeWastagePercent,
       formulaNote: `${numDoors} × 14.0m framed entry vestibule`,
       overrides,
+      cutMembers: [
+        { label: "Door Jamb", lengthM: 2.2, count: 2 * numDoors },
+        { label: "Door Stile", lengthM: 2.1, count: 2 * numDoors },
+        { label: "Door Header", lengthM: 1.8, count: numDoors },
+        { label: "Door Rail", lengthM: 0.9, count: 4 * numDoors },
+      ],
     }),
   ];
 

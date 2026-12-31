@@ -519,7 +519,26 @@ export function OrderWizardForm({
 
               <div>
                 <label className={labelCls}>District (Nepal) *</label>
-                <select {...form.register("clientDistrict")} className={inputCls}>
+                <select
+                  {...form.register("clientDistrict", {
+                    onChange: () => {
+                      const prevUnits = getLocalUnitsForDistrict(values.clientDistrict);
+                      const cur = (values.clientAddress || "").trim();
+                      const matchedPrev = prevUnits
+                        .filter(
+                          (u) =>
+                            cur.toLowerCase() === u.localUnit.toLowerCase() ||
+                            cur.toLowerCase().startsWith(`${u.localUnit.toLowerCase()},`)
+                        )
+                        .sort((a, b) => b.localUnit.length - a.localUnit.length)[0];
+                      if (matchedPrev) {
+                        const rest = cur.slice(matchedPrev.localUnit.length).replace(/^[,\s]+/, "");
+                        form.setValue("clientAddress", rest, { shouldValidate: true });
+                      }
+                    },
+                  })}
+                  className={inputCls}
+                >
                   {NEPAL_DISTRICTS.map((d) => (
                     <option key={d} value={d}>
                       {d}
@@ -528,26 +547,46 @@ export function OrderWizardForm({
                 </select>
               </div>
 
-              <div>
-                <label className={labelCls}>Municipality / Palika (NBC 105:2025)</label>
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const selected = e.target.value;
-                    if (selected) {
-                      form.setValue("clientAddress", selected, { shouldValidate: true });
-                    }
-                  }}
-                  className={inputCls}
-                >
-                  <option value="">-- Select Palika to fill address --</option>
-                  {getLocalUnitsForDistrict(values.clientDistrict).map((u) => (
-                    <option key={u.localUnit} value={u.localUnit}>
-                      {u.localUnit} (Z = {u.z.toFixed(2)})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {(() => {
+                const units = getLocalUnitsForDistrict(values.clientDistrict);
+                const curAddr = (values.clientAddress || "").trim();
+                const matchedUnit =
+                  units
+                    .filter(
+                      (u) =>
+                        curAddr.toLowerCase() === u.localUnit.toLowerCase() ||
+                        curAddr.toLowerCase().startsWith(`${u.localUnit.toLowerCase()},`)
+                    )
+                    .sort((a, b) => b.localUnit.length - a.localUnit.length)[0]?.localUnit ?? "";
+                return (
+                  <div>
+                    <label className={labelCls}>Municipality / Palika (NBC 105:2025)</label>
+                    <select
+                      value={matchedUnit}
+                      onChange={(e) => {
+                        const selected = e.target.value;
+                        const remainder = matchedUnit
+                          ? curAddr.slice(matchedUnit.length).replace(/^[,\s]+/, "")
+                          : curAddr;
+                        const nextAddress = selected
+                          ? remainder
+                            ? `${selected}, ${remainder}`
+                            : selected
+                          : remainder;
+                        form.setValue("clientAddress", nextAddress, { shouldValidate: true });
+                      }}
+                      className={inputCls}
+                    >
+                      <option value="">-- Select Palika (sets official Z) --</option>
+                      {units.map((u) => (
+                        <option key={u.localUnit} value={u.localUnit}>
+                          {u.localUnit} (Z = {u.z.toFixed(2)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className={labelCls}>Municipality / Ward / Address *</label>

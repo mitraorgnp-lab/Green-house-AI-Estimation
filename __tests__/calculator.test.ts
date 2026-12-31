@@ -692,5 +692,14 @@ describe("Nepal Formatting, PAN & Land Conversion Helpers", () => {
     expect(halfUp.summary.insuranceCostNPR).toBe(
       Math.round((base * 1.5 + 1e-9)) / 100
     );
+
+    // Cutting-stock parity in Full BOQ: 20 x 5m house diagonal bracing each needs its own 6m stock bar
+    const boq100 = calculateGreenhouseEstimate(
+      { ...baseInput, lengthM: 20, widthM: 5, gutterHeightM: 3.0, ridgeHeightM: 4.0, roofShape: "Curve" },
+      mockCatalog
+    );
+    expect(boq100.structureBoq.find((i) => i.id === "struct-columns")!.pieces6m).toBe(16);
+    expect(boq100.structureBoq.find((i) => i.id === "struct-roof-arches")!.pieces6m).toBe(8);
+    expect(boq100.structureBoq.find((i) => i.id === "struct-bracing")!.pieces6m).toBeGreaterThanOrEqual(8);
   });
 });
