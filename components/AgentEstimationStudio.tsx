@@ -39,7 +39,15 @@ import {
   type AgentTopShape,
   type SelectedSensorQty,
 } from "@/lib/agent-calculator";
+import {
+  loadStructuralOverrides,
+  type StructuralOverrideState,
+} from "@/lib/calc-overrides";
 import { loadLocalCatalog, saveLocalCatalog } from "@/lib/local-store";
+import {
+  getLocalUnitsForDistrict,
+  lookupNbc105SeismicZoneZ,
+} from "@/lib/nbc105-2025-local-units";
 import {
   formatNPR,
   NEPAL_DISTRICTS,
@@ -189,7 +197,10 @@ export function AgentEstimationStudio({
   const [customerPan, setCustomerPan] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [location, setLocation] = useState("Kaski");
-  const [siteLocality, setSiteLocality] = useState("Pokhara-17, Birauta");
+  const [localUnit, setLocalUnit] = useState("Pokhara Lekhnath Mahanagarpalika");
+  const [siteLocality, setSiteLocality] = useState("Ward 17, Birauta");
+  const [calcOverrides, setCalcOverrides] =
+    useState<Partial<StructuralOverrideState> | null>(null);
   const [billRemarks, setBillRemarks] = useState(
     "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Foundation pit excavation & M15 concrete included per CC-01 unless excluded in writing; electric power supply & site leveling by client. Verify Nepal IRD VAT applicability before issuing tax invoice."
   );
@@ -309,7 +320,53 @@ export function AgentEstimationStudio({
     setLengthM(l);
   };
 
-  const displayLocation = siteLocality ? `${siteLocality}, ${location}` : location;
+  const districtLocalUnits = useMemo(
+    () => getLocalUnitsForDistrict(location),
+    [location]
+  );
+
+  const districtSeismicMaxZ = useMemo(() => {
+    if (districtLocalUnits.length === 0) return 0.35;
+    return Math.max(...districtLocalUnits.map((u) => u.z));
+  }, [districtLocalUnits]);
+
+  const effectiveLocality = useMemo(
+    () => [localUnit.trim(), siteLocality.trim()].filter(Boolean).join(", "),
+    [localUnit, siteLocality]
+  );
+
+  const seismicLookup = useMemo(
+    () => lookupNbc105SeismicZoneZ(location, effectiveLocality),
+    [location, effectiveLocality]
+  );
+
+  const displayLocation = useMemo(() => {
+    const ward = siteLocality.trim();
+    const unit = localUnit.trim();
+    if (!unit) return ward ? `${ward}, ${location}` : location;
+    const shortUnit = unit.split(" ")[0]?.toLowerCase() ?? "";
+    if (ward && shortUnit && ward.toLowerCase().includes(shortUnit)) {
+      return `${ward}, ${location}`;
+    }
+    return ward ? `${unit}, ${ward}, ${location}` : `${unit}, ${location}`;
+  }, [siteLocality, localUnit, location]);
+
+  const calcStorageKey = `agent:${projectId}:${location}:${localUnit || "district"}`;
+
+  useEffect(() => {
+    setCalcOverrides(loadStructuralOverrides(calcStorageKey));
+  }, [calcStorageKey, viewMode]);
+
+  const handleCalcOverridesChange = React.useCallback(
+    (
+      state: StructuralOverrideState,
+      _report: unknown,
+      isOverridden?: boolean
+    ) => {
+      setCalcOverrides(isOverridden === false ? null : state);
+    },
+    []
+  );
 
   const result = useMemo(
     () =>
@@ -401,8 +458,19 @@ export function AgentEstimationStudio({
       },
       pipeMaterialType,
       district: location,
-      siteLocality,
+      siteLocality: effectiveLocality,
       hasSidewallCladding: result.hasJali,
+      basicWindSpeedMs: calcOverrides?.windSpeedMs,
+      terrainCategory: calcOverrides?.terrainCategory,
+      soilBearingKpa: calcOverrides?.soilBearingKpa,
+      soilSkinFrictionKpa: calcOverrides?.soilSkinFrictionKpa,
+      cropLiveLoadKpa: calcOverrides?.cropLiveLoadKpa,
+      steelFyMpa: calcOverrides?.steelFyMpa,
+      seismicZoneZ: calcOverrides?.seismicZoneZ,
+      snowLoadKpa: calcOverrides?.snowLoadKpa,
+      boltDiameterMm: calcOverrides?.boltDiameterMm,
+      boltsPerJoint: calcOverrides?.boltsPerJoint,
+      weldLegMm: calcOverrides?.weldLegMm,
     });
   }, [
     result,
@@ -411,7 +479,8 @@ export function AgentEstimationStudio({
     gutterHeightM,
     pipeMaterialType,
     location,
-    siteLocality,
+    effectiveLocality,
+    calcOverrides,
   ]);
 
   const handleSaveAdminQuickRates = async () => {
@@ -673,7 +742,11 @@ export function AgentEstimationStudio({
                   <select
                     id="location"
                     value={location}
-                    onChange={(e) => setLocation(e.target.value)}
+                    onChange={(e) => {
+                      setLocation(e.target.value);
+                      setLocalUnit("");
+                      setCalcOverrides(null);
+                    }}
                     className={inputCls}
                   >
                     {NEPAL_DISTRICTS.map((d) => (
@@ -683,14 +756,37 @@ export function AgentEstimationStudio({
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label className={labelCls} htmlFor="localUnit">
+                    Municipality / Palika <span>(NBC 105:2025 · 753 Units)</span>
+                  </label>
+                  <select
+                    id="localUnit"
+                    value={localUnit}
+                    onChange={(e) => {
+                      setLocalUnit(e.target.value);
+                      setCalcOverrides(null);
+                    }}
+                    className={inputCls}
+                  >
+                    <option value="">
+                      -- Select Palika (District max Z = {districtSeismicMaxZ.toFixed(2)}) --
+                    </option>
+                    {districtLocalUnits.map((u) => (
+                      <option key={u.localUnit} value={u.localUnit}>
+                        {u.localUnit} (Z = {u.z.toFixed(2)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="ae-locality">
                   <label className={labelCls} htmlFor="siteLocality">
-                    Municipality / Ward / Tole <span>(Write in text)</span>
+                    Ward / Tole <span>(Seismic Z = {seismicLookup.z.toFixed(2)}{seismicLookup.matchedUnit ? ` · ${seismicLookup.matchedUnit}` : " · district max"})</span>
                   </label>
                   <input
                     id="siteLocality"
                     type="text"
-                    placeholder="e.g. Pokhara-17, Birauta Tole / Gaupalika-04"
+                    placeholder="e.g. Ward 17, Birauta Tole"
                     value={siteLocality}
                     onChange={(e) => setSiteLocality(e.target.value)}
                     className={inputCls}
@@ -1519,7 +1615,7 @@ export function AgentEstimationStudio({
               </div>
               {preliminaryCheck.reviewCount > 0 && (
                 <div className="my-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] leading-snug text-[#92400e]">
-                  <strong>Budget Estimate — {preliminaryCheck.reviewCount}/{preliminaryCheck.checks.length} structural checks flagged:</strong> Review Page 5 calc sheet &amp; NEC engineer before fixed-price supply or construction.
+                  <strong>Budget Estimate — {preliminaryCheck.reviewCount}/{preliminaryCheck.checks.length} structural checks flagged (Z = {preliminaryCheck.basis.seismicZoneZ.toFixed(2)}{preliminaryCheck.basis.seismicSource === "engineer_override" ? ", override" : ""}):</strong> Review Page 5 calc sheet &amp; NEC engineer before fixed-price supply or construction.
                 </div>
               )}
               {result.polymerNeedsSeam && (
@@ -1562,7 +1658,9 @@ export function AgentEstimationStudio({
                     setCustomerPan("");
                     setCustomerPhone("");
                     setLocation("Kaski");
+                    setLocalUnit("Pokhara Lekhnath Mahanagarpalika");
                     setSiteLocality("");
+                    setCalcOverrides(null);
                     setBillRemarks(
                       "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Foundation pit excavation & M15 concrete included per CC-01 unless excluded in writing; electric power supply & site leveling by client. Verify Nepal IRD VAT applicability before issuing tax invoice."
                     );
@@ -1815,8 +1913,8 @@ export function AgentEstimationStudio({
             }`}>
               <strong>Engineering Screening Status:</strong>{" "}
               {preliminaryCheck.reviewCount > 0
-                ? `REVIEW REQUIRED (${preliminaryCheck.reviewCount} of ${preliminaryCheck.checks.length} preliminary checks flagged — verify Eng. Package Page 5 before procurement or construction).`
-                : `Preliminary Pass (${preliminaryCheck.passedCount}/${preliminaryCheck.checks.length}) — Formal NEC-registered engineer review & stamp still required.`}{" "}
+                ? `REVIEW REQUIRED (${preliminaryCheck.reviewCount} of ${preliminaryCheck.checks.length} preliminary checks flagged · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""} — verify Eng. Package Page 5 before procurement or construction).`
+                : `Preliminary Pass (${preliminaryCheck.passedCount}/${preliminaryCheck.checks.length} · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""}) — Formal NEC-registered engineer review & stamp still required.`}{" "}
               {result.polymerNeedsSeam
                 ? `Film roll warning: ${result.requiredPolymerWidthM}m needed > ${result.polymerRollWidthM}m roll width (detail seam/overlap). `
                 : ""}
@@ -1871,7 +1969,7 @@ export function AgentEstimationStudio({
       {viewMode === "eng-estimate" && (
         <EngineeringEstimate3Page
           projectId={projectId}
-          siteLocality={siteLocality}
+          siteLocality={effectiveLocality}
           customerName={customerName}
           customerPan={customerPan}
           customerPhone={customerPhone}
@@ -1894,6 +1992,8 @@ export function AgentEstimationStudio({
           result={result}
           captured3DSnapshot={captured3DSnapshot}
           onPrintDocument={handlePrintEngEstimate}
+          calcStorageKey={calcStorageKey}
+          onCalcOverridesChange={handleCalcOverridesChange}
         />
       )}
     </div>

@@ -52,6 +52,12 @@ interface EngineeringEstimate3PageProps {
   captured3DSnapshot: string | null;
   onCapture3DSnapshot?: () => void;
   onPrintDocument: () => void;
+  calcStorageKey?: string;
+  onCalcOverridesChange?: (
+    state: StructuralOverrideState,
+    report: StructuralCheckReport,
+    isOverridden?: boolean
+  ) => void;
 }
 
 function DocHeader({
@@ -131,10 +137,15 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
     report: StructuralCheckReport;
   } | null>(null);
   const handleOverridesChange = useCallback(
-    (overrides: StructuralOverrideState, report: StructuralCheckReport) => {
+    (
+      overrides: StructuralOverrideState,
+      report: StructuralCheckReport,
+      isOverridden?: boolean
+    ) => {
       setCalcSync({ overrides, report });
+      props.onCalcOverridesChange?.(overrides, report, isOverridden);
     },
-    []
+    [props.onCalcOverridesChange]
   );
 
   const pkg = buildEngineeringEstimatePackage({
@@ -921,7 +932,10 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           companyName={pkg.contractorName}
           sheetLabel="Page 5 of 5"
           siteLocality={props.siteLocality}
-          storageKey={`agent:${props.projectId || pkg.docNumber}:${derivedDistrict}`}
+          storageKey={
+            props.calcStorageKey ||
+            `agent:${props.projectId || pkg.docNumber}:${derivedDistrict}`
+          }
           onOverridesChange={handleOverridesChange}
         />
       </div>

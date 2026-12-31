@@ -36,7 +36,8 @@ interface StructuralCalcSheetProps {
   siteLocality?: string;
   onOverridesChange?: (
     state: StructuralOverrideState,
-    report: StructuralCheckReport
+    report: StructuralCheckReport,
+    isOverridden?: boolean
   ) => void;
 }
 
@@ -245,6 +246,26 @@ export function StructuralCalcSheet({
     ]
   );
 
+  // Keep defaults in sync if site/location changes while no local overrides are active
+  useEffect(() => {
+    if (!hydrated || hasLocalChanges || savedLocally) return;
+    setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
+    setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
+    setSnowLoadKpa(input.snowLoadKpa ?? defaultSnow);
+    setCropLiveLoadKpa(defaultCropLL);
+  }, [
+    hydrated,
+    hasLocalChanges,
+    savedLocally,
+    input.basicWindSpeedMs,
+    input.seismicZoneZ,
+    input.snowLoadKpa,
+    defaultWind,
+    defaultSeismicZ,
+    defaultSnow,
+    defaultCropLL,
+  ]);
+
   // Persist changes locally only after user edits; always notify parent once hydrated
   useEffect(() => {
     if (!hydrated) return;
@@ -252,10 +273,10 @@ export function StructuralCalcSheet({
       const ok = saveStructuralOverrides(effectiveStorageKey, overrideState);
       if (ok) setSavedLocally(true);
     }
-    onOverridesChange?.(overrideState, report);
+    onOverridesChange?.(overrideState, report, hasLocalChanges || savedLocally);
     // Intentionally omit onOverridesChange identity churn if parent recreates it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, hasLocalChanges, effectiveStorageKey, overrideState, report]);
+  }, [hydrated, hasLocalChanges, savedLocally, effectiveStorageKey, overrideState, report]);
 
   const handleResetDefaults = () => {
     clearStructuralOverrides(effectiveStorageKey);
@@ -623,7 +644,16 @@ export function StructuralCalcSheet({
             <tr>
               <td className="bg-[#eef6f0] px-2 py-1 font-bold">Seismic (NBC 105:2025)</td>
               <td className="px-2 py-1 font-mono">
-                Z={report.basis.seismicZoneZ} · Cd={report.basis.seismicCoeffCd} · Vb=<strong>{report.loads.seismicBaseShearKn} kN</strong>
+                Z={report.basis.seismicZoneZ.toFixed(2)} · Cd={report.basis.seismicCoeffCd} · Vb=<strong>{report.loads.seismicBaseShearKn} kN</strong>
+                <div className="font-sans text-[8.5px] text-[#415b4a]">
+                  {report.basis.seismicSource === "engineer_override"
+                    ? "Engineer override"
+                    : report.basis.seismicSource === "exact_local_unit" && report.basis.seismicMatchedUnit
+                      ? report.basis.seismicMatchedUnit
+                      : report.basis.seismicSource === "district_max_conservative"
+                        ? "District max (conservative — select Palika)"
+                        : "Default screening"}
+                </div>
               </td>
               <td className="bg-[#eef6f0] px-2 py-1 font-bold">Snow (IS 875 Pt 4)</td>
               <td className="px-2 py-1 font-mono">

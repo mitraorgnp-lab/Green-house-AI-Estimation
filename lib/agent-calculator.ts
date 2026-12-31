@@ -373,9 +373,20 @@ export function calculateAgentEstimation(
       discreteLenM <= stdLen + 1e-6
     ) {
       const perStock = Math.max(1, Math.floor((stdLen + 1e-6) / discreteLenM));
-      pcs = Math.max(1, Math.ceil(discreteCount / perStock));
-      const offcut = round2(stdLen - perStock * discreteLenM);
-      noteSuffix = `unspliced: ${perStock} pc/${stdLen}m (${offcut.toFixed(2)}m offcut/tube)`;
+      const discretePcs = Math.max(1, Math.ceil(discreteCount / perStock));
+      const remainingNetM = Math.max(0, netM - discreteLenM * discreteCount);
+      if (remainingNetM > 1e-6) {
+        const extraPcs = Math.ceil((remainingNetM * wastageMul) / stdLen);
+        pcs = Math.max(
+          discretePcs + extraPcs,
+          Math.ceil((netM * wastageMul) / stdLen)
+        );
+        noteSuffix = `unspliced hoops/members: ${discretePcs}×${stdLen}m + ties/struts: ${pcs - discretePcs}×${stdLen}m (${round2(netM)}m net)`;
+      } else {
+        pcs = discretePcs;
+        const offcut = round2(stdLen - perStock * discreteLenM);
+        noteSuffix = `unspliced: ${perStock} pc/${stdLen}m (${offcut.toFixed(2)}m offcut/tube)`;
+      }
     } else {
       pcs = Math.max(1, Math.ceil((netM * wastageMul) / stdLen));
       if (discreteLenM !== undefined && discreteLenM > stdLen) {

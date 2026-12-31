@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  getLocalUnitsForDistrict,
+  lookupNbc105SeismicZoneZ,
+  NBC105_2025_LOCAL_UNITS,
+} from "../lib/nbc105-2025-local-units";
+import { NEPAL_DISTRICTS } from "../lib/nepal-format";
+import {
   computeChsSectionProps,
   getDefaultDistrictSeismicZoneZ,
   getDefaultDistrictSnowLoadKpa,
@@ -30,16 +36,16 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     expect(getDefaultDistrictSeismicZoneZ("Kathmandu")).toBe(0.35);
     expect(getDefaultDistrictSeismicZoneZ("Kaski", "Pokhara")).toBe(0.35);
     expect(getDefaultDistrictSeismicZoneZ("Kaski", "Annapurna")).toBe(0.30);
-    expect(getDefaultDistrictSeismicZoneZ("Jhapa")).toBe(0.30);
+    expect(getDefaultDistrictSeismicZoneZ("Jhapa")).toBe(0.35);
 
     expect(getDefaultDistrictSnowLoadKpa("Mustang")).toBe(0.75);
     expect(getDefaultDistrictSnowLoadKpa("Jumla")).toBe(0.75);
     expect(getDefaultDistrictSnowLoadKpa("Sindhupalchok")).toBe(0.75);
     expect(getDefaultDistrictSnowLoadKpa("Kaski")).toBe(0);
 
-    // Official NEPAL_DISTRICTS naming & case-insensitivity
-    expect(getDefaultDistrictSeismicZoneZ("Eastern Rukum")).toBe(0.40);
-    expect(getDefaultDistrictSeismicZoneZ("Western Rukum")).toBe(0.40);
+    // Official NEPAL_DISTRICTS naming & NBC 105:2025 Annex C district-max values
+    expect(getDefaultDistrictSeismicZoneZ("Eastern Rukum")).toBe(0.30);
+    expect(getDefaultDistrictSeismicZoneZ("Western Rukum")).toBe(0.35);
     expect(getDefaultDistrictWindSpeedMs("mustang")).toBe(55);
     expect(getDefaultDistrictSnowLoadKpa("  jumla  ")).toBe(0.75);
   });
@@ -202,5 +208,106 @@ describe("Preliminary Structural Design Basis & Checks", () => {
       withSkin.checks.find((c) => c.code === "CHK-05")!.ratio
     );
     expect(deadOnly.checks.find((c) => c.code === "CHK-05")!.capacityLabel).toContain("W_pier=");
+  });
+
+  it("matches all 753 official NBC 105:2025 Annex C local government units 100%", () => {
+    expect(NBC105_2025_LOCAL_UNITS).toHaveLength(753);
+
+    // Every canonical district has published local units
+    for (const district of NEPAL_DISTRICTS) {
+      expect(getLocalUnitsForDistrict(district).length).toBeGreaterThan(0);
+    }
+
+    // 753/753 exact round-trip lookup
+    for (const entry of NBC105_2025_LOCAL_UNITS) {
+      const res = lookupNbc105SeismicZoneZ(entry.district, entry.localUnit);
+      expect(res.source, `${entry.district} / ${entry.localUnit}`).toBe("exact_local_unit");
+      expect(res.matchedUnit, `${entry.district} / ${entry.localUnit}`).toBe(entry.localUnit);
+      expect(res.z, `${entry.district} / ${entry.localUnit}`).toBe(entry.z);
+    }
+
+    // Live audit benchmark municipalities
+    expect(lookupNbc105SeismicZoneZ("Kaski", "Pokhara-17, Birauta").z).toBe(0.35);
+    expect(lookupNbc105SeismicZoneZ("Kaski", "Pokhara Lekhnath Mahanagarpalika").z).toBe(0.35);
+    expect(lookupNbc105SeismicZoneZ("Chitwan", "Bharatpur").z).toBe(0.40);
+    expect(lookupNbc105SeismicZoneZ("Makwanpur", "Hetauda").z).toBe(0.40);
+    expect(lookupNbc105SeismicZoneZ("Rupandehi", "Butwal").z).toBe(0.35);
+    expect(lookupNbc105SeismicZoneZ("Morang", "Biratnagar").z).toBe(0.35);
+    expect(lookupNbc105SeismicZoneZ("Sunsari", "Dharan").z).toBe(0.40);
+    expect(lookupNbc105SeismicZoneZ("Sunsari", "Itahari").z).toBe(0.35);
+    expect(lookupNbc105SeismicZoneZ("Dhanusha", "Janakpur").z).toBe(0.35);
+    expect(lookupNbc105SeismicZoneZ("Dhanusha", "Janakpurdham").z).toBe(0.35);
+    expect(lookupNbc105SeismicZoneZ("Kaski", "Annapurna").z).toBe(0.30);
+    expect(lookupNbc105SeismicZoneZ("Kaski", "Machhapuchchhre").z).toBe(0.30);
+    expect(lookupNbc105SeismicZoneZ("Kaski", "Madi").z).toBe(0.30);
+
+    // Conservative district-max fallback when local unit is omitted
+    const sunsariDefault = lookupNbc105SeismicZoneZ("Sunsari");
+    expect(sunsariDefault.source).toBe("district_max_conservative");
+    expect(sunsariDefault.matchedUnit).toBeNull();
+    expect(sunsariDefault.z).toBe(0.40);
+
+    // Real-world Dharan 24x8m, 3.5m gutter scenario: Z=0.40 triggers CHK-06 REVIEW_REQUIRED
+    const dharanReport = runPreliminaryStructuralChecks({
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.5,
+      ridgeHeightM: 5.16,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      foundationDepthM: 0.6,
+      pierSizeM: 0.3,
+      pitSizeM: 0.45,
+      columnPipe: { name: 'GI Pipe 2"', odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: 'GI Pipe 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI Pipe 1"', odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe",
+      district: "Sunsari",
+      siteLocality: "Dharan",
+      hasSidewallCladding: false,
+    });
+    expect(dharanReport.basis.seismicZoneZ).toBe(0.40);
+    expect(dharanReport.basis.seismicSource).toBe("exact_local_unit");
+    const chk06 = dharanReport.checks.find((c) => c.code === "CHK-06")!;
+    expect(chk06.ratio).toBeGreaterThan(1.0);
+    expect(chk06.status).toBe("REVIEW_REQUIRED");
+
+    // Override synchronization: passing active overrides yields identical review/pass counts
+    const overriddenInput = {
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.5,
+      ridgeHeightM: 5.16,
+      roofShape: "Curve" as const,
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      foundationDepthM: 0.6,
+      pierSizeM: 0.3,
+      pitSizeM: 0.45,
+      columnPipe: { name: 'GI Pipe 2"', odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: 'GI Pipe 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI Pipe 1"', odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe",
+      district: "Sunsari",
+      siteLocality: "Itahari",
+      hasSidewallCladding: false,
+    };
+    const loweredOverride = runPreliminaryStructuralChecks({ ...overriddenInput, seismicZoneZ: 0.25 });
+    const page5Synced = runPreliminaryStructuralChecks({ ...overriddenInput, seismicZoneZ: 0.40 });
+    const paperBillSynced = runPreliminaryStructuralChecks({ ...overriddenInput, seismicZoneZ: 0.40 });
+    expect(page5Synced.basis.seismicSource).toBe("engineer_override");
+    expect(paperBillSynced.reviewCount).toBe(page5Synced.reviewCount);
+    expect(paperBillSynced.passedCount).toBe(page5Synced.passedCount);
+    expect(page5Synced.reviewCount).toBeGreaterThan(loweredOverride.reviewCount);
+    expect(
+      page5Synced.checks.find((c) => c.code === "CHK-06")!.ratio
+    ).toBeGreaterThan(
+      loweredOverride.checks.find((c) => c.code === "CHK-06")!.ratio
+    );
   });
 });

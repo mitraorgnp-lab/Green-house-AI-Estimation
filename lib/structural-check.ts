@@ -1,3 +1,5 @@
+import { lookupNbc105SeismicZoneZ } from "./nbc105-2025-local-units";
+
 /**
  * Preliminary Structural Design Basis & Load Check Engine (SI Units)
  *
@@ -111,6 +113,12 @@ export interface StructuralCheckReport {
     hasSidewallCladding: boolean;
     seismicZoneZ: number;
     seismicCoeffCd: number;
+    seismicMatchedUnit?: string | null;
+    seismicSource?:
+      | "exact_local_unit"
+      | "district_max_conservative"
+      | "fallback_default"
+      | "engineer_override";
     snowLoadKpa: number;
     snowShapeFactor: number;
     boltDiameterMm: 10 | 12 | 16;
@@ -153,61 +161,6 @@ const HIGH_WIND_DISTRICTS = new Set([
   "sankhuwasabha",
 ]);
 
-const VERY_HIGH_SEISMIC_DISTRICTS = new Set([
-  "chitwan",
-  "makwanpur",
-  "kailali",
-  "kanchanpur",
-  "banke",
-  "surkhet",
-  "dang",
-  "rupandehi",
-  "nawalpur",
-  "parasi",
-  "kapilvastu",
-  "bardiya",
-  "darchula",
-  "baitadi",
-  "dadeldhura",
-  "bajhang",
-  "bajura",
-  "doti",
-  "achham",
-  "jumla",
-  "humla",
-  "mugu",
-  "dolpa",
-  "kalikot",
-  "dailekh",
-  "jajarkot",
-  "eastern rukum",
-  "western rukum",
-  "rukum east",
-  "rukum west",
-]);
-
-const HIGH_SEISMIC_DISTRICTS = new Set([
-  "kathmandu",
-  "lalitpur",
-  "bhaktapur",
-  "kaski",
-  "gorkha",
-  "lamjung",
-  "dhading",
-  "sindhupalchok",
-  "dolakha",
-  "rasuwa",
-  "nuwakot",
-  "kavrepalanchok",
-  "myagdi",
-  "baglung",
-  "parbat",
-  "mustang",
-  "manang",
-]);
-
-const KASKI_LOWER_SEISMIC_LOCALITIES = ["annapurna", "machhapuchchhre", "machhapuchhre", "madi"];
-
 const SNOW_LOAD_DISTRICTS = new Set([
   "mustang",
   "manang",
@@ -247,20 +200,15 @@ export function getDefaultDistrictWindSpeedMs(district: string): number {
 }
 
 /**
- * Default NBC 105:2025 seismic zone factor Z (Annex C local-unit screening baseline).
- * Always verify the exact municipality/rural-municipality entry in NBC 105:2025 Annex C.
+ * Default NBC 105:2025 seismic zone factor Z (Annex C official 753 local units).
+ * When a local unit matches, returns its exact published Z; otherwise returns the
+ * conservative district maximum Z.
  */
 export function getDefaultDistrictSeismicZoneZ(
   district: string,
   siteLocality?: string
 ): number {
-  const normalized = (district || "").trim().toLowerCase();
-  const loc = (siteLocality || "").trim().toLowerCase();
-  if (normalized === "kaski" && KASKI_LOWER_SEISMIC_LOCALITIES.some((k) => loc.includes(k))) {
-    return 0.30;
-  }
-  if (VERY_HIGH_SEISMIC_DISTRICTS.has(normalized)) return 0.40;
-  return HIGH_SEISMIC_DISTRICTS.has(normalized) ? 0.35 : 0.30;
+  return lookupNbc105SeismicZoneZ(district, siteLocality).z;
 }
 
 /**
@@ -390,10 +338,22 @@ export function runPreliminaryStructuralChecks(
   const roofSnowLoadKpa = snowLoadKpa * snowShapeFactor;
 
   // Seismic basis (NBC 105:2025 Cl. 6.1 equivalent static screening)
+  const seismicLookup = lookupNbc105SeismicZoneZ(input.district, input.siteLocality);
+  const hasExplicitSeismicZ =
+    typeof input.seismicZoneZ === "number" && Number.isFinite(input.seismicZoneZ);
   const seismicZoneZ = Math.max(
     0.1,
-    input.seismicZoneZ ?? getDefaultDistrictSeismicZoneZ(input.district, input.siteLocality)
+    hasExplicitSeismicZ ? (input.seismicZoneZ as number) : seismicLookup.z
   );
+  const seismicMatchedUnit = seismicLookup.matchedUnit;
+  const seismicSource:
+    | "exact_local_unit"
+    | "district_max_conservative"
+    | "fallback_default"
+    | "engineer_override" =
+    hasExplicitSeismicZ && Math.abs((input.seismicZoneZ as number) - seismicLookup.z) > 1e-6
+      ? "engineer_override"
+      : seismicLookup.source;
   const seismicCoeffCd = (seismicZoneZ * 1.0 * 2.5) / (2.0 * 1.5); // I=1.0, C(T)=2.5, Rμ=2.0, Ωu=1.5
 
   // Eave connection inputs
@@ -732,6 +692,8 @@ export function runPreliminaryStructuralChecks(
       hasSidewallCladding: input.hasSidewallCladding,
       seismicZoneZ: r2(seismicZoneZ),
       seismicCoeffCd: r3(seismicCoeffCd),
+      seismicMatchedUnit,
+      seismicSource,
       snowLoadKpa: r2(snowLoadKpa),
       snowShapeFactor: r2(snowShapeFactor),
       boltDiameterMm,

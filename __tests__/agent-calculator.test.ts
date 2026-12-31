@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateAgentEstimation } from "../lib/agent-calculator";
 import { DEFAULT_AGENT_CATALOG } from "../lib/default-agent-catalog";
+import { buildEngineeringEstimatePackage } from "../lib/engineering-estimate";
 
 describe("Agent Estimation Calculator", () => {
   const baseInput = {
@@ -208,5 +209,109 @@ describe("Agent Estimation Calculator", () => {
     // 5. Roll width check: 8.89m arch + 0.80m tuck = 9.69m > 9.0m roll
     expect(arch.polymerNeedsSeam).toBe(true);
     expect(arch.requiredPolymerWidthM).toBeGreaterThan(arch.polymerRollWidthM);
+  });
+
+  it("never drops roof ties, king posts, or webs when roofSpan <= 6m (100 m² & 300 m² presets + grid sweep)", () => {
+    const preset100 = calculateAgentEstimation(
+      {
+        ...baseInput,
+        lengthM: 20,
+        widthM: 5,
+        gutterHeightM: 3.0,
+        topShape: "Curve",
+        roofSlopeDeg: 45,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    const st02_100 = preset100.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-02")!;
+    expect(preset100.structuralTakeoff.archAndTrussNetM).toBeCloseTo(92.71, 1);
+    expect(st02_100.meters).toBeGreaterThanOrEqual(preset100.structuralTakeoff.archAndTrussNetM);
+    expect(st02_100.pcs).toBeGreaterThanOrEqual(17);
+
+    const preset300 = calculateAgentEstimation(
+      {
+        ...baseInput,
+        lengthM: 30,
+        widthM: 10,
+        gutterHeightM: 3.0,
+        topShape: "Curve",
+        roofSlopeDeg: 45,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    const st02_300 = preset300.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-02")!;
+    expect(preset300.structuralTakeoff.archAndTrussNetM).toBeCloseTo(254.96, 1);
+    expect(st02_300.meters).toBeGreaterThanOrEqual(preset300.structuralTakeoff.archAndTrussNetM);
+    expect(st02_300.pcs).toBeGreaterThanOrEqual(46);
+
+    const lengths = [10, 20, 24, 30];
+    const widths = [4, 5, 6, 8, 10, 16, 20];
+    const gutters = [2.5, 3.0, 3.5];
+    const shapes: Array<"Curve" | "InverseV"> = ["Curve", "InverseV"];
+    const slopeModes: Array<number | undefined> = [45, undefined];
+
+    for (const lengthM of lengths) {
+      for (const widthM of widths) {
+        for (const gutterHeightM of gutters) {
+          for (const topShape of shapes) {
+            for (const roofSlopeDeg of slopeModes) {
+              const res = calculateAgentEstimation(
+                {
+                  ...baseInput,
+                  lengthM,
+                  widthM,
+                  gutterHeightM,
+                  ridgeHeightM: gutterHeightM + 1.5,
+                  topShape,
+                  roofSlopeDeg,
+                },
+                DEFAULT_AGENT_CATALOG
+              );
+              const t = res.structuralTakeoff;
+              const expectedNetByCode: Record<string, number> = {
+                "ST-01": t.columnPipeNetM,
+                "ST-02": t.archAndTrussNetM,
+                "ST-03": t.longitudinalPurlinNetM + t.endWallGirtsNetM,
+                "ST-04": t.bracingNetM,
+                "ST-05": t.doorFrameNetM,
+              };
+              for (const g of t.pipeGroups) {
+                expect(
+                  g.meters,
+                  `${lengthM}x${widthM} g=${gutterHeightM} ${topShape} slope=${roofSlopeDeg} ${g.code}`
+                ).toBeGreaterThanOrEqual(expectedNetByCode[g.code] - 0.02);
+              }
+
+              const pkg = buildEngineeringEstimatePackage({
+                customerName: "Test Farm",
+                customerPhone: "9800000000",
+                location: "Kaski",
+                lengthM,
+                widthM,
+                gutterHeightM,
+                ridgeHeightM: res.effectiveRidgeHeightM,
+                columnSpacingM: baseInput.columnSpacingM,
+                pipeMaterialType: baseInput.pipeMaterialType,
+                sidewallNetHeightM: baseInput.sidewallNetHeightM,
+                includeIrrigation: baseInput.includeIrrigation,
+                dripLinesPerDam: baseInput.dripLinesPerDam,
+                includeMotor: baseInput.includeMotor,
+                includeAutoMixture: baseInput.includeAutoMixture,
+                lumpsumNote: baseInput.lumpsumNote,
+                settings: DEFAULT_AGENT_CATALOG.settings,
+                result: res,
+              });
+              const mbSt04 = pkg.mbRows.find((r) => r.itemCode === "ST-04")!;
+              expect(
+                mbSt04.quantity,
+                `MB ST-04 ${lengthM}x${widthM} g=${gutterHeightM} ${topShape} slope=${roofSlopeDeg}`
+              ).toBeGreaterThanOrEqual(
+                t.endWallGirtsNetM + t.bracingNetM + t.doorFrameNetM - 0.1
+              );
+            }
+          }
+        }
+      }
+    }
   });
 });

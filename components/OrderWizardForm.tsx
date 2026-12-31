@@ -28,6 +28,7 @@ import {
   loadLocalCatalog,
   updateLocalOrderFromForm,
 } from "@/lib/local-store";
+import { getLocalUnitsForDistrict } from "@/lib/nbc105-2025-local-units";
 import {
   bighaKatthaToSqm,
   formatNPR,
@@ -522,6 +523,27 @@ export function OrderWizardForm({
                   {NEPAL_DISTRICTS.map((d) => (
                     <option key={d} value={d}>
                       {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelCls}>Municipality / Palika (NBC 105:2025)</label>
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const selected = e.target.value;
+                    if (selected) {
+                      form.setValue("clientAddress", selected, { shouldValidate: true });
+                    }
+                  }}
+                  className={inputCls}
+                >
+                  <option value="">-- Select Palika to fill address --</option>
+                  {getLocalUnitsForDistrict(values.clientDistrict).map((u) => (
+                    <option key={u.localUnit} value={u.localUnit}>
+                      {u.localUnit} (Z = {u.z.toFixed(2)})
                     </option>
                   ))}
                 </select>
