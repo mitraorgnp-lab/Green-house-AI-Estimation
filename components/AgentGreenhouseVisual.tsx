@@ -2,9 +2,12 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, Moon, Sun } from "lucide-react";
+import { toDevanagariDigits } from "@/lib/nepal-format";
+import { translatePipeMaterial, translateRoofShape } from "@/lib/nepal-i18n";
 import type { CameraPreset } from "./greenhouse/framing";
 import type { ModelInput } from "./greenhouse/layout";
 import { createViewer } from "./greenhouse/viewer";
+import { useLanguage } from "./LanguageProvider";
 
 interface AgentGreenhouseVisualProps extends ModelInput {
   location: string;
@@ -12,7 +15,8 @@ interface AgentGreenhouseVisualProps extends ModelInput {
 }
 
 export function AgentGreenhouseVisual(props: AgentGreenhouseVisualProps) {
-  const { location, lengthM, widthM, pipeMaterialType, result, onSnapshotReady } = props;
+  const { lengthM, widthM, pipeMaterialType, result, onSnapshotReady } = props;
+  const { lang, isNe, tr } = useLanguage();
   const mountRef = useRef<HTMLDivElement>(null);
   const viewer = useRef<ReturnType<typeof createViewer> | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>("cutaway");
@@ -53,9 +57,9 @@ export function AgentGreenhouseVisual(props: AgentGreenhouseVisualProps) {
         <div className="ae-cameras">
           {(
             [
-              { id: "cutaway", label: "3/4 Cutaway" },
-              { id: "interior", label: "Inside Dams" },
-              { id: "front", label: "Front Profile" },
+              { id: "cutaway", label: tr("3/4 View", "३/४ दृश्य") },
+              { id: "interior", label: tr("Inside Beds", "भित्रको ड्याङ") },
+              { id: "front", label: tr("Front", "अगाडिबाट") },
             ] as const
           ).map((btn) => (
             <button
@@ -78,12 +82,12 @@ export function AgentGreenhouseVisual(props: AgentGreenhouseVisualProps) {
           {lightMode === "day" ? (
             <>
               <Moon className="h-3.5 w-3.5 text-[#355c3d]" />
-              Dusk Grow-Lights
+              {tr("Night View", "रातिको दृश्य")}
             </>
           ) : (
             <>
               <Sun className="h-3.5 w-3.5 text-[#d9754b]" />
-              Daylight Sun
+              {tr("Daylight", "दिनको उज्यालो")}
             </>
           )}
         </button>
@@ -110,44 +114,45 @@ export function AgentGreenhouseVisual(props: AgentGreenhouseVisualProps) {
 
         {/* Crisp Architectural Spec Overlay */}
         <div className="ae-model-spec">
-          <span className="rounded-full bg-[#153d2b]/85 px-2.5 py-1 text-[11px] font-bold text-[#dce9c7] backdrop-blur-xs">
-            {result.topShape === "InverseV" ? "Inverse-V Truss" : "Curve Arch"} ·{" "}
-            {pipeMaterialType}
-          </span>
-          <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#153d2b] shadow-xs">
-            {lengthM}m × {widthM}m ({result.areaSqm} m²) · {result.numDams} Dams
+          <span
+            className="rounded-full bg-[#153d2b]/85 px-2.5 py-1 text-[11px] font-bold text-[#dce9c7] backdrop-blur-xs"
+            title={`${translateRoofShape(result.topShape, lang)} · ${translatePipeMaterial(pipeMaterialType, lang)}`}
+          >
+            {isNe
+              ? `${toDevanagariDigits(lengthM)} मि. × ${toDevanagariDigits(widthM)} मि. (${toDevanagariDigits(result.areaSqm)} व.मि.) · ${toDevanagariDigits(result.numDams)} ड्याङ`
+              : `${lengthM}m × ${widthM}m (${result.areaSqm} m²) · ${result.numDams} beds`}
           </span>
         </div>
 
         <div className="ae-hint">
-          Drag to orbit · Scroll to zoom · {location}
+          {tr("Drag to rotate · Scroll to zoom", "घुमाउन तान्नुहोस् · जुम गर्न स्क्रोल")}
         </div>
       </div>
 
       {/* Quick Structural Readout Strip */}
       <div className="ae-readout">
         <div>
-          <span>
-            Pipes &amp; M15
-          </span>
+          <span>{tr("Pipes", "पाइप")}</span>
           <strong className="text-[#153d2b] tabular-nums">
-            {result.totalPipes6mPcs} pcs · {result.m15FootingsCount} piers
+            {isNe
+              ? `${toDevanagariDigits(result.totalPipes6mPcs)} थान`
+              : `${result.totalPipes6mPcs} pcs`}
           </strong>
         </div>
         <div>
-          <span>
-            Polymer ({result.polymerSpecLabel})
-          </span>
+          <span>{tr("Polymer", "पोलिमर")}</span>
           <strong className="text-[#153d2b] tabular-nums">
-            {result.totalPolymerAreaSqm} m²
+            {isNe
+              ? `${toDevanagariDigits(result.totalPolymerAreaSqm)} व.मि.`
+              : `${result.totalPolymerAreaSqm} m²`}
           </strong>
         </div>
         <div>
-          <span>
-            Dams &amp; Jali
-          </span>
+          <span>{tr("Beds & Net", "ड्याङ र जाली")}</span>
           <strong className="text-[#153d2b] tabular-nums">
-            {result.numDams} beds · {result.hasJali ? `${result.jaliAreaSqm}m²` : "No Jali"}
+            {isNe
+              ? `${toDevanagariDigits(result.numDams)} ड्याङ · ${result.hasJali ? `${toDevanagariDigits(result.jaliAreaSqm)} व.मि.` : "जाली छैन"}`
+              : `${result.numDams} beds · ${result.hasJali ? `${result.jaliAreaSqm} m²` : "No net"}`}
           </strong>
         </div>
       </div>

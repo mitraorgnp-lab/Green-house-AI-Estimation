@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Box,
   Check,
+  ChevronDown,
   ChevronRight,
   ClipboardList,
   Cog,
@@ -40,22 +41,14 @@ import {
   type AgentTopShape,
   type SelectedSensorQty,
 } from "@/lib/agent-calculator";
-import {
-  loadStructuralOverrides,
-  type StructuralOverrideState,
-} from "@/lib/calc-overrides";
 import { loadLocalCatalog, saveLocalCatalog } from "@/lib/local-store";
+import { getLocalUnitsForDistrict } from "@/lib/nbc105-2025-local-units";
 import {
-  getLocalUnitsForDistrict,
-  lookupNbc105SeismicZoneZ,
-} from "@/lib/nbc105-2025-local-units";
-import {
-  formatNPR,
-  formatNPRLocalized,
   formatDateLocalized,
+  formatNPRLocalized,
   NEPAL_DISTRICTS,
-  sqmToKatthaString,
-  sqmToRopaniAanaString,
+  sqmToKatthaLocalized,
+  sqmToRopaniAanaLocalized,
   toDevanagariDigits,
 } from "@/lib/nepal-format";
 import {
@@ -72,7 +65,6 @@ import {
   translatePolymerCategory,
   translateRoofShape,
 } from "@/lib/nepal-i18n";
-import { runPreliminaryStructuralChecks } from "@/lib/structural-check";
 import type { MasterCatalog, PipeMaterialType } from "@/lib/types";
 import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
 import { EngineeringEstimate3Page } from "./EngineeringEstimate3Page";
@@ -169,8 +161,8 @@ function SectionNavigation({ total }: { total: string }) {
         <h2><Leaf size={17} aria-hidden />{tr("Field Agent Estimator", "फिल्ड एजेन्ट इस्टिमेटर")}</h2>
         <p>
           {tr(
-            "Enter site size to auto-calculate dams (ड्याङ), steel pipes, M15 मसला piers, polymer cover (GSM/micron), jali, sensors, lumpsum, and print an official Aagami paper bill.",
-            "जग्गाको नाप हाल्नुहोस् र ड्याङ, स्टिल पाइप, M15 मसला जग, पोलिमर (GSM/माइक्रोन), जाली, सेन्सर, लमसम् र प्रिन्ट हुने आधिकारिक आगामी बिल तुरुन्त तयार पार्नुहोस्।"
+            "Enter site size and options to get instant pricing, a 3D preview, and a printable bill.",
+            "जग्गाको नाप र विकल्प छान्नुहोस् — तुरुन्त लागत, ३डी दृश्य र प्रिन्ट बिल तयार हुन्छ।"
           )}
         </p>
       </div>
@@ -206,6 +198,7 @@ export function AgentEstimationStudio({
   const [visualTab, setVisualTab] = useState<"3d" | "photo">("3d");
   const [captured3DSnapshot, setCaptured3DSnapshot] = useState<string | null>(null);
   const [showAdminDrawer, setShowAdminDrawer] = useState(false);
+  const [showAdvancedStructure, setShowAdvancedStructure] = useState(false);
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [adminToast, setAdminToast] = useState<string | null>(null);
 
@@ -222,8 +215,6 @@ export function AgentEstimationStudio({
   const [location, setLocation] = useState("Kaski");
   const [localUnit, setLocalUnit] = useState("Pokhara Lekhnath Mahanagarpalika");
   const [siteLocality, setSiteLocality] = useState("Ward 17, Birauta");
-  const [calcOverrides, setCalcOverrides] =
-    useState<Partial<StructuralOverrideState> | null>(null);
   const [billRemarks, setBillRemarks] = useState(DEFAULT_BILL_REMARKS_EN);
   const resolvedBillRemarks =
     isNe && billRemarks === DEFAULT_BILL_REMARKS_EN
@@ -378,19 +369,9 @@ export function AgentEstimationStudio({
     [location]
   );
 
-  const districtSeismicMaxZ = useMemo(() => {
-    if (districtLocalUnits.length === 0) return 0.35;
-    return Math.max(...districtLocalUnits.map((u) => u.z));
-  }, [districtLocalUnits]);
-
   const effectiveLocality = useMemo(
     () => [localUnit.trim(), siteLocality.trim()].filter(Boolean).join(", "),
     [localUnit, siteLocality]
-  );
-
-  const seismicLookup = useMemo(
-    () => lookupNbc105SeismicZoneZ(location, localUnit),
-    [location, localUnit]
   );
 
   const displayLocation = useMemo(() => {
@@ -405,21 +386,6 @@ export function AgentEstimationStudio({
   }, [siteLocality, localUnit, location]);
 
   const calcStorageKey = `agent:${projectId}:${location}:${localUnit || "district"}`;
-
-  useEffect(() => {
-    setCalcOverrides(loadStructuralOverrides(calcStorageKey));
-  }, [calcStorageKey, viewMode]);
-
-  const handleCalcOverridesChange = React.useCallback(
-    (
-      state: StructuralOverrideState,
-      _report: unknown,
-      isOverridden?: boolean
-    ) => {
-      setCalcOverrides(isOverridden === false ? null : state);
-    },
-    []
-  );
 
   const result = useMemo(
     () =>
@@ -489,78 +455,6 @@ export function AgentEstimationStudio({
     ]
   );
 
-  const preliminaryCheck = useMemo(() => {
-    const t = result.structuralTakeoff;
-    return runPreliminaryStructuralChecks({
-      lengthM,
-      widthM,
-      gutterHeightM,
-      ridgeHeightM: result.effectiveRidgeHeightM,
-      roofShape: result.topShape === "InverseV" ? "V" : "Curve",
-      effectiveBaySpacingM: result.effectiveBaySpacingM,
-      numSpansWidth: result.numSpansWidth,
-      spanWidthM: result.spanWidthM,
-      roofSpanSurfaceLengthM: t.roofSpanArcOrSlopeM,
-      purlinLinesPerSpan: Math.round(t.purlinLinesCount / Math.max(1, result.numSpansWidth)),
-      foundationDepthM: t.pitDepthM,
-      pierShape: t.pierShape,
-      pierSizeM: t.pierLengthM,
-      pitSizeM: t.pitLengthM,
-      topVentHeightM: t.topVentHeightM,
-      totalSteelWeightKg: t.installedSteelWeightKg,
-      columnPipe: {
-        name: t.columnPipeName,
-        odMm: t.columnPipeOdMm,
-        thicknessMm: t.columnPipeThicknessMm,
-      },
-      trussPipe: {
-        name: t.trussPipeName,
-        odMm: t.trussPipeOdMm,
-        thicknessMm: t.trussPipeThicknessMm,
-      },
-      purlinPipe: {
-        name: t.purlinPipeName,
-        odMm: t.purlinPipeOdMm,
-        thicknessMm: t.purlinPipeThicknessMm,
-      },
-      pipeMaterialType,
-      district: location,
-      localUnit,
-      siteLocality,
-      hasSidewallCladding: result.hasJali,
-      basicWindSpeedMs: calcOverrides?.windSpeedMs,
-      terrainCategory: calcOverrides?.terrainCategory,
-      soilBearingKpa: calcOverrides?.soilBearingKpa,
-      soilSkinFrictionKpa: calcOverrides?.soilSkinFrictionKpa,
-      cropLiveLoadKpa: calcOverrides?.cropLiveLoadKpa,
-      steelFyMpa: calcOverrides?.steelFyMpa,
-      seismicZoneZ: calcOverrides?.seismicZoneZ,
-      soilType: calcOverrides?.soilType,
-      importanceFactorI: calcOverrides?.importanceFactorI,
-      ductilityFactorRmu: calcOverrides?.ductilityFactorRmu,
-      snowLoadKpa: calcOverrides?.snowLoadKpa,
-      siteElevationM:
-        typeof calcOverrides?.siteElevationM === "number" &&
-        calcOverrides.siteElevationM > 0
-          ? calcOverrides.siteElevationM
-          : undefined,
-      cropLoadOnPurlins: calcOverrides?.cropLoadOnPurlins,
-      boltDiameterMm: calcOverrides?.boltDiameterMm,
-      boltsPerJoint: calcOverrides?.boltsPerJoint,
-      weldLegMm: calcOverrides?.weldLegMm,
-    });
-  }, [
-    result,
-    lengthM,
-    widthM,
-    gutterHeightM,
-    pipeMaterialType,
-    location,
-    localUnit,
-    siteLocality,
-    calcOverrides,
-  ]);
-
   const handleSaveAdminQuickRates = async () => {
     setSavingAdmin(true);
     try {
@@ -573,11 +467,11 @@ export function AgentEstimationStudio({
       } else {
         saveLocalCatalog(catalog);
       }
-      setAdminToast("Default admin rates updated.");
+      setAdminToast(tr("Default rates updated.", "डिफल्ट दररेट अपडेट भयो।"));
       setTimeout(() => setAdminToast(null), 3000);
       setShowAdminDrawer(false);
     } catch {
-      setAdminToast("Saved locally for this session.");
+      setAdminToast(tr("Saved locally for this session.", "यो सेसनका लागि स्थानीय रूपमा सेभ भयो।"));
       setTimeout(() => setAdminToast(null), 3000);
     } finally {
       setSavingAdmin(false);
@@ -653,10 +547,10 @@ export function AgentEstimationStudio({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce4d8] pb-3.5">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#5c785e]">
-                Admin Controls
+                {tr("Admin Controls", "एडमिन नियन्त्रण")}
               </p>
               <h2 className="text-lg font-extrabold text-[#153d2b]">
-                Default Unit Rates &amp; Allowances
+                {tr("Default Unit Rates & Allowances", "डिफल्ट दररेट र भत्ताहरू")}
               </h2>
             </div>
             <button
@@ -664,13 +558,13 @@ export function AgentEstimationStudio({
               onClick={() => setShowAdminDrawer(false)}
               className="ae-button"
             >
-              Close
+              {tr("Close", "बन्द गर्नुहोस्")}
             </button>
           </div>
 
           <div className="ae-rate-grid">
             <div>
-              <label className={labelCls} htmlFor="rate-0">M15 मसला / Pier</label>
+              <label className={labelCls} htmlFor="rate-0">{tr("M15 मसला / Pier", "M15 मसला / जग")}</label>
               <NumericInput id="rate-0"
                 min={0}
                 value={catalog.settings.m15RatePerFootingNPR ?? 650}
@@ -687,7 +581,7 @@ export function AgentEstimationStudio({
               />
             </div>
             <div>
-              <label className={labelCls} htmlFor="rate-1">Install / m²</label>
+              <label className={labelCls} htmlFor="rate-1">{tr("Install / m²", "जडान / व.मि.")}</label>
               <NumericInput id="rate-1"
                 min={0}
                 value={catalog.settings.laborRateNPR}
@@ -704,7 +598,7 @@ export function AgentEstimationStudio({
               />
             </div>
             <div>
-              <label className={labelCls} htmlFor="rate-2">Polymer Extra %</label>
+              <label className={labelCls} htmlFor="rate-2">{tr("Polymer Extra %", "पोलिमर थप %")}</label>
               <NumericInput id="rate-2"
                 min={0}
                 max={40}
@@ -722,7 +616,7 @@ export function AgentEstimationStudio({
               />
             </div>
             <div>
-              <label className={labelCls} htmlFor="rate-3">Motor (NPR)</label>
+              <label className={labelCls} htmlFor="rate-3">{tr("Motor (NPR)", "मोटर (रू.)")}</label>
               <NumericInput id="rate-3"
                 min={0}
                 value={catalog.settings.motorPumpRateNPR ?? 18500}
@@ -739,7 +633,7 @@ export function AgentEstimationStudio({
               />
             </div>
             <div>
-              <label className={labelCls} htmlFor="rate-4">Auto Mix (NPR)</label>
+              <label className={labelCls} htmlFor="rate-4">{tr("Auto Mix (NPR)", "अटो मिक्सर (रू.)")}</label>
               <NumericInput id="rate-4"
                 min={0}
                 value={catalog.settings.autoMixtureRateNPR ?? 24000}
@@ -762,7 +656,7 @@ export function AgentEstimationStudio({
                 onClick={handleSaveAdminQuickRates}
                 className="ae-button ae-primary w-full"
               >
-                {savingAdmin ? "Saving..." : "Save Defaults"}
+                {savingAdmin ? tr("Saving...", "सेभ हुँदैछ...") : tr("Save Defaults", "डिफल्ट सेभ गर्नुहोस्")}
               </button>
             </div>
           </div>
@@ -781,7 +675,7 @@ export function AgentEstimationStudio({
               <div className="ae-customer-grid">
                 <div>
                   <label className={labelCls} htmlFor="customerName">
-                    {tr("Customer / Farm Name", "ग्राहक / फार्मको नाम")} <span>({tr("for Bill", "बिलको लागि")})</span>
+                    {tr("Customer / Farm Name", "ग्राहक / फार्मको नाम")}
                   </label>
                   <input
                     id="customerName"
@@ -794,7 +688,7 @@ export function AgentEstimationStudio({
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="customerPan">
-                    {tr("Customer PAN No.", "ग्राहक प्यान नं.")} <span>({tr("Optional · 9 Digits", "ऐच्छिक · ९ अङ्क")})</span>
+                    {tr("PAN No.", "प्यान नं.")}
                   </label>
                   <input
                     id="customerPan"
@@ -811,7 +705,7 @@ export function AgentEstimationStudio({
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="customerPhone">
-                    {tr("Customer Phone", "सम्पर्क फोन")} <span>({tr("Optional", "ऐच्छिक")})</span>
+                    {tr("Phone", "फोन नं.")}
                   </label>
                   <input
                     id="customerPhone"
@@ -824,7 +718,7 @@ export function AgentEstimationStudio({
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="location">
-                    {tr("District", "जिल्ला")} <span>({tr("All 77 Nepal Districts", "सबै ७७ जिल्ला")})</span>
+                    {tr("District", "जिल्ला")}
                   </label>
                   <select
                     id="location"
@@ -832,7 +726,6 @@ export function AgentEstimationStudio({
                     onChange={(e) => {
                       setLocation(e.target.value);
                       setLocalUnit("");
-                      setCalcOverrides(null);
                     }}
                     className={inputCls}
                   >
@@ -845,33 +738,29 @@ export function AgentEstimationStudio({
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="localUnit">
-                    {tr("Municipality / Palika", "नगरपालिका / गाउँपालिका")} <span>({tr("NBC 105:2025 · 753 Units", "NBC १०५:२०२५ · ७५३ तह")})</span>
+                    {tr("Municipality / Palika", "नगरपालिका / गाउँपालिका")}
                   </label>
                   <select
                     id="localUnit"
                     value={localUnit}
                     onChange={(e) => {
                       setLocalUnit(e.target.value);
-                      setCalcOverrides(null);
                     }}
                     className={inputCls}
                   >
                     <option value="">
-                      {tr(
-                        `-- Select Palika (District max Z = ${districtSeismicMaxZ.toFixed(2)}) --`,
-                        `-- स्थानीय तह छान्नुहोस् (जिल्ला अधिकतम Z = ${toDevanagariDigits(districtSeismicMaxZ.toFixed(2))}) --`
-                      )}
+                      {tr("-- Select Municipality / Palika --", "-- स्थानीय तह छान्नुहोस् --")}
                     </option>
                     {districtLocalUnits.map((u) => (
                       <option key={u.localUnit} value={u.localUnit}>
-                        {translateLocalUnitSuffix(u.localUnit, lang)} (Z = {isNe ? toDevanagariDigits(u.z.toFixed(2)) : u.z.toFixed(2)})
+                        {translateLocalUnitSuffix(u.localUnit, lang)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="ae-locality">
                   <label className={labelCls} htmlFor="siteLocality">
-                    {tr("Ward / Tole", "वडा / टोल / ठेगाना")} <span>({tr(`Address only · Z = ${seismicLookup.z.toFixed(2)} from ${seismicLookup.matchedUnit ? "Palika" : "district max"}`, `ठेगाना मात्र · Z = ${toDevanagariDigits(seismicLookup.z.toFixed(2))} (${seismicLookup.matchedUnit ? "पालिकाबाट" : "जिल्ला अधिकतम"})`)})</span>
+                    {tr("Ward / Tole", "वडा / टोल")}
                   </label>
                   <input
                     id="siteLocality"
@@ -886,18 +775,18 @@ export function AgentEstimationStudio({
             </section>
 
             <section id="dimensions" className="ae-section">
-              <SectionHeading icon={Ruler}>Location, Size &amp; Dam Layout (ड्याङ)</SectionHeading>
+              <SectionHeading icon={Ruler}>{tr("Size & Beds (ड्याङ)", "नाप र ड्याङ")}</SectionHeading>
               <div className="ae-presets">
-                <span>Area presets</span>
+                <span>{tr("Quick size", "तयारी नाप")}</span>
                 {[100, 200, 300, 500].map((sqm) => (
                   <button key={sqm} type="button" onClick={() => applyAreaPreset(sqm)}>
-                    {sqm} m²
+                    {isNe ? `${toDevanagariDigits(sqm)} व.मि.` : `${sqm} m²`}
                   </button>
                 ))}
               </div>
               <div className="ae-measures">
                 <div>
-                  <label className={labelCls} htmlFor="lengthM">Length<span className="sr-only"> (m)</span></label>
+                  <label className={labelCls} htmlFor="lengthM">{tr("Length", "लम्बाइ")}<span className="sr-only"> ({tr("m", "मि.")})</span></label>
                   <div className="ae-measure">
                     <NumericInput id="lengthM"
                       min={4}
@@ -907,11 +796,11 @@ export function AgentEstimationStudio({
                       onValueChange={setLengthM}
                       className={inputCls}
                     />
-                    <span>m</span>
+                    <span>{tr("m", "मि.")}</span>
                   </div>
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="widthM">Width<span className="sr-only"> (m)</span></label>
+                  <label className={labelCls} htmlFor="widthM">{tr("Width", "चौडाइ")}<span className="sr-only"> ({tr("m", "मि.")})</span></label>
                   <div className="ae-measure">
                     <NumericInput id="widthM"
                       min={3}
@@ -921,11 +810,11 @@ export function AgentEstimationStudio({
                       onValueChange={setWidthM}
                       className={inputCls}
                     />
-                    <span>m</span>
+                    <span>{tr("m", "मि.")}</span>
                   </div>
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="gutterHeightM">Gutter Ht<span className="sr-only"> (m)</span></label>
+                  <label className={labelCls} htmlFor="gutterHeightM">{tr("Side Height", "साइड उचाइ")}<span className="sr-only"> ({tr("m", "मि.")})</span></label>
                   <div className="ae-measure">
                     <NumericInput id="gutterHeightM"
                       min={2}
@@ -935,12 +824,12 @@ export function AgentEstimationStudio({
                       onValueChange={setGutterHeightM}
                       className={inputCls}
                     />
-                    <span>m</span>
+                    <span>{tr("m", "मि.")}</span>
                   </div>
                 </div>
                 <div>
                   <div className="ae-ridge-label">
-                    <label className={labelCls} htmlFor="ridgeHeightM">Ridge Ht<span className="sr-only"> (m)</span></label>
+                    <label className={labelCls} htmlFor="ridgeHeightM">{tr("Center Height", "बीचको उचाइ")}<span className="sr-only"> ({tr("m", "मि.")})</span></label>
                     <button
                       type="button"
                       onClick={() => {
@@ -953,12 +842,12 @@ export function AgentEstimationStudio({
                       className="ae-slope-mode"
                       aria-pressed={useSlope45}
                     >
-                      {useSlope45 ? "45° Auto" : "Custom"}
+                      {useSlope45 ? tr("Auto", "अटो") : tr("Custom", "कस्टम")}
                     </button>
                   </div>
                   {useSlope45 ? (
                     <output id="ridgeHeightM" className="ae-measure ae-auto">
-                      {result.effectiveRidgeHeightM}<span>m</span>
+                      {isNe ? toDevanagariDigits(result.effectiveRidgeHeightM) : result.effectiveRidgeHeightM}<span>{tr("m", "मि.")}</span>
                     </output>
                   ) : (
                     <div className="ae-measure">
@@ -971,53 +860,32 @@ export function AgentEstimationStudio({
                         onValueChange={setRidgeHeightM}
                         className={inputCls}
                       />
-                      <span>m</span>
+                      <span>{tr("m", "मि.")}</span>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* 45° Roof Slope Calculation Banner */}
-              <div className="ae-slope-note">
-                <RoofIcon size={18} aria-hidden />
-                <span>
-                  <strong>Roof Slope ({result.roofSlopeDeg}°):</strong>{" "}
-                  {topShape === "InverseV" ? "Triangular Inverse-V" : "Curved Arch"} rise{" "}
-                  <strong>{result.roofRiseM}m</strong> → Ridge{" "}
-                  <strong>{result.effectiveRidgeHeightM}m</strong> · Roof span surface{" "}
-                  <strong>{result.roofSurfaceWidthM}m</strong> (drives pipes, polymer &amp; jali)
-                </span>
-                {!useSlope45 && (
-                  <button
-                    type="button"
-                    onClick={() => setUseSlope45(true)}
-                    className="ae-button ae-primary"
-                  >
-                    Lock 45° Slope
-                  </button>
-                )}
-              </div>
-
               <dl className="ae-metrics">
                 <div>
-                  <dt>Total Area</dt>
-                  <dd>{result.areaSqm} m²</dd>
-                  <dd>{sqmToRopaniAanaString(result.areaSqm)}</dd>
+                  <dt>{tr("Total Area", "कुल क्षेत्रफल")}</dt>
+                  <dd>{isNe ? `${toDevanagariDigits(result.areaSqm)} व.मि.` : `${result.areaSqm} m²`}</dd>
+                  <dd>{sqmToRopaniAanaLocalized(result.areaSqm, lang)}</dd>
                 </div>
                 <div>
-                  <dt>Terai Unit</dt>
-                  <dd>{sqmToKatthaString(result.areaSqm)}</dd>
-                  <dd>{result.areaSqft.toFixed(0)} ft²</dd>
+                  <dt>{tr("Terai Unit", "तराई एकाइ")}</dt>
+                  <dd>{sqmToKatthaLocalized(result.areaSqm, lang)}</dd>
+                  <dd>{isNe ? `${toDevanagariDigits(Math.round(result.areaSqft))} व.फि.` : `${Math.round(result.areaSqft)} ft²`}</dd>
                 </div>
                 <div>
-                  <dt>Pipes ({pipeMaterialType})</dt>
-                  <dd>{result.totalPipes6mPcs} pcs</dd>
-                  <dd>{result.totalColumns} cols · {result.totalPipeLengthM}m</dd>
+                  <dt>{tr("Steel Pipes", "स्टिल पाइप")}</dt>
+                  <dd>{isNe ? `${toDevanagariDigits(result.totalPipes6mPcs)} थान` : `${result.totalPipes6mPcs} pcs`}</dd>
+                  <dd>{translatePipeMaterial(pipeMaterialType, lang)}</dd>
                 </div>
                 <div>
-                  <dt>M15 मसला</dt>
-                  <dd>{result.m15FootingsCount} piers</dd>
-                  <dd>{result.m15ConcreteVolumeM3} m³ (~{result.m15CementBags} bags)</dd>
+                  <dt>{tr("Foundation", "जग (मसला)")}</dt>
+                  <dd>{isNe ? `${toDevanagariDigits(result.m15FootingsCount)} जग` : `${result.m15FootingsCount} piers`}</dd>
+                  <dd>{isNe ? `~${toDevanagariDigits(result.m15CementBags)} बोरा सिमेन्ट` : `~${result.m15CementBags} bags`}</dd>
                 </div>
               </dl>
 
@@ -1025,13 +893,12 @@ export function AgentEstimationStudio({
               <div id="beds" className="ae-beds">
                 <div className="ae-bed-heading">
                   <LandPlot size={20} aria-hidden />
-                  <h3>Dams (Raised Beds / ड्याङ) &amp; Walkway Gap</h3>
-                  <strong>{result.numDams} Dams</strong>
+                  <h3>{tr("Raised Beds (ड्याङ)", "बिरुवा लगाउने ड्याङ")}</h3>
+                  <strong>{isNe ? `${toDevanagariDigits(result.numDams)} ड्याङ` : `${result.numDams} beds`}</strong>
                 </div>
-                <p>Default 1.0m dam width &amp; 40 cm gap — change either to update dam count live</p>
                 <div className="ae-bed-fields">
                   <div>
-                    <label className={labelCls} htmlFor="damWidthM">Dam Width<span className="sr-only"> (m)</span></label>
+                    <label className={labelCls} htmlFor="damWidthM">{tr("Dam Width", "ड्याङ चौडाइ")}<span className="sr-only"> ({tr("m", "मि.")})</span></label>
                     <div className="ae-measure">
                       <NumericInput id="damWidthM"
                         min={0.5}
@@ -1041,11 +908,11 @@ export function AgentEstimationStudio({
                         onValueChange={setDamWidthM}
                         className={inputCls}
                       />
-                      <span>m</span>
+                      <span>{tr("m", "मि.")}</span>
                     </div>
                   </div>
                   <div>
-                    <label className={labelCls} htmlFor="damGapCm">Gap Between Dams<span className="sr-only"> (cm)</span></label>
+                    <label className={labelCls} htmlFor="damGapCm">{tr("Walkway Gap", "बाटोको दूरी")}<span className="sr-only"> ({tr("cm", "से.मि.")})</span></label>
                     <div className="ae-measure">
                       <NumericInput id="damGapCm"
                         min={20}
@@ -1056,49 +923,36 @@ export function AgentEstimationStudio({
                         onValueChange={setDamGapCm}
                         className={inputCls}
                       />
-                      <span>cm</span>
+                      <span>{tr("cm", "से.मि.")}</span>
                     </div>
-                  </div>
-                  <div>
-                    <label className={labelCls} htmlFor="baySpacing">Bay Spacing (≤ 3.0m)</label>
-                    <select id="baySpacing"
-                      value={columnSpacingM}
-                      onChange={(e) => setColumnSpacingM(Number(e.target.value))}
-                      className={inputCls}
-                    >
-                      <option value={2.0}>2.0m (High Wind)</option>
-                      <option value={2.5}>2.5m (Reinforced)</option>
-                      <option value={3.0}>3.0m (Standard)</option>
-                    </select>
                   </div>
                 </div>
 
                 <div className="ae-planting">
-                  <div className="ae-bed-photo">
-                    <img
-                      src="/images/interior-dams-drip.jpg"
-                      alt="Raised soil dams with 40cm walkways and 16mm drip irrigation laterals"
-                      className="h-36 w-full object-cover"
-                    />
-                  </div>
-                  <div className="ae-diagram" tabIndex={0} role="region" aria-label="Raised bed layout">
+                  <div className="ae-diagram" tabIndex={0} role="region" aria-label={tr("Raised bed layout", "ड्याङ नक्सा")}>
                     {Array.from({ length: Math.min(result.numDams, 9) }, (_, idx) => (
                       <React.Fragment key={idx}>
                         <div className="ae-bed">
-                          D{idx + 1} ({damWidthM}m)
+                          {isNe
+                            ? `ड्याङ ${toDevanagariDigits(idx + 1)} (${toDevanagariDigits(damWidthM)} मि.)`
+                            : `D${idx + 1} (${damWidthM}m)`}
                         </div>
                         {idx < Math.min(result.numDams, 9) - 1 && (
                           <div className="ae-walkway">
-                            {damGapCm}cm
+                            {isNe ? `${toDevanagariDigits(damGapCm)} से.मि.` : `${damGapCm}cm`}
                           </div>
                         )}
                       </React.Fragment>
                     ))}
                   </div>
                   <p>
-                    Dam length: <strong>{result.damLengthM}m</strong> · Net planting bed area:{" "}
+                    {tr("Bed length:", "ड्याङ लम्बाइ:")}{" "}
+                    <strong>{isNe ? `${toDevanagariDigits(result.damLengthM)} मि.` : `${result.damLengthM}m`}</strong> ·{" "}
+                    {tr("Planting area:", "खेती हुने क्षेत्र:")}{" "}
                     <strong className="text-[#153d2b]">
-                      {result.totalDamAreaSqm} m² ({result.effectivePlantingPct}% utilization)
+                      {isNe
+                        ? `${toDevanagariDigits(result.totalDamAreaSqm)} व.मि. (${toDevanagariDigits(result.effectivePlantingPct)}%)`
+                        : `${result.totalDamAreaSqm} m² (${result.effectivePlantingPct}%)`}
                     </strong>
                   </p>
                 </div>
@@ -1107,22 +961,15 @@ export function AgentEstimationStudio({
 
             {/* 02 · TOP SHAPE & POLYMER */}
             <section id="roof" className="ae-section ae-options">
-              <SectionHeading icon={RoofIcon} eyebrow={tr("Roof Structure & Polymer Cover", "छानो संरचना र पोलिमर")}>
-                {tr("Top Shape (Curve or Inverse V) & Polymer Type", "छानोको आकार (कर्भ वा इन्भर्स-V) र पोलिमर प्रकार")}
+              <SectionHeading icon={RoofIcon}>
+                {tr("Roof & Polymer", "छानो र पोलिमर")}
               </SectionHeading>
 
-              {/* Nepal Greenhouse Structural Standard Tier */}
+              {/* Build Grade & Collapsible Advanced Options */}
               <div className="mb-4 rounded-xl border border-[#dce4d8] bg-[#f4f8f4] p-3 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
-                    {tr("Nepal Structural Standard", "नेपाल संरचनात्मक मापदण्ड")}
-                  </span>
-                  <span className="text-[11px] font-semibold text-[#526356]">
-                    {specTier === "govt-nvgh-2081"
-                      ? tr("76×2.0 col · 48×2.0 purlin · Ø45×90cm pier · Top ridge vent", "७६×२.० पिलर · ४८×२.० पर्लिन · Ø४५×९० से.मि. जग · माथिल्लो भेन्ट")
-                      : tr("60.3×2.5 col · 33.7×1.8 purlin · 30×30×60cm pier", "६०.३×२.५ पिलर · ३३.७×१.८ पर्लिन · ३०×३०×६० से.मि. जग")}
-                  </span>
-                </div>
+                <span className="block text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
+                  {tr("Build Grade", "संरचना स्तर")}
+                </span>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
@@ -1134,9 +981,9 @@ export function AgentEstimationStudio({
                         : "border-[#c7d3c4] bg-white text-[#153d2b] hover:bg-[#edf3ec]"
                     }`}
                   >
-                    <div className="font-extrabold">{tr("Low-Cost Polyhouse Tunnel", "साधारण पोलीहाउस टनेल")}</div>
+                    <div className="font-extrabold">{tr("Standard Tunnel", "साधारण टनेल")}</div>
                     <div className={`text-[11px] ${specTier === "low-cost-tunnel" ? "text-[#d7edc9]" : "text-[#526356]"}`}>
-                      {tr("Economy 60/48/33.7 mm frame · 30×30×60 cm square pier", "६०/४८/३३.७ मि.मि. फ्रेम · ३०×३०×६० से.मि. वर्गाकार जग")}
+                      {tr("Everyday farm polyhouse", "साधारण व्यावसायिक पोलीहाउस")}
                     </div>
                   </button>
                   <button
@@ -1149,43 +996,83 @@ export function AgentEstimationStudio({
                         : "border-[#c7d3c4] bg-white text-[#153d2b] hover:bg-[#edf3ec]"
                     }`}
                   >
-                    <div className="font-extrabold">{tr("Nepal Govt. NVGH (NCPVS 2081)", "सरकारी मापदण्ड NVGH (NCPVS २०८१)")}</div>
+                    <div className="font-extrabold">{tr("Govt. Spec (Heavy Duty)", "सरकारी मापदण्ड (हेभी ड्युटी)")}</div>
                     <div className={`text-[11px] ${specTier === "govt-nvgh-2081" ? "text-[#d7edc9]" : "text-[#526356]"}`}>
-                      {tr("76×2.0 col · 48×2.0 purlin · Ø45×90 cm pier · 0.9 m top vent", "७६×२.० पिलर · ४८×२.० पर्लिन · Ø४५×९० से.मि. जग · ०.९ मि. टप भेन्ट")}
+                      {tr("Heavier pipes, deeper piers & top vent", "मोटो पाइप, गहिरो जग र टप भेन्ट")}
                     </div>
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <label className="space-y-1">
-                    <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-                      {tr("Foundation Pier Depth", "जगको गहिराइ")}
+
+                <div className="border-t border-[#dce4d8] pt-2">
+                  <button
+                    type="button"
+                    aria-expanded={showAdvancedStructure}
+                    onClick={() => setShowAdvancedStructure((prev) => !prev)}
+                    className="flex w-full items-center justify-between gap-2 text-left text-xs font-bold text-[#153d2b]"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <ChevronDown
+                        size={15}
+                        className={showAdvancedStructure ? "rotate-180 transition-transform" : "transition-transform"}
+                        aria-hidden="true"
+                      />
+                      {tr("Advanced Structure Options", "थप संरचना सेटिङ")}
                     </span>
-                    <select
-                      value={pierDepthM}
-                      onChange={(e) => setPierDepthM(Number(e.target.value))}
-                      className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold"
-                    >
-                      <option value={0.6}>{tr("0.60 m (Standard Tunnel)", "०.६० मि. (साधारण टनेल)")}</option>
-                      <option value={0.75}>{tr("0.75 m (NCPVS Min.)", "०.७५ मि. (NCPVS न्यूनतम)")}</option>
-                      <option value={0.9}>{tr("0.90 m (NCPVS Recommended)", "०.९० मि. (NCPVS सिफारिस)")}</option>
-                      <option value={1.0}>{tr("1.00 m (High-Wind / Deep)", "१.०० मि. (धेरै हावा / गहिरो)")}</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-                      {tr("Top Ridge Ventilation", "माथिल्लो डाँडा भेन्टिलेसन")}
+                    <span className="text-[11px] font-medium text-[#526356] tabular-nums">
+                      {isNe
+                        ? `${toDevanagariDigits(columnSpacingM.toFixed(1))} मि. · ${toDevanagariDigits(pierDepthM.toFixed(2))} मि.`
+                        : `${columnSpacingM.toFixed(1)}m · ${pierDepthM.toFixed(2)}m`}
                     </span>
-                    <select
-                      value={topVentHeightM}
-                      onChange={(e) => setTopVentHeightM(Number(e.target.value))}
-                      className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold"
-                    >
-                      <option value={0}>{tr("0 m (None — Closed Arch)", "० मि. (छैन — बन्द छानो)")}</option>
-                      <option value={0.8}>{tr("0.80 m (NCPVS Min.)", "०.८० मि. (NCPVS न्यूनतम)")}</option>
-                      <option value={0.9}>{tr("0.90 m (NCPVS Standard)", "०.९० मि. (NCPVS स्ट्यान्डर्ड)")}</option>
-                      <option value={1.0}>{tr("1.00 m (High Ventilation)", "१.०० मि. (उच्च भेन्टिलेसन)")}</option>
-                    </select>
-                  </label>
+                  </button>
+
+                  {showAdvancedStructure && (
+                    <div className="grid grid-cols-1 gap-2.5 pt-2 sm:grid-cols-3">
+                      <label className="space-y-1">
+                        <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+                          {tr("Column Spacing", "पिलर दूरी")}
+                        </span>
+                        <select
+                          value={columnSpacingM}
+                          onChange={(e) => setColumnSpacingM(Number(e.target.value))}
+                          className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1.5 text-xs font-bold"
+                        >
+                          <option value={2.0}>{tr("2.0 m (High Wind)", "२.० मि. (धेरै हावा)")}</option>
+                          <option value={2.5}>{tr("2.5 m (Reinforced)", "२.५ मि. (मजबुत)")}</option>
+                          <option value={3.0}>{tr("3.0 m (Standard)", "३.० मि. (साधारण)")}</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+                          {tr("Foundation Depth", "जगको गहिराइ")}
+                        </span>
+                        <select
+                          value={pierDepthM}
+                          onChange={(e) => setPierDepthM(Number(e.target.value))}
+                          className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1.5 text-xs font-bold"
+                        >
+                          <option value={0.6}>{tr("0.60 m (Standard)", "०.६० मि. (साधारण)")}</option>
+                          <option value={0.75}>{tr("0.75 m", "०.७५ मि.")}</option>
+                          <option value={0.9}>{tr("0.90 m (Govt. Spec)", "०.९० मि. (सरकारी मापदण्ड)")}</option>
+                          <option value={1.0}>{tr("1.00 m (Deep)", "१.०० मि. (गहिरो)")}</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+                          {tr("Top Ridge Vent", "माथिल्लो भेन्टिलेसन")}
+                        </span>
+                        <select
+                          value={topVentHeightM}
+                          onChange={(e) => setTopVentHeightM(Number(e.target.value))}
+                          className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1.5 text-xs font-bold"
+                        >
+                          <option value={0}>{tr("None", "छैन")}</option>
+                          <option value={0.8}>{tr("0.80 m", "०.८० मि.")}</option>
+                          <option value={0.9}>{tr("0.90 m", "०.९० मि.")}</option>
+                          <option value={1.0}>{tr("1.00 m", "१.०० मि.")}</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1195,14 +1082,14 @@ export function AgentEstimationStudio({
                     {
                       id: "Curve",
                       image: "/images/roof-curve.jpg",
-                      title: "Curve Top (Arch Tunnel)",
-                      desc: "Bent circular arch hoops — smooth wind flow & taut film tension.",
+                      title: tr("Curve Top (Arch)", "कर्भ छानो (आर्च)"),
+                      desc: tr("Curved arch roof", "घुमाउरो आर्च छानो"),
                     },
                     {
                       id: "InverseV",
                       image: "/images/roof-inverse-v.jpg",
-                      title: "Inverse V Top (Gable /\\)",
-                      desc: "Pitched straight-rafter truss with horizontal tie chord & king post.",
+                      title: tr("Inverse-V Top (Gable)", "इन्भर्स-V छानो (ग्याबल)"),
+                      desc: tr("Pitched gable roof", "त्रिकोणीय ग्याबल छानो"),
                     },
                   ] as const
                 ).map((opt) => {
@@ -1223,7 +1110,7 @@ export function AgentEstimationStudio({
                         />
                         {active && (
                           <span className="ae-choice-tag">
-                            <Check size={14} aria-hidden="true" /> Selected
+                            <Check size={14} aria-hidden="true" /> {tr("Selected", "छानिएको")}
                           </span>
                         )}
                       </span>
@@ -1237,7 +1124,7 @@ export function AgentEstimationStudio({
               </div>
 
               <div className="ae-option-row">
-                <span className="ae-choice-title" id="pipe-label">Steel Pipe Material</span>
+                <span className="ae-choice-title" id="pipe-label">{tr("Pipe Type", "पाइप प्रकार")}</span>
                 <div className="flex gap-2" role="group" aria-labelledby="pipe-label">
                   {(["GI Pipe", "MS Pipe"] as const).map((mat) => (
                     <button
@@ -1247,7 +1134,7 @@ export function AgentEstimationStudio({
                       aria-pressed={pipeMaterialType === mat}
                       className="ae-option-btn"
                     >
-                      {mat}
+                      {translatePipeMaterial(mat, lang)}
                     </button>
                   ))}
                 </div>
@@ -1256,39 +1143,33 @@ export function AgentEstimationStudio({
               {/* Automated Polymer Area Readout */}
               <div className="ae-option-readout">
                 <div className="ae-option-row">
-                  <span className="font-semibold">Required Polymer Top Cover Area</span>
+                  <span className="font-semibold">
+                    {tr("Polymer Area", "पोलिमर क्षेत्रफल")}{" "}
+                    <span className="font-normal opacity-80">({tr("incl. margin", "थप मार्जिन सहित")})</span>
+                  </span>
                   <span className="text-[18px] font-bold">
-                    {result.totalPolymerAreaSqm} sq.m
-                  </span>
-                </div>
-                <div className="ae-option-row">
-                  <span>
-                    Net roof cover: <strong>{result.netPolymerAreaSqm} m²</strong>
-                  </span>
-                  <span>
-                    Bending &amp; C-profile tightening extra:{" "}
-                    <strong>+{result.extraBendingTighteningSqm} m²</strong>
+                    {isNe ? `${toDevanagariDigits(result.totalPolymerAreaSqm)} व.मि.` : `${result.totalPolymerAreaSqm} m²`}
                   </span>
                 </div>
               </div>
 
               {/* Polymer Family Switcher with Real Material Swatch Photos */}
               <div className="grid gap-3" role="group" aria-labelledby="polymer-label">
-                <h3 className="ae-choice-title" id="polymer-label">Polymer Category &amp; Unit</h3>
+                <h3 className="ae-choice-title" id="polymer-label">{tr("Polymer Type", "पोलिमर प्रकार")}</h3>
                 <div className="ae-choice-grid">
                   {(
                     [
                       {
                         id: "UV Polymer",
                         image: "/images/polymer-uv.jpg",
-                        label: "UV Polymer (micron)",
-                        sub: "Clear / diffused 5-layer film locked in C-profile",
+                        label: tr("UV Polymer (Micron)", "युभी पोलिमर (माइक्रोन)"),
+                        sub: tr("Clear multi-layer UV sheet", "पारदर्शी युभी प्लास्टिक सिट"),
                       },
                       {
                         id: "Seal Polymer",
                         image: "/images/polymer-seal.jpg",
-                        label: "Seal Polymer (GSM)",
-                        sub: "Cross-laminated Silpaulin woven heavy sheet",
+                        label: tr("Silpaulin (GSM)", "सिलपोलिन (GSM)"),
+                        sub: tr("Heavy woven cross-laminated sheet", "बलियो बुनेको सिलपोलिन सिट"),
                       },
                     ] as const
                   ).map((fam) => {
@@ -1320,7 +1201,12 @@ export function AgentEstimationStudio({
                 <div className="ae-choice-grid">
                   {familyPolymers.map((poly) => {
                     const active = polymerId === poly.id;
-                    const unitLabel = `${poly.specValue ?? poly.thicknessMicron} ${poly.specUnit || (polymerFamily === "Seal Polymer" ? "GSM" : "micron")}`;
+                    const unitName =
+                      poly.specUnit ||
+                      (polymerFamily === "Seal Polymer" ? "GSM" : "micron");
+                    const unitLabel = isNe
+                      ? `${toDevanagariDigits(poly.specValue ?? poly.thicknessMicron)} ${unitName === "micron" ? "माइक्रोन" : unitName}`
+                      : `${poly.specValue ?? poly.thicknessMicron} ${unitName}`;
                     return (
                       <button
                         key={poly.id}
@@ -1330,16 +1216,17 @@ export function AgentEstimationStudio({
                         className="ae-choice"
                       >
                         <span className="ae-choice-title">
-                          {poly.name} <ChoiceCheck active={active} />
+                          {translateCatalogItemName(poly.name, lang)} <ChoiceCheck active={active} />
                         </span>
                         <span className="ae-option-row mt-auto">
                           <span className="ae-choice-detail">
                             <span className="block">{unitLabel}</span>
-                            {formatNPR(poly.ratePerSqmNPR, { decimals: 0 })}/m²
+                            {formatNPRLocalized(poly.ratePerSqmNPR, lang, { decimals: 0 })}/{tr("m²", "व.मि.")}
                           </span>
                           <span className="ae-option-price self-end">
-                            {formatNPR(
+                            {formatNPRLocalized(
                               result.totalPolymerAreaSqm * poly.ratePerSqmNPR,
+                              lang,
                               { decimals: 0 }
                             )}
                           </span>
@@ -1355,10 +1242,9 @@ export function AgentEstimationStudio({
             <section id="net" className="ae-section ae-options">
               <SectionHeading
                 icon={NetIcon}
-                eyebrow="Sidewall Jali (Optional)"
                 action={result.hasJali && (
                   <label className="flex items-center gap-2 text-[13px] font-semibold">
-                    Side Net Ht (m)
+                    {tr("Net Height (m)", "जाली उचाइ (मि.)")}
                     <span className="w-[80px]">
                       <NumericInput
                         min={0.5}
@@ -1372,12 +1258,12 @@ export function AgentEstimationStudio({
                   </label>
                 )}
               >
-                Insect &amp; Shade Net (जाली)
+                {tr("Sidewall Net (जाली)", "साइडवाल जाली")}
               </SectionHeading>
 
               <img
                 src="/images/jali-mesh.jpg"
-                alt="40-Mesh UV Insect Net with bottom apron and manual roll-up crank handle"
+                alt={tr("UV insect net with roll-up sidewall", "युभी किरा छेक्ने जाली साइडवाल")}
                 className="ae-option-photo"
               />
 
@@ -1389,9 +1275,11 @@ export function AgentEstimationStudio({
                   className="ae-choice col-span-full"
                 >
                   <span className="ae-choice-title">
-                    None (Open Sides / No Jali) <ChoiceCheck active={jaliId === "NONE"} />
+                    {tr("None (Open Sides)", "नराख्ने (खुल्ला साइड)")} <ChoiceCheck active={jaliId === "NONE"} />
                   </span>
-                  <span className="ae-choice-detail">Optional — 0 sq.m · NPR 0</span>
+                  <span className="ae-choice-detail">
+                    {isNe ? "० व.मि. · रू. ०" : "0 m² · NPR 0"}
+                  </span>
                 </button>
 
                 {catalog.meshes.map((mesh) => {
@@ -1405,13 +1293,13 @@ export function AgentEstimationStudio({
                       className="ae-choice"
                     >
                       <span className="ae-choice-title">
-                        {mesh.name} <ChoiceCheck active={active} />
+                        {translateCatalogItemName(mesh.name, lang)} <ChoiceCheck active={active} />
                       </span>
                       <span className="ae-option-row mt-auto">
-                        <span className="ae-choice-detail">{mesh.meshCategory}</span>
+                        <span className="ae-choice-detail">{translateMeshCategory(mesh.meshCategory, lang)}</span>
                         <span aria-hidden="true" className="ae-choice-detail">·</span>
                         <span className="ae-option-price">
-                          {formatNPR(mesh.ratePerSqmNPR, { decimals: 0 })}/m²
+                          {formatNPRLocalized(mesh.ratePerSqmNPR, lang, { decimals: 0 })}/{tr("m²", "व.मि.")}
                         </span>
                       </span>
                     </button>
@@ -1423,10 +1311,11 @@ export function AgentEstimationStudio({
                 <div className="ae-option-readout">
                   <div className="ae-option-row">
                     <span>
-                      Calculated Jali Area: <strong>{result.jaliAreaSqm} sq.m</strong>
+                      {tr("Net Area:", "जाली क्षेत्रफल:")}{" "}
+                      <strong>{isNe ? `${toDevanagariDigits(result.jaliAreaSqm)} व.मि.` : `${result.jaliAreaSqm} m²`}</strong>
                     </span>
                     <strong className="ae-option-price">
-                      {formatNPR(result.jaliCostNPR, { decimals: 0 })}
+                      {formatNPRLocalized(result.jaliCostNPR, lang, { decimals: 0 })}
                     </strong>
                   </div>
                 </div>
@@ -1435,8 +1324,8 @@ export function AgentEstimationStudio({
 
             {/* 04 · IRRIGATION, MOTOR & AUTO MIXTURE */}
             <section id="irrigation" className="ae-section ae-options">
-              <SectionHeading icon={IrrigationIcon} eyebrow={tr("Irrigation, Equipment & Sensors", "सिँचाइ, उपकरण र सेन्सर")}>
-                {tr("Drip, Motor, Auto Mixture & Multi-Select Sensors", "थोपा सिँचाइ, मोटर, अटो-मिक्सर र सेन्सर")}
+              <SectionHeading icon={IrrigationIcon}>
+                {tr("Irrigation & Motor", "सिँचाइ र मोटर")}
               </SectionHeading>
 
               <img
@@ -1525,7 +1414,7 @@ export function AgentEstimationStudio({
                   </span>
                 )}
               >
-                {tr("Sensors (Select Any Combination)", "सेन्सरहरू (आवश्यकता अनुसार छान्नुहोस्)")}
+                {tr("Sensors (Optional)", "सेन्सरहरू (ऐच्छिक)")}
               </SectionHeading>
 
               <div className="grid gap-[10px]">
@@ -1590,8 +1479,8 @@ export function AgentEstimationStudio({
 
             {/* 05 · LUMPSUM / लमसम् & VAT */}
             <section id="costs" className="ae-section ae-options">
-              <SectionHeading icon={CostsIcon} eyebrow={tr("Lumpsum & Tax", "लमसम् र भ्याट")}>
-                {tr("Lumpsum / लमसम् (Small Irons, थाक्रा & Misc)", "लमसम् (साना फलाम, थाक्रा, तार र फुटकर)")}
+              <SectionHeading icon={CostsIcon}>
+                {tr("Misc. Cost & VAT", "लमसम् र भ्याट")}
               </SectionHeading>
 
               <div className="grid grid-cols-4 gap-2">
@@ -1640,7 +1529,7 @@ export function AgentEstimationStudio({
 
               <div>
                 <label className={labelCls} htmlFor="estimator-remarks">
-                  {tr("Bill Remarks / कैफियत (Printed on Official Paper Bill)", "बिल कैफियत / शर्तहरू (प्रिन्ट हुने बिलमा देखिन्छ)")}
+                  {tr("Bill Remarks / कैफियत", "बिल कैफियत / शर्तहरू")}
                 </label>
                 <textarea
                   id="estimator-remarks"
@@ -1769,14 +1658,28 @@ export function AgentEstimationStudio({
                     />
                   </div>
                   <p className="text-xs font-semibold text-[#526356]">
-                    Showing real Pokhara reference for{" "}
-                    <strong className="text-[#153d2b]">
-                      {topShape === "InverseV" ? "Inverse-V Truss" : "Curve Arch"}
-                    </strong>{" "}
-                    +{" "}
-                    <strong className="text-[#153d2b]">
-                      {result.polymerCategory} ({result.polymerSpecLabel})
-                    </strong>
+                    {isNe ? (
+                      <>
+                        <strong className="text-[#153d2b]">
+                          {translateRoofShape(topShape, lang)}
+                        </strong>{" "}
+                        ·{" "}
+                        <strong className="text-[#153d2b]">
+                          {translatePolymerCategory(result.polymerCategory, lang)}
+                        </strong>
+                      </>
+                    ) : (
+                      <>
+                        Reference photo:{" "}
+                        <strong className="text-[#153d2b]">
+                          {translateRoofShape(topShape, lang)}
+                        </strong>{" "}
+                        ·{" "}
+                        <strong className="text-[#153d2b]">
+                          {translatePolymerCategory(result.polymerCategory, lang)}
+                        </strong>
+                      </>
+                    )}
                   </p>
                 </div>
               )}
@@ -1796,22 +1699,12 @@ export function AgentEstimationStudio({
               <div className="ae-site">
                 <MapPin size={15} /><span>{localizedDisplayLocation}</span><b>{isNe ? `${toDevanagariDigits(result.areaSqm)} व.मि.` : `${result.areaSqm} m²`}</b>
               </div>
-              {preliminaryCheck.reviewCount > 0 && (
-                <div className="my-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] leading-snug text-[#92400e]">
-                  <strong>
-                    {isNe
-                      ? `बजेट अनुमान — ${toDevanagariDigits(preliminaryCheck.reviewCount)}/${toDevanagariDigits(preliminaryCheck.checks.length)} संरचनात्मक जाँचमा ध्यान आवश्यक (Z = ${toDevanagariDigits(preliminaryCheck.basis.seismicZoneZ.toFixed(2))}${preliminaryCheck.basis.seismicSource === "engineer_override" ? ", ओभरराइड" : ""}):`
-                      : `Budget Estimate — ${preliminaryCheck.reviewCount}/${preliminaryCheck.checks.length} structural checks flagged (Z = ${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? ", override" : ""}):`}
-                  </strong>{" "}
-                  {tr("Review Page 5 calc sheet & NEC engineer before fixed-price supply or construction.", "निर्माण वा निश्चित मूल्य सम्झौताअघि पाना ५ र NEC इन्जिनियरसँग जाँच गराउनुहोस्।")}
-                </div>
-              )}
               {result.polymerNeedsSeam && (
                 <div className="my-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] leading-snug text-[#92400e]">
-                  <strong>{tr("Film Width Notice:", "पोलिमर चौडाइ सूचना:")}</strong>{" "}
+                  <strong>{tr("Roll Width Note:", "रोल चौडाइ सूचना:")}</strong>{" "}
                   {isNe
-                    ? `${toDevanagariDigits(result.requiredPolymerWidthM)} मि. चाहिनेमा छानिएको रोल ${toDevanagariDigits(result.polymerRollWidthM)} मि. मात्र छ — जोड्ने (सिम/ओभरल्याप) वा फराकिलो रोल राख्नुहोस्।`
-                    : `Needs ${result.requiredPolymerWidthM}m across span, selected roll is ${result.polymerRollWidthM}m wide — specify seam/overlap or wider film.`}
+                    ? `${toDevanagariDigits(result.requiredPolymerWidthM)} मि. चाहिन्छ, रोल ${toDevanagariDigits(result.polymerRollWidthM)} मि. छ — जोड/ओभरल्याप चाहिन्छ।`
+                    : `Needs ${result.requiredPolymerWidthM} m, selected roll is ${result.polymerRollWidthM} m — joint/overlap needed.`}
                 </div>
               )}
               {result.bedFitWarning && (
@@ -1823,7 +1716,7 @@ export function AgentEstimationStudio({
                 <div key={line.id} className="ae-line">
                   <div>
                     <p>{line.label}</p>
-                    <small>{line.qtyLabel} · {line.detail}</small>
+                    <small>{line.qtyLabel}</small>
                   </div>
                   <b>{formatNPRLocalized(line.amountNPR, lang, { decimals: 0 })}</b>
                 </div>
@@ -1851,7 +1744,7 @@ export function AgentEstimationStudio({
                     setLocation("Kaski");
                     setLocalUnit("Pokhara Lekhnath Mahanagarpalika");
                     setSiteLocality("");
-                    setCalcOverrides(null);
+                    setShowAdvancedStructure(false);
                     setBillRemarks(DEFAULT_BILL_REMARKS_EN);
                     setLengthM(24);
                     setWidthM(8);
@@ -1933,7 +1826,7 @@ export function AgentEstimationStudio({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#2c3a32] print:text-[10px]">
               <div>{tr("Tel:", "फोन:")} {isNe ? toDevanagariDigits(catalog.settings.companyPhone) : catalog.settings.companyPhone}</div>
               <div className="rounded border border-[#1b2821] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[#111815] print:text-[9px]">
-                {tr("Preliminary Budget Estimate — Subject to Site Survey & NEC Review", "प्रारम्भिक बजेट अनुमान — साइट जाँच र NEC इन्जिनियर स्वीकृति अधीन")}
+                {tr("Cost Estimate / Quotation", "लागत अनुमान / कोटेशन")}
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold">{tr("Company PAN:", "कम्पनी प्यान:")}</span>
@@ -2005,19 +1898,15 @@ export function AgentEstimationStudio({
 
             {/* Greenhouse Spec Summary Box */}
             <div className="mt-3 border border-[#2b3830] bg-[#f7f5ec] px-3 py-1.5 text-xs text-[#18221d] print:mt-1.5 print:py-1 print:text-[10px]">
-              <strong>{tr("Spec:", "विवरण:")}</strong>{" "}
+              <strong>{tr("Size:", "नाप:")}</strong>{" "}
               <strong>
                 {isNe
                   ? `${toDevanagariDigits(lengthM)} मि. × ${toDevanagariDigits(widthM)} मि. (${toDevanagariDigits(result.areaSqm)} व.मि.)`
                   : `${lengthM}m × ${widthM}m (${result.areaSqm} m²)`}
               </strong>{" "}
-              | {tr("Top:", "छानो:")}{" "}
-              <strong>
-                {isNe
-                  ? `${translateRoofShape(topShape, lang)} (${toDevanagariDigits(result.roofSlopeDeg)}° ढलान, डाँडा ${toDevanagariDigits(result.effectiveRidgeHeightM)} मि.)`
-                  : `${topShape === "InverseV" ? "Inverse-V" : "Curved Arch"} (${result.roofSlopeDeg}° slope, Ridge ${result.effectiveRidgeHeightM}m)`}
-              </strong>{" "}
-              | {tr("Frame:", "फ्रेम:")} <strong>{translatePipeMaterial(pipeMaterialType, lang)}</strong> | {tr("Dams:", "ड्याङ:")}{" "}
+              | {tr("Roof:", "छानो:")} <strong>{translateRoofShape(topShape, lang)}</strong>{" "}
+              | {tr("Frame:", "फ्रेम:")} <strong>{translatePipeMaterial(pipeMaterialType, lang)}</strong>{" "}
+              | {tr("Beds:", "ड्याङ:")}{" "}
               <strong>
                 {isNe
                   ? `${toDevanagariDigits(result.numDams)} (${toDevanagariDigits(damWidthM)} मि. / ${toDevanagariDigits(damGapCm)} से.मि. बाटो)`
@@ -2107,29 +1996,17 @@ export function AgentEstimationStudio({
               </table>
             </div>
 
-            {/* Preliminary Engineering & Scope Status Strip */}
-            <div className={`mt-3 border px-3 py-1.5 text-[10.5px] leading-snug print:mt-1.5 print:py-1 print:text-[8.5px] print-avoid-break ${
-              preliminaryCheck.reviewCount > 0
-                ? "border-[#b45309] bg-[#fffbeb] text-[#78350f]"
-                : "border-[#15803d] bg-[#f0fdf4] text-[#14532d]"
-            }`}>
-              <strong>{tr("Engineering Screening Status:", "संरचनात्मक जाँच अवस्था:")}</strong>{" "}
-              {preliminaryCheck.reviewCount > 0
-                ? isNe
-                  ? `जाँच आवश्यक (${toDevanagariDigits(preliminaryCheck.checks.length)} मध्ये ${toDevanagariDigits(preliminaryCheck.reviewCount)} बुँदामा ध्यान आवश्यक · Z=${toDevanagariDigits(preliminaryCheck.basis.seismicZoneZ.toFixed(2))}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " इन्जिनियर ओभरराइड" : ""} — निर्माण वा खरिदअघि पाना ५ जाँच गर्नुहोस्)।`
-                  : `REVIEW REQUIRED (${preliminaryCheck.reviewCount} of ${preliminaryCheck.checks.length} preliminary checks flagged · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""} — verify Eng. Package Page 5 before procurement or construction).`
-                : isNe
-                  ? `प्रारम्भिक पास (${toDevanagariDigits(preliminaryCheck.passedCount)}/${toDevanagariDigits(preliminaryCheck.checks.length)} · Z=${toDevanagariDigits(preliminaryCheck.basis.seismicZoneZ.toFixed(2))}) — तैपनि NEC दर्ता इन्जिनियरको जाँच र छाप आवश्यक छ।`
-                  : `Preliminary Pass (${preliminaryCheck.passedCount}/${preliminaryCheck.checks.length} · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""}) — Formal NEC-registered engineer review & stamp still required.`}{" "}
+            {/* Neutral Estimate Note Strip */}
+            <div className="mt-3 border border-[#c7d3c4] bg-[#f4f8f4] px-3 py-1.5 text-[10.5px] leading-snug text-[#2c3a32] print:mt-1.5 print:py-1 print:text-[8.5px] print-avoid-break">
+              {tr(
+                "Note: Preliminary estimate based on selected size and current rates. Final quantities and structural details are subject to site inspection.",
+                "नोट: यो छानिएको नाप र हालको दररेट अनुसारको प्रारम्भिक अनुमान हो। अन्तिम परिमाण र संरचनात्मक विवरण साइट निरीक्षण अनुसार तय हुनेछ।"
+              )}
               {result.polymerNeedsSeam
                 ? isNe
-                  ? `पोलिमर रोल सूचना: ${toDevanagariDigits(result.requiredPolymerWidthM)} मि. चाहिन्छ तर रोल ${toDevanagariDigits(result.polymerRollWidthM)} मि. मात्र छ (जोड्ने/ओभरल्याप विवरण राख्नुहोस्)। `
-                  : `Film roll warning: ${result.requiredPolymerWidthM}m needed > ${result.polymerRollWidthM}m roll width (detail seam/overlap). `
+                  ? ` रोल चौडाइ सूचना: ${toDevanagariDigits(result.requiredPolymerWidthM)} मि. चाहिन्छ, छानिएको रोल ${toDevanagariDigits(result.polymerRollWidthM)} मि. छ — जोड/ओभरल्याप चाहिन्छ।`
+                  : ` Roll width note: needs ${result.requiredPolymerWidthM} m, selected roll is ${result.polymerRollWidthM} m — joint/overlap needed.`
                 : ""}
-              {tr(
-                "C-profiles, locking wire, clamps, door hardware, gutters & transport require itemized Full BOQ if not included in Lumpsum.",
-                "सी-प्रोफाइल, जिगज्याग तार, क्ल्याम्प, ढोका हार्डवेयर, गटर र ढुवानी लमसम् मा नपरे पूर्ण BOQ बाट अलग हिसाब गर्नुहोस्।"
-              )}
             </div>
 
             {/* Official Ruled Remarks / कैफियत Block */}
@@ -2215,7 +2092,6 @@ export function AgentEstimationStudio({
           captured3DSnapshot={captured3DSnapshot}
           onPrintDocument={handlePrintEngEstimate}
           calcStorageKey={calcStorageKey}
-          onCalcOverridesChange={handleCalcOverridesChange}
           lang={lang}
         />
       )}

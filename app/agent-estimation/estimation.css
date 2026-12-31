@@ -46,7 +46,7 @@
 .ae-bed-heading { color: var(--forest); font-size: 15px; font-weight: 650; }
 .ae-bed-heading strong { margin-left: auto; white-space: nowrap; }
 .ae-beds p { color: #53645a; font-size: 13px; margin-top: 8px; }
-.ae-bed-fields { grid-template-columns: 1fr 1.1fr 1.2fr; margin: 16px 0; align-items: end; }
+.ae-bed-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 16px 0; align-items: end; }
 .ae-bed-photo { overflow: hidden; border-radius: 9px; }
 .ae-diagram { display: flex; gap: 6px; align-items: center; margin: 12px 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: 5px; font-size: 12px; text-align: center; }
 .ae-bed { flex: 1 0 54px; color: white; border-radius: 6px; background: #67513c; padding: 10px; }
@@ -54,7 +54,6 @@
 @container config (max-width: 615px) {
   .ae-measures, .ae-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .ae-bed-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .ae-bed-fields > :last-child { grid-column: 1/-1; }
   .ae-heading { flex-wrap: wrap; }
   .ae-heading > div:first-of-type { flex: 1 1 200px; }
   .ae-heading-action { margin-left: 0; }
