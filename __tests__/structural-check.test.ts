@@ -33,6 +33,12 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     expect(getDefaultDistrictSnowLoadKpa("Mustang")).toBe(0.75);
     expect(getDefaultDistrictSnowLoadKpa("Jumla")).toBe(0.75);
     expect(getDefaultDistrictSnowLoadKpa("Kaski")).toBe(0);
+
+    // Official NEPAL_DISTRICTS naming & case-insensitivity
+    expect(getDefaultDistrictSeismicZoneZ("Eastern Rukum")).toBe(0.35);
+    expect(getDefaultDistrictSeismicZoneZ("Western Rukum")).toBe(0.35);
+    expect(getDefaultDistrictWindSpeedMs("mustang")).toBe(50);
+    expect(getDefaultDistrictSnowLoadKpa("  jumla  ")).toBe(0.75);
   });
 
   it("returns all 8 IS 875/800/456/NBC 105 checks and computes exact design wind pressure", () => {

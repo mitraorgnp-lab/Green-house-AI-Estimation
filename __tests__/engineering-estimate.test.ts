@@ -213,4 +213,64 @@ describe("Engineering Estimate & Measurement Book (MB) Consistency", () => {
     const noJaliRow = noJaliPkg.mbRows.find((r) => r.itemCode === "CV-02")!;
     expect(noJaliRow.quantity).toBe(0);
   });
+
+  it("uses dynamic Grid A-C for 2-span houses, effective ridge height, door frame takeoff, and FLAT labor L.S.", () => {
+    const input = makeInput({
+      lengthM: 24,
+      widthM: 16,
+      topShape: "InverseV",
+      roofSlopeDeg: 45,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.5, // stale raw ridge height; 45° drives effectiveRidgeHeightM
+    });
+    const flatCatalog = {
+      ...DEFAULT_AGENT_CATALOG,
+      settings: {
+        ...DEFAULT_AGENT_CATALOG.settings,
+        laborMode: "FLAT",
+        laborRateNPR: 45000,
+      },
+    };
+    const result = calculateAgentEstimation(input, flatCatalog);
+    const pkg = buildEngineeringEstimatePackage({
+      customerName: "Test Multi-Span",
+      customerPhone: "",
+      location: input.location,
+      lengthM: input.lengthM,
+      widthM: input.widthM,
+      gutterHeightM: input.gutterHeightM,
+      ridgeHeightM: input.ridgeHeightM,
+      columnSpacingM: input.columnSpacingM,
+      pipeMaterialType: input.pipeMaterialType,
+      sidewallNetHeightM: input.sidewallNetHeightM,
+      includeIrrigation: input.includeIrrigation,
+      dripLinesPerDam: input.dripLinesPerDam,
+      includeMotor: false,
+      includeAutoMixture: false,
+      lumpsumNote: "",
+      settings: flatCatalog.settings,
+      result,
+    });
+
+    const ew01 = pkg.mbRows.find((r) => r.itemCode === "EW-01")!;
+    const cc01 = pkg.mbRows.find((r) => r.itemCode === "CC-01")!;
+    expect(ew01.location).toContain("Grid A–C");
+    expect(cc01.location).toContain("Grid A–C");
+
+    const st02 = pkg.mbRows.find((r) => r.itemCode === "ST-02")!;
+    expect(st02.remarks).toContain(`Ridge ${result.effectiveRidgeHeightM}m`);
+
+    const st04 = pkg.mbRows.find((r) => r.itemCode === "ST-04")!;
+    expect(result.structuralTakeoff.doorFrameNetM).toBe(14);
+    expect(st04.description).toContain("door frame (14m)");
+
+    const in01 = pkg.estimateRows.find((r) => r.itemCode === "IN-01")!;
+    expect(in01.quantity).toBe(1);
+    expect(in01.unit).toBe("L.S.");
+    expect(in01.rateNPR).toBe(45000);
+    expect(in01.amountNPR).toBe(45000);
+
+    const installLine = result.lineItems.find((l) => l.id === "installation")!;
+    expect(installLine.qtyLabel).toBe("1 L.S.");
+  });
 });

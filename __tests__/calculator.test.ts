@@ -9,9 +9,13 @@ import {
   amountInNepaleseWords,
   formatNPR,
   isValidNepalPan,
+  NEPAL_DISTRICTS,
   ropaniAanaToSqm,
   bighaKatthaToSqm,
+  sqmToKatthaString,
+  sqmToRopaniAanaString,
 } from "../lib/nepal-format";
+import { greenhouseOrderSchema, quickOrderPatchSchema } from "../lib/validation";
 import type { CalculationInput, MasterCatalog } from "../lib/types";
 
 const mockCatalog: MasterCatalog = {
@@ -554,5 +558,105 @@ describe("Nepal Formatting, PAN & Land Conversion Helpers", () => {
     expect(csv).toContain("'+123 Test St");
     expect(csv).toContain(",-5000");
     expect(csv).not.toContain(",'-5000");
+  });
+
+  it("lists all 77 unique Nepal districts", () => {
+    expect(NEPAL_DISTRICTS).toHaveLength(77);
+    expect(new Set(NEPAL_DISTRICTS).size).toBe(77);
+  });
+
+  it("rolls over Ropani/Aana and Bigha/Kattha conversions cleanly without 16.0 Aana", () => {
+    expect(sqmToRopaniAanaString(0)).toBe("0.00 Aana");
+    expect(sqmToRopaniAanaString(-10)).toBe("0.00 Aana");
+    expect(sqmToRopaniAanaString(508.7)).toBe("1 Ropani 0.0 Aana");
+    expect(sqmToRopaniAanaString(1017.4)).toBe("2 Ropani 0.0 Aana");
+    expect(sqmToKatthaString(0)).toBe("0.00 Kattha");
+    expect(sqmToKatthaString(6772.63)).toBe("1 Bigha 0.0 Kattha");
+  });
+
+  it("preserves Seal Polymer GSM unit in Full BOQ covering specification", () => {
+    const gsmCatalog: MasterCatalog = {
+      ...mockCatalog,
+      polymers: [
+        {
+          id: "seal-200",
+          name: "200 GSM Seal Polymer",
+          polymerCategory: "Seal Polymer",
+          specValue: 200,
+          specUnit: "GSM",
+          thicknessMicron: 200,
+          rollWidthM: 9.0,
+          ratePerSqmNPR: 105,
+          warrantyYears: 3,
+          isActive: true,
+        },
+      ],
+    };
+    const res = calculateGreenhouseEstimate(
+      { ...baseInput, polymerId: "seal-200" },
+      gsmCatalog
+    );
+    const poly = res.coveringBoq.find((i) => i.id === "cov-polymer")!;
+    expect(poly.specification).toContain("200 GSM");
+    expect(poly.specification).not.toContain("micron");
+  });
+
+  it("enforces discount <= 100%, valid orderDate, and safe quick-patch overrides", () => {
+    const baseOrder = {
+      clientName: "Test Farm",
+      clientPanNo: "604829153",
+      clientPhone: "9800000000",
+      clientAddress: "Pokhara-17",
+      clientDistrict: "Kaski",
+      orderDate: "2026-12-31",
+      fieldType: "Open Plain Field",
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3,
+      ridgeHeightM: 4.5,
+      roofShape: "Curve",
+      columnSpacingM: 3,
+      pipeMaterialType: "GI Pipe",
+      columnPipeId: "gi-col",
+      trussPipeId: "gi-arch",
+      purlinPipeId: "gi-purlin",
+      bracingPipeId: "gi-brace",
+      polymerId: "poly-200",
+      meshId: "mesh-40",
+      discountMode: "PERCENT",
+      discountValue: 120,
+    };
+
+    expect(greenhouseOrderSchema.safeParse(baseOrder).success).toBe(false);
+    expect(
+      greenhouseOrderSchema.safeParse({
+        ...baseOrder,
+        discountValue: 10,
+        orderDate: "not-a-date",
+      }).success
+    ).toBe(false);
+    expect(
+      greenhouseOrderSchema.safeParse({ ...baseOrder, discountValue: 10 }).success
+    ).toBe(true);
+
+    expect(
+      quickOrderPatchSchema.safeParse({
+        _patchMode: "quick",
+        overrides: { "cov-polymer": { qty: -5 } },
+      }).success
+    ).toBe(false);
+    expect(
+      quickOrderPatchSchema.safeParse({
+        _patchMode: "quick",
+        overrides: { "cov-polymer": { rateNPR: -100 } },
+      }).success
+    ).toBe(false);
+    expect(
+      quickOrderPatchSchema.safeParse({
+        _patchMode: "quick",
+        status: "Approved",
+        vatEnabled: false,
+      }).success
+    ).toBe(true);
   });
 });
