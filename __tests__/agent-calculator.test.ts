@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateAgentEstimation } from "../lib/agent-calculator";
 import { DEFAULT_AGENT_CATALOG } from "../lib/default-agent-catalog";
 import { buildEngineeringEstimatePackage } from "../lib/engineering-estimate";
+import { optimizePipeCuttingStock } from "../lib/pipe-cutting-stock";
 
 describe("Agent Estimation Calculator", () => {
   const baseInput = {
@@ -313,5 +314,104 @@ describe("Agent Estimation Calculator", () => {
         }
       }
     }
+  });
+
+  it("uses 1D cutting-stock bin packing so unusable offcuts never under-quote 6m pipes (100/300/500 m² presets)", () => {
+    // Direct optimizer check: 8 × 5.0m ties leave 8 × 1.0m offcuts; 8 × 1.036m struts cannot fit!
+    const tieStrutPlan = optimizePipeCuttingStock({
+      members: [
+        { label: "Tie Beam", lengthM: 5.0, count: 8 },
+        { label: "Vertical Strut", lengthM: 1.036, count: 8 },
+      ],
+      stockLengthM: 6.0,
+      wastagePercent: 5.0,
+    });
+    expect(tieStrutPlan.totalStockPcs).toBe(10); // 8 bars for ties + 2 bars for struts (5 struts/bar)
+    expect(tieStrutPlan.requiresSplicing).toBe(false);
+
+    // 100 m² (20×5m Curve 45°): 18 roof pipes (not 17) & 8 bracing pipes (not 6)
+    const p100 = calculateAgentEstimation(
+      { ...baseInput, lengthM: 20, widthM: 5, gutterHeightM: 3.0, topShape: "Curve", roofSlopeDeg: 45 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(p100.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-02")!.pcs).toBe(18);
+    expect(p100.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-04")!.pcs).toBe(8);
+
+    // 300 m² (30×10m Curve 45°): 49 roof pipes (not 46) & 12 bracing pipes (not 9)
+    const p300 = calculateAgentEstimation(
+      { ...baseInput, lengthM: 30, widthM: 10, gutterHeightM: 3.0, topShape: "Curve", roofSlopeDeg: 45 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(p300.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-02")!.pcs).toBe(49);
+    expect(p300.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-04")!.pcs).toBe(12);
+
+    // 500 m² (25×20m Curve 45°): splicing flagged for roof hoops > 6m & 16 bracing pipes (not 13)
+    const p500 = calculateAgentEstimation(
+      { ...baseInput, lengthM: 25, widthM: 20, gutterHeightM: 3.0, topShape: "Curve", roofSlopeDeg: 45 },
+      DEFAULT_AGENT_CATALOG
+    );
+    const st02_500 = p500.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-02")!;
+    expect(st02_500.note).toContain("splice/sleeve");
+    expect(p500.structuralTakeoff.pipeGroups.find((g) => g.code === "ST-04")!.pcs).toBe(16);
+
+    // Spliced oversized member accounting in optimizer: 2 × 7.5m = 2 full bars + 2 × 1.5m remainders packed into 1 bar = 3 bars
+    const splicePlan = optimizePipeCuttingStock({
+      members: [{ label: "Arch", lengthM: 7.5, count: 2 }],
+      stockLengthM: 6.0,
+      wastagePercent: 0,
+    });
+    expect(splicePlan.requiresSplicing).toBe(true);
+    expect(splicePlan.splicedMemberCount).toBe(2);
+    expect(splicePlan.totalStockPcs).toBe(3);
+
+    // Kerf reduces packing when pieces barely fit
+    const noKerf = optimizePipeCuttingStock({
+      members: [{ label: "Cut", lengthM: 3.0, count: 2 }],
+      stockLengthM: 6.0,
+      wastagePercent: 0,
+      kerfMm: 0,
+    });
+    const withKerf = optimizePipeCuttingStock({
+      members: [{ label: "Cut", lengthM: 3.0, count: 2 }],
+      stockLengthM: 6.0,
+      wastagePercent: 0,
+      kerfMm: 3,
+    });
+    expect(noKerf.totalStockPcs).toBe(1);
+    expect(withKerf.totalStockPcs).toBe(2);
+  });
+
+  it("supports Nepal Govt. NCPVS 2081 Annex 3 NVGH spec tier with cylindrical pier and top ridge ventilation", () => {
+    const lowCost = calculateAgentEstimation(baseInput, DEFAULT_AGENT_CATALOG);
+    const nvgh = calculateAgentEstimation(
+      {
+        ...baseInput,
+        specTier: "govt-nvgh-2081",
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    const t = nvgh.structuralTakeoff;
+
+    expect(t.specTier).toBe("govt-nvgh-2081");
+    expect(t.columnPipeOdMm).toBe(76.1);
+    expect(t.columnPipeThicknessMm).toBe(2.0);
+    expect(t.purlinPipeOdMm).toBe(48.3);
+    expect(t.purlinPipeThicknessMm).toBe(2.0);
+    expect(t.pierShape).toBe("circular");
+    expect(t.pierLengthM).toBe(0.45);
+    expect(t.pierDepthM).toBe(0.9);
+
+    const expectedVol = Math.round(nvgh.m15FootingsCount * Math.PI * 0.225 ** 2 * 0.9 * 100) / 100;
+    expect(nvgh.m15ConcreteVolumeM3).toBeCloseTo(expectedVol, 2);
+    expect(nvgh.m15ConcreteVolumeM3).toBeGreaterThan(lowCost.m15ConcreteVolumeM3 * 2);
+    expect(nvgh.m15CostNPR).toBeGreaterThan(lowCost.m15CostNPR * 2);
+
+    // Top ridge ventilation takeoff (0.90 m default in NCPVS 2081 mode)
+    expect(t.topVentHeightM).toBe(0.9);
+    expect(t.topVentSteelNetM).toBeGreaterThan(0);
+    expect(t.topVentNetAreaSqm).toBeGreaterThan(0);
+    expect(t.topVentPolymerExtraSqm).toBeGreaterThan(0);
+    expect(nvgh.jaliAreaSqm).toBeGreaterThan(lowCost.jaliAreaSqm);
+    expect(nvgh.totalPolymerAreaSqm).toBeGreaterThan(lowCost.totalPolymerAreaSqm);
   });
 });

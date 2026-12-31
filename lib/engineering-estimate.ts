@@ -152,7 +152,9 @@ export function buildEngineeringEstimatePackage(params: {
     sn: mbSn++,
     itemCode: "CC-01",
     description:
-      "Providing & laying M15 (1:2:4) Plain Cement Concrete (मसला) in column foundation piers with 20mm down aggregate",
+      t.pierShape === "circular"
+        ? "Providing & laying M15 (1:2:4) Plain Cement Concrete (मसला) in cylindrical column foundation piers (NCPVS 2081 Annex 3)"
+        : "Providing & laying M15 (1:2:4) Plain Cement Concrete (मसला) in column foundation piers with 20mm down aggregate",
     location: `Grid A–${endAxisLetter} (${result.m15FootingsCount} piers @ ≤${result.effectiveBaySpacingM}m c/c)`,
     nos: result.m15FootingsCount,
     lengthM: t.pierLengthM,
@@ -160,8 +162,11 @@ export function buildEngineeringEstimatePackage(params: {
     heightDepthM: t.pierDepthM,
     quantity: concreteVolM3,
     unit: "m³",
-    formula: "N × L × B × D",
-    remarks: `${t.pierLengthM.toFixed(2)}×${t.pierBreadthM.toFixed(2)}×${t.pierDepthM.toFixed(2)}m pier inside pit; approx. ${result.m15CementBags} bags OPC cement (50kg)`,
+    formula: t.pierShape === "circular" ? "N × (π/4) × D² × H" : "N × L × B × D",
+    remarks:
+      t.pierShape === "circular"
+        ? `Ø${t.pierLengthM.toFixed(2)}m × ${t.pierDepthM.toFixed(2)}m cylindrical pier (NCPVS 2081 Annex 3); approx. ${result.m15CementBags} bags OPC cement (50kg)`
+        : `${t.pierLengthM.toFixed(2)}×${t.pierBreadthM.toFixed(2)}×${t.pierDepthM.toFixed(2)}m pier inside pit; approx. ${result.m15CementBags} bags OPC cement (50kg)`,
   });
 
   mbRows.push({
@@ -277,6 +282,24 @@ export function buildEngineeringEstimatePackage(params: {
       unit: "m²",
       formula: "Excluded",
       remarks: "Not included in current scope",
+    });
+  }
+
+  if (t.topVentHeightM > 0) {
+    mbRows.push({
+      sn: mbSn++,
+      itemCode: "CV-03",
+      description:
+        "Top ridge ventilation opening (NCPVS 2081 Annex 3) — insect-net strip, vent riser posts & film flap",
+      location: `Full ridge (${result.numSpansWidth} span${result.numSpansWidth > 1 ? "s" : ""})`,
+      nos: result.numSpansWidth,
+      lengthM,
+      breadthM: null,
+      heightDepthM: t.topVentHeightM,
+      quantity: t.topVentNetAreaSqm,
+      unit: "m²",
+      formula: "N_spans × L × H_vent × 1.08",
+      remarks: `H_vent=${t.topVentHeightM.toFixed(2)}m; vent framing ${t.topVentSteelNetM}m incl. in ST-03; roof flap +${t.topVentPolymerExtraSqm}m² incl. in CV-01`,
     });
   }
 

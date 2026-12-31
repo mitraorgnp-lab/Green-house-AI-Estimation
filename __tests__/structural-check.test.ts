@@ -10,6 +10,7 @@ import {
   getDefaultDistrictSeismicZoneZ,
   getDefaultDistrictSnowLoadKpa,
   getDefaultDistrictWindSpeedMs,
+  getElevationSnowLoadKpa,
   runPreliminaryStructuralChecks,
 } from "../lib/structural-check";
 
@@ -309,5 +310,224 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     ).toBeGreaterThan(
       loweredOverride.checks.find((c) => c.code === "CHK-06")!.ratio
     );
+  });
+
+  it("decouples street address from seismic Z and guards free-text lookup against road/landmark names", () => {
+    const baseDharan = {
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.5,
+      ridgeHeightM: 5.16,
+      roofShape: "Curve" as const,
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      foundationDepthM: 0.6,
+      pierSizeM: 0.3,
+      pitSizeM: 0.45,
+      columnPipe: { name: 'GI Pipe 2"', odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: 'GI Pipe 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI Pipe 1"', odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe",
+      district: "Sunsari",
+      localUnit: "Dharan Upamahanagarpalika",
+      hasSidewallCladding: false,
+    };
+
+    // Exact live audit reproduction: Dharan + "Ward 5" vs Dharan + "Ward 5, Itahari Road"
+    const ward5 = runPreliminaryStructuralChecks({ ...baseDharan, siteLocality: "Ward 5" });
+    const itahariRoad = runPreliminaryStructuralChecks({
+      ...baseDharan,
+      siteLocality: "Ward 5, Itahari Road",
+    });
+
+    expect(ward5.basis.seismicZoneZ).toBe(0.40);
+    expect(itahariRoad.basis.seismicZoneZ).toBe(0.40);
+    expect(itahariRoad.basis.seismicMatchedUnit).toBe("Dharan Upamahanagarpalika");
+    expect(itahariRoad.loads.seismicBaseShearKn).toBe(ward5.loads.seismicBaseShearKn);
+    expect(itahariRoad.checks.find((c) => c.code === "CHK-06")!.status).toBe("REVIEW_REQUIRED");
+    expect(itahariRoad.checks.find((c) => c.code === "CHK-06")!.ratio).toBe(
+      ward5.checks.find((c) => c.code === "CHK-06")!.ratio
+    );
+
+    // Unselected Palika (localUnit = "") never lets street address lower Z from district max
+    const unselected = runPreliminaryStructuralChecks({
+      ...baseDharan,
+      localUnit: "",
+      siteLocality: "Ward 5, Itahari Road",
+    });
+    expect(unselected.basis.seismicZoneZ).toBe(0.40);
+    expect(unselected.basis.seismicSource).toBe("district_max_conservative");
+    expect(unselected.basis.seismicMatchedUnit).toBeNull();
+
+    // Hardened free-text fallback lookup (for legacy orders storing only clientAddress)
+    const fullLeading = lookupNbc105SeismicZoneZ(
+      "Sunsari",
+      "Dharan Upamahanagarpalika, Ward 5, Itahari Road"
+    );
+    expect(fullLeading.source).toBe("exact_local_unit");
+    expect(fullLeading.matchedUnit).toBe("Dharan Upamahanagarpalika");
+    expect(fullLeading.z).toBe(0.40);
+
+    const bareRoad = lookupNbc105SeismicZoneZ("Sunsari", "Ward 5, Itahari Road");
+    expect(bareRoad.source).toBe("district_max_conservative");
+    expect(bareRoad.z).toBe(0.40);
+
+    const dharanWithRoad = lookupNbc105SeismicZoneZ("Sunsari", "Dharan-5, Itahari Road");
+    expect(dharanWithRoad.source).toBe("exact_local_unit");
+    expect(dharanWithRoad.matchedUnit).toBe("Dharan Upamahanagarpalika");
+    expect(dharanWithRoad.z).toBe(0.40);
+
+    const buspark = lookupNbc105SeismicZoneZ("Kaski", "Ward 1, Baglung Buspark");
+    expect(buspark.matchedUnit).toBeNull();
+    expect(buspark.source).toBe("district_max_conservative");
+  });
+
+  it("models cylindrical NCPVS 2081 piers, uplift friction share, continuous purlin deflection, NBC 105 soil/I/Rμ, and elevation snow", () => {
+    const lowCost = runPreliminaryStructuralChecks({
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.66,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      purlinLinesPerSpan: 5,
+      foundationDepthM: 0.6,
+      pierShape: "square",
+      pierSizeM: 0.3,
+      columnPipe: { name: 'GI 2"', odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1"', odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe",
+      district: "Kaski",
+      localUnit: "Pokhara Lekhnath Mahanagarpalika",
+      hasSidewallCladding: false,
+    });
+
+    const nvgh = runPreliminaryStructuralChecks({
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.66,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      purlinLinesPerSpan: 5,
+      foundationDepthM: 0.9,
+      pierShape: "circular",
+      pierSizeM: 0.45,
+      topVentHeightM: 0.9,
+      columnPipe: { name: 'GI 2.5"', odMm: 76.1, thicknessMm: 2.0 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      pipeMaterialType: "GI Pipe",
+      district: "Kaski",
+      localUnit: "Pokhara Lekhnath Mahanagarpalika",
+      hasSidewallCladding: true,
+    });
+
+    // Cylindrical pier improves uplift FS and exposes dead-only FS & friction dependency warning
+    expect(nvgh.basis.pierShape).toBe("circular");
+    expect(nvgh.loads.upliftFrictionSharePct).toBeGreaterThan(50);
+    expect(nvgh.loads.upliftDeadOnlyFs).toBeGreaterThan(lowCost.loads.upliftDeadOnlyFs);
+    const nvghUplift = nvgh.checks.find((c) => c.code === "CHK-05")!;
+    expect(nvghUplift.status).toBe("PASS");
+    expect(nvghUplift.recommendation).toContain("relies on assumed soil skin friction");
+    expect(nvghUplift.capacityLabel).toContain("FS_dead=");
+
+    // Continuous-beam roof purlin check: Low-Cost 33.7mm flags review; NCPVS 48.3mm passes roof-only load
+    expect(lowCost.checks.find((c) => c.code === "CHK-03")!.status).toBe("REVIEW_REQUIRED");
+    expect(nvgh.checks.find((c) => c.code === "CHK-03")!.status).toBe("PASS");
+    const nvghWithCrop = runPreliminaryStructuralChecks({
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.66,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      purlinLinesPerSpan: 5,
+      foundationDepthM: 0.9,
+      pierShape: "circular",
+      pierSizeM: 0.45,
+      columnPipe: { name: 'GI 2.5"', odMm: 76.1, thicknessMm: 2.0 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      pipeMaterialType: "GI Pipe",
+      district: "Kaski",
+      localUnit: "Pokhara Lekhnath Mahanagarpalika",
+      hasSidewallCladding: true,
+      cropLoadOnPurlins: true,
+    });
+    expect(nvghWithCrop.checks.find((c) => c.code === "CHK-03")!.ratio).toBeGreaterThan(
+      nvgh.checks.find((c) => c.code === "CHK-03")!.ratio
+    );
+
+    // NBC 105:2025 soil class, I, Rμ parameters
+    const higherI = runPreliminaryStructuralChecks({
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.66,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      foundationDepthM: 0.9,
+      pierShape: "circular",
+      pierSizeM: 0.45,
+      columnPipe: { name: 'GI 2.5"', odMm: 76.1, thicknessMm: 2.0 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      pipeMaterialType: "GI Pipe",
+      district: "Kaski",
+      localUnit: "Pokhara Lekhnath Mahanagarpalika",
+      hasSidewallCladding: true,
+      soilType: "D",
+      importanceFactorI: 1.25,
+      ductilityFactorRmu: 2.0,
+    });
+    expect(higherI.loads.seismicBaseShearKn).toBeGreaterThan(nvgh.loads.seismicBaseShearKn);
+    expect(higherI.basis.soilType).toBe("D");
+
+    // NBC 106 elevation-based snow screening
+    expect(getElevationSnowLoadKpa(1200)).toBe(0);
+    expect(getElevationSnowLoadKpa(2000)).toBe(0.5);
+    expect(getElevationSnowLoadKpa(2600)).toBe(0.75);
+    expect(getElevationSnowLoadKpa(3200)).toBe(1.25);
+    expect(getElevationSnowLoadKpa(3800)).toBe(1.75);
+    const highAlt = runPreliminaryStructuralChecks({
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.66,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      foundationDepthM: 0.9,
+      pierShape: "circular",
+      pierSizeM: 0.45,
+      columnPipe: { name: 'GI 2.5"', odMm: 76.1, thicknessMm: 2.0 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      pipeMaterialType: "GI Pipe",
+      district: "Kaski",
+      localUnit: "Annapurna Gaunpalika",
+      hasSidewallCladding: true,
+      siteElevationM: 2600,
+    });
+    expect(highAlt.basis.snowLoadKpa).toBe(0.75);
+    expect(highAlt.basis.snowSource).toBe("elevation_screening");
   });
 });

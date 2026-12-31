@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import {
   calculateAgentEstimation,
+  type AgentSpecTier,
   type AgentTopShape,
   type SelectedSensorQty,
 } from "@/lib/agent-calculator";
@@ -219,10 +220,36 @@ export function AgentEstimationStudio({
     initialCatalog.settings.defaultDamGapCm ?? 40
   );
 
-  // Top Shape, Pipe & Polymer
+  // Top Shape, Spec Tier, Pipe & Polymer
+  const [specTier, setSpecTier] = useState<AgentSpecTier>("low-cost-tunnel");
+  const [pierShape, setPierShape] = useState<"square" | "circular">("square");
+  const [pierDiameterOrWidthM, setPierDiameterOrWidthM] = useState<number>(0.3);
+  const [pierDepthM, setPierDepthM] = useState<number>(0.6);
+  const [topVentHeightM, setTopVentHeightM] = useState<number>(0);
   const [topShape, setTopShape] = useState<AgentTopShape>("Curve");
   const [pipeMaterialType, setPipeMaterialType] =
     useState<PipeMaterialType>("GI Pipe");
+
+  const applySpecTier = (tier: AgentSpecTier) => {
+    setSpecTier(tier);
+    if (tier === "govt-nvgh-2081") {
+      setPierShape("circular");
+      setPierDiameterOrWidthM(0.45);
+      setPierDepthM(0.9);
+      setTopVentHeightM(0.9);
+      if (jaliId === "NONE") {
+        const mesh40 =
+          catalog.meshes.find((m) => m.isActive && m.name.includes("40")) ??
+          catalog.meshes.find((m) => m.isActive);
+        if (mesh40) setJaliId(mesh40.id);
+      }
+    } else {
+      setPierShape("square");
+      setPierDiameterOrWidthM(0.3);
+      setPierDepthM(0.6);
+      setTopVentHeightM(0);
+    }
+  };
   const [polymerFamily, setPolymerFamily] = useState<"UV Polymer" | "Seal Polymer">(
     "UV Polymer"
   );
@@ -336,8 +363,8 @@ export function AgentEstimationStudio({
   );
 
   const seismicLookup = useMemo(
-    () => lookupNbc105SeismicZoneZ(location, effectiveLocality),
-    [location, effectiveLocality]
+    () => lookupNbc105SeismicZoneZ(location, localUnit),
+    [location, localUnit]
   );
 
   const displayLocation = useMemo(() => {
@@ -381,6 +408,11 @@ export function AgentEstimationStudio({
           columnSpacingM,
           damWidthM,
           damGapCm,
+          specTier,
+          pierShape,
+          pierDiameterOrWidthM,
+          pierDepthM,
+          topVentHeightM,
           topShape,
           pipeMaterialType,
           polymerId,
@@ -407,6 +439,11 @@ export function AgentEstimationStudio({
       columnSpacingM,
       damWidthM,
       damGapCm,
+      specTier,
+      pierShape,
+      pierDiameterOrWidthM,
+      pierDepthM,
+      topVentHeightM,
       topShape,
       pipeMaterialType,
       polymerId,
@@ -438,8 +475,10 @@ export function AgentEstimationStudio({
       roofSpanSurfaceLengthM: t.roofSpanArcOrSlopeM,
       purlinLinesPerSpan: Math.round(t.purlinLinesCount / Math.max(1, result.numSpansWidth)),
       foundationDepthM: t.pitDepthM,
+      pierShape: t.pierShape,
       pierSizeM: t.pierLengthM,
       pitSizeM: t.pitLengthM,
+      topVentHeightM: t.topVentHeightM,
       totalSteelWeightKg: t.installedSteelWeightKg,
       columnPipe: {
         name: t.columnPipeName,
@@ -458,7 +497,8 @@ export function AgentEstimationStudio({
       },
       pipeMaterialType,
       district: location,
-      siteLocality: effectiveLocality,
+      localUnit,
+      siteLocality,
       hasSidewallCladding: result.hasJali,
       basicWindSpeedMs: calcOverrides?.windSpeedMs,
       terrainCategory: calcOverrides?.terrainCategory,
@@ -467,7 +507,16 @@ export function AgentEstimationStudio({
       cropLiveLoadKpa: calcOverrides?.cropLiveLoadKpa,
       steelFyMpa: calcOverrides?.steelFyMpa,
       seismicZoneZ: calcOverrides?.seismicZoneZ,
+      soilType: calcOverrides?.soilType,
+      importanceFactorI: calcOverrides?.importanceFactorI,
+      ductilityFactorRmu: calcOverrides?.ductilityFactorRmu,
       snowLoadKpa: calcOverrides?.snowLoadKpa,
+      siteElevationM:
+        typeof calcOverrides?.siteElevationM === "number" &&
+        calcOverrides.siteElevationM > 0
+          ? calcOverrides.siteElevationM
+          : undefined,
+      cropLoadOnPurlins: calcOverrides?.cropLoadOnPurlins,
       boltDiameterMm: calcOverrides?.boltDiameterMm,
       boltsPerJoint: calcOverrides?.boltsPerJoint,
       weldLegMm: calcOverrides?.weldLegMm,
@@ -479,7 +528,8 @@ export function AgentEstimationStudio({
     gutterHeightM,
     pipeMaterialType,
     location,
-    effectiveLocality,
+    localUnit,
+    siteLocality,
     calcOverrides,
   ]);
 
@@ -781,7 +831,7 @@ export function AgentEstimationStudio({
                 </div>
                 <div className="ae-locality">
                   <label className={labelCls} htmlFor="siteLocality">
-                    Ward / Tole <span>(Seismic Z = {seismicLookup.z.toFixed(2)}{seismicLookup.matchedUnit ? ` · ${seismicLookup.matchedUnit}` : " · district max"})</span>
+                    Ward / Tole <span>(Address only · Z = {seismicLookup.z.toFixed(2)} from {seismicLookup.matchedUnit ? "Palika" : "district max"})</span>
                   </label>
                   <input
                     id="siteLocality"
@@ -1020,6 +1070,84 @@ export function AgentEstimationStudio({
               <SectionHeading icon={RoofIcon} eyebrow="Roof Structure &amp; Polymer Cover">
                 Top Shape (Curve or Inverse V) &amp; Polymer Type
               </SectionHeading>
+
+              {/* Nepal Greenhouse Structural Standard Tier */}
+              <div className="mb-4 rounded-xl border border-[#dce4d8] bg-[#f4f8f4] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
+                    Nepal Structural Standard
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#526356]">
+                    {specTier === "govt-nvgh-2081"
+                      ? "76×2.0 col · 48×2.0 purlin · Ø45×90cm pier · Top ridge vent"
+                      : "60.3×2.5 col · 33.7×1.8 purlin · 30×30×60cm pier"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    aria-pressed={specTier === "low-cost-tunnel"}
+                    onClick={() => applySpecTier("low-cost-tunnel")}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+                      specTier === "low-cost-tunnel"
+                        ? "border-[#153d2b] bg-[#153d2b] text-white"
+                        : "border-[#c7d3c4] bg-white text-[#153d2b] hover:bg-[#edf3ec]"
+                    }`}
+                  >
+                    <div className="font-extrabold">Low-Cost Polyhouse Tunnel</div>
+                    <div className={`text-[11px] ${specTier === "low-cost-tunnel" ? "text-[#d7edc9]" : "text-[#526356]"}`}>
+                      Economy 60/48/33.7 mm frame · 30×30×60 cm square pier
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={specTier === "govt-nvgh-2081"}
+                    onClick={() => applySpecTier("govt-nvgh-2081")}
+                    className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+                      specTier === "govt-nvgh-2081"
+                        ? "border-[#153d2b] bg-[#153d2b] text-white"
+                        : "border-[#c7d3c4] bg-white text-[#153d2b] hover:bg-[#edf3ec]"
+                    }`}
+                  >
+                    <div className="font-extrabold">Nepal Govt. NVGH (NCPVS 2081)</div>
+                    <div className={`text-[11px] ${specTier === "govt-nvgh-2081" ? "text-[#d7edc9]" : "text-[#526356]"}`}>
+                      76×2.0 col · 48×2.0 purlin · Ø45×90 cm pier · 0.9 m top vent
+                    </div>
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+                      Foundation Pier Depth
+                    </span>
+                    <select
+                      value={pierDepthM}
+                      onChange={(e) => setPierDepthM(Number(e.target.value))}
+                      className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold"
+                    >
+                      <option value={0.6}>0.60 m (Standard Tunnel)</option>
+                      <option value={0.75}>0.75 m (NCPVS Min.)</option>
+                      <option value={0.9}>0.90 m (NCPVS Recommended)</option>
+                      <option value={1.0}>1.00 m (High-Wind / Deep)</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+                      Top Ridge Ventilation
+                    </span>
+                    <select
+                      value={topVentHeightM}
+                      onChange={(e) => setTopVentHeightM(Number(e.target.value))}
+                      className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold"
+                    >
+                      <option value={0}>0 m (None — Closed Arch)</option>
+                      <option value={0.8}>0.80 m (NCPVS Min.)</option>
+                      <option value={0.9}>0.90 m (NCPVS Standard)</option>
+                      <option value={1.0}>1.00 m (High Ventilation)</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
 
               <div className="ae-choice-grid">
                 {(
@@ -1672,6 +1800,11 @@ export function AgentEstimationStudio({
                     setColumnSpacingM(3.0);
                     setDamWidthM(initialCatalog.settings.defaultDamWidthM ?? 1.0);
                     setDamGapCm(initialCatalog.settings.defaultDamGapCm ?? 40);
+                    setSpecTier("low-cost-tunnel");
+                    setPierShape("square");
+                    setPierDiameterOrWidthM(0.3);
+                    setPierDepthM(0.6);
+                    setTopVentHeightM(0);
                     setTopShape("Curve");
                     setPipeMaterialType("GI Pipe");
                     setJaliId("NONE");
@@ -1969,6 +2102,7 @@ export function AgentEstimationStudio({
       {viewMode === "eng-estimate" && (
         <EngineeringEstimate3Page
           projectId={projectId}
+          localUnit={localUnit}
           siteLocality={effectiveLocality}
           customerName={customerName}
           customerPan={customerPan}

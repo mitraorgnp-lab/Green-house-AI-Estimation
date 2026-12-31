@@ -18,6 +18,11 @@ export interface StructuralOverrideState {
   boltDiameterMm: 10 | 12 | 16;
   boltsPerJoint: number;
   weldLegMm: number;
+  soilType?: "A" | "B" | "C" | "D";
+  importanceFactorI?: number;
+  ductilityFactorRmu?: number;
+  siteElevationM?: number | null;
+  cropLoadOnPurlins?: boolean;
   revision: string;
   revisionNote: string;
   preparedBy: string;

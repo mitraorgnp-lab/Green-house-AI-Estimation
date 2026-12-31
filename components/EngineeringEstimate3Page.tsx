@@ -28,6 +28,7 @@ import { StructuralCalcSheet } from "./StructuralCalcSheet";
 
 interface EngineeringEstimate3PageProps {
   projectId?: string;
+  localUnit?: string;
   siteLocality?: string;
   customerName: string;
   customerPan?: string;
@@ -903,8 +904,10 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             roofSpanSurfaceLengthM: t.roofSpanArcOrSlopeM,
             purlinLinesPerSpan: Math.round(t.purlinLinesCount / Math.max(1, result.numSpansWidth)),
             foundationDepthM: t.pitDepthM,
+            pierShape: t.pierShape,
             pierSizeM: t.pierLengthM,
             pitSizeM: t.pitLengthM,
+            topVentHeightM: t.topVentHeightM,
             totalSteelWeightKg: t.installedSteelWeightKg,
             columnPipe: {
               name: t.columnPipeName,
@@ -923,6 +926,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             },
             pipeMaterialType,
             district: derivedDistrict,
+            localUnit: props.localUnit,
             siteLocality: props.siteLocality,
             hasSidewallCladding: result.hasJali,
           }}
@@ -931,6 +935,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           clientName={pkg.clientName}
           companyName={pkg.contractorName}
           sheetLabel="Page 5 of 5"
+          localUnit={props.localUnit}
           siteLocality={props.siteLocality}
           storageKey={
             props.calcStorageKey ||

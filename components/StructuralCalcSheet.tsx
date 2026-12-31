@@ -20,7 +20,9 @@ import {
   getDefaultDistrictSeismicZoneZ,
   getDefaultDistrictSnowLoadKpa,
   getDefaultDistrictWindSpeedMs,
+  getElevationSnowLoadKpa,
   runPreliminaryStructuralChecks,
+  type Nbc105SoilType,
   type StructuralCheckInput,
   type StructuralCheckReport,
 } from "@/lib/structural-check";
@@ -33,6 +35,7 @@ interface StructuralCalcSheetProps {
   companyName: string;
   sheetLabel?: string;
   storageKey?: string;
+  localUnit?: string;
   siteLocality?: string;
   onOverridesChange?: (
     state: StructuralOverrideState,
@@ -49,14 +52,19 @@ export function StructuralCalcSheet({
   companyName,
   sheetLabel = "Sheet 5 of 5",
   storageKey,
+  localUnit,
   siteLocality,
   onOverridesChange,
 }: StructuralCalcSheetProps) {
   const effectiveStorageKey = storageKey || docNumber;
+  const resolvedLocalUnit = localUnit !== undefined ? localUnit : input.localUnit;
   const resolvedLocality = siteLocality ?? input.siteLocality;
 
   const defaultWind = getDefaultDistrictWindSpeedMs(input.district);
-  const defaultSeismicZ = getDefaultDistrictSeismicZoneZ(input.district, resolvedLocality);
+  const defaultSeismicZ =
+    resolvedLocalUnit !== undefined
+      ? getDefaultDistrictSeismicZoneZ(input.district, resolvedLocalUnit)
+      : getDefaultDistrictSeismicZoneZ(input.district, resolvedLocality);
   const defaultSnow = getDefaultDistrictSnowLoadKpa(input.district);
   const defaultCropLL =
     input.cropLiveLoadKpa ?? (input.fieldType === "Nursery / Seedling" ? 0.15 : 0.25);
@@ -88,6 +96,19 @@ export function StructuralCalcSheet({
     input.boltsPerJoint ?? 2
   );
   const [weldLegMm, setWeldLegMm] = useState<number>(input.weldLegMm ?? 3);
+  const [soilType, setSoilType] = useState<Nbc105SoilType>(input.soilType ?? "C");
+  const [importanceFactorI, setImportanceFactorI] = useState<number>(
+    input.importanceFactorI ?? 1.0
+  );
+  const [ductilityFactorRmu, setDuctilityFactorRmu] = useState<number>(
+    input.ductilityFactorRmu ?? 2.0
+  );
+  const [siteElevationM, setSiteElevationM] = useState<string>(
+    input.siteElevationM ? String(input.siteElevationM) : ""
+  );
+  const [cropLoadOnPurlins, setCropLoadOnPurlins] = useState<boolean>(
+    Boolean(input.cropLoadOnPurlins)
+  );
 
   // Revision & reviewer metadata — strictly blank by default (never fabricate NEC IDs)
   const [revision, setRevision] = useState<string>("Rev. 00 (Preliminary)");
@@ -126,6 +147,25 @@ export function StructuralCalcSheet({
       );
       setBoltsPerJoint(typeof saved.boltsPerJoint === "number" ? saved.boltsPerJoint : (input.boltsPerJoint ?? 2));
       setWeldLegMm(typeof saved.weldLegMm === "number" ? saved.weldLegMm : (input.weldLegMm ?? 3));
+      setSoilType(
+        saved.soilType === "A" || saved.soilType === "B" || saved.soilType === "C" || saved.soilType === "D"
+          ? saved.soilType
+          : (input.soilType ?? "C")
+      );
+      setImportanceFactorI(
+        typeof saved.importanceFactorI === "number" ? saved.importanceFactorI : (input.importanceFactorI ?? 1.0)
+      );
+      setDuctilityFactorRmu(
+        typeof saved.ductilityFactorRmu === "number" ? saved.ductilityFactorRmu : (input.ductilityFactorRmu ?? 2.0)
+      );
+      setSiteElevationM(
+        typeof saved.siteElevationM === "number" && saved.siteElevationM > 0
+          ? String(saved.siteElevationM)
+          : (input.siteElevationM ? String(input.siteElevationM) : "")
+      );
+      setCropLoadOnPurlins(
+        typeof saved.cropLoadOnPurlins === "boolean" ? saved.cropLoadOnPurlins : Boolean(input.cropLoadOnPurlins)
+      );
       setRevision(typeof saved.revision === "string" ? saved.revision : "Rev. 00 (Preliminary)");
       setRevisionNote(typeof saved.revisionNote === "string" ? saved.revisionNote : "");
       setPreparedBy(typeof saved.preparedBy === "string" ? saved.preparedBy : "");
@@ -145,6 +185,11 @@ export function StructuralCalcSheet({
       setBoltDiameterMm(input.boltDiameterMm ?? 10);
       setBoltsPerJoint(input.boltsPerJoint ?? 2);
       setWeldLegMm(input.weldLegMm ?? 3);
+      setSoilType(input.soilType ?? "C");
+      setImportanceFactorI(input.importanceFactorI ?? 1.0);
+      setDuctilityFactorRmu(input.ductilityFactorRmu ?? 2.0);
+      setSiteElevationM(input.siteElevationM ? String(input.siteElevationM) : "");
+      setCropLoadOnPurlins(Boolean(input.cropLoadOnPurlins));
       setRevision("Rev. 00 (Preliminary)");
       setRevisionNote("");
       setPreparedBy("");
@@ -185,6 +230,11 @@ export function StructuralCalcSheet({
       boltDiameterMm,
       boltsPerJoint,
       weldLegMm,
+      soilType,
+      importanceFactorI,
+      ductilityFactorRmu,
+      siteElevationM: siteElevationM.trim() ? Number(siteElevationM) : null,
+      cropLoadOnPurlins,
       revision,
       revisionNote,
       preparedBy,
@@ -204,6 +254,11 @@ export function StructuralCalcSheet({
       boltDiameterMm,
       boltsPerJoint,
       weldLegMm,
+      soilType,
+      importanceFactorI,
+      ductilityFactorRmu,
+      siteElevationM,
+      cropLoadOnPurlins,
       revision,
       revisionNote,
       preparedBy,
@@ -216,6 +271,7 @@ export function StructuralCalcSheet({
     () =>
       runPreliminaryStructuralChecks({
         ...input,
+        localUnit: resolvedLocalUnit,
         siteLocality: resolvedLocality,
         basicWindSpeedMs: windSpeedMs,
         terrainCategory,
@@ -224,13 +280,19 @@ export function StructuralCalcSheet({
         cropLiveLoadKpa,
         steelFyMpa,
         seismicZoneZ,
+        soilType,
+        importanceFactorI,
+        ductilityFactorRmu,
         snowLoadKpa,
+        siteElevationM: siteElevationM.trim() ? Number(siteElevationM) : undefined,
+        cropLoadOnPurlins,
         boltDiameterMm,
         boltsPerJoint,
         weldLegMm,
       }),
     [
       input,
+      resolvedLocalUnit,
       resolvedLocality,
       windSpeedMs,
       terrainCategory,
@@ -239,7 +301,12 @@ export function StructuralCalcSheet({
       cropLiveLoadKpa,
       steelFyMpa,
       seismicZoneZ,
+      soilType,
+      importanceFactorI,
+      ductilityFactorRmu,
       snowLoadKpa,
+      siteElevationM,
+      cropLoadOnPurlins,
       boltDiameterMm,
       boltsPerJoint,
       weldLegMm,
@@ -291,6 +358,11 @@ export function StructuralCalcSheet({
     setBoltDiameterMm(input.boltDiameterMm ?? 10);
     setBoltsPerJoint(input.boltsPerJoint ?? 2);
     setWeldLegMm(input.weldLegMm ?? 3);
+    setSoilType(input.soilType ?? "C");
+    setImportanceFactorI(input.importanceFactorI ?? 1.0);
+    setDuctilityFactorRmu(input.ductilityFactorRmu ?? 2.0);
+    setSiteElevationM(input.siteElevationM ? String(input.siteElevationM) : "");
+    setCropLoadOnPurlins(Boolean(input.cropLoadOnPurlins));
     setRevision("Rev. 00 (Preliminary)");
     setRevisionNote("");
     setPreparedBy("");
@@ -561,6 +633,82 @@ export function StructuralCalcSheet({
           </label>
         </div>
 
+        {/* Row 2b: NBC 105:2025 Spectral / Ductility, NBC 106 Elevation & Purlin Load Path */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 border-t border-[#dce4d8] pt-2">
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              NBC 105 Soil Class
+            </span>
+            <select
+              value={soilType}
+              onChange={(e) => { setHasLocalChanges(true); setSoilType(e.target.value as Nbc105SoilType); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
+            >
+              <option value="A">Type A (Rock)</option>
+              <option value="B">Type B (Medium)</option>
+              <option value="C">Type C (Soft)</option>
+              <option value="D">Type D (Very Soft)</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Importance I
+            </span>
+            <select
+              value={importanceFactorI}
+              onChange={(e) => { setHasLocalChanges(true); setImportanceFactorI(Number(e.target.value)); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
+            >
+              <option value={1.0}>1.00 (Ordinary)</option>
+              <option value={1.25}>1.25 (High-Value)</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Ductility Rμ
+            </span>
+            <select
+              value={ductilityFactorRmu}
+              onChange={(e) => { setHasLocalChanges(true); setDuctilityFactorRmu(Number(e.target.value)); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold"
+            >
+              <option value={2.0}>2.0 (Light Steel)</option>
+              <option value={3.0}>3.0 (Ductile Moment)</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Site Elev. (m a.s.l.)
+            </span>
+            <input
+              type="number"
+              min={50}
+              max={5500}
+              value={siteElevationM}
+              placeholder="Optional"
+              onChange={(e) => {
+                setHasLocalChanges(true);
+                const val = e.target.value;
+                setSiteElevationM(val);
+                const el = Number(val);
+                if (val.trim() && Number.isFinite(el) && el > 0) {
+                  setSnowLoadKpa(getElevationSnowLoadKpa(el));
+                }
+              }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
+            />
+          </label>
+          <label className="flex items-end gap-2 pb-1 text-[10px] font-bold text-[#355c3d] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={cropLoadOnPurlins}
+              onChange={(e) => { setHasLocalChanges(true); setCropLoadOnPurlins(e.target.checked); }}
+              className="h-3.5 w-3.5 accent-[#153d2b]"
+            />
+            <span>Crop LL on purlins</span>
+          </label>
+        </div>
+
         {/* Row 3: Reviewer & Revision Metadata (blank by default) */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4 border-t border-[#dce4d8] pt-2">
           <label className="space-y-1">
@@ -644,8 +792,9 @@ export function StructuralCalcSheet({
             <tr>
               <td className="bg-[#eef6f0] px-2 py-1 font-bold">Seismic (NBC 105:2025)</td>
               <td className="px-2 py-1 font-mono">
-                Z={report.basis.seismicZoneZ.toFixed(2)} · Cd={report.basis.seismicCoeffCd} · Vb=<strong>{report.loads.seismicBaseShearKn} kN</strong>
+                Z={report.basis.seismicZoneZ.toFixed(2)} · Soil {report.basis.soilType} · Ch={report.basis.spectralShapeCh} · Cd={report.basis.seismicCoeffCd} · Vb=<strong>{report.loads.seismicBaseShearKn} kN</strong>
                 <div className="font-sans text-[8.5px] text-[#415b4a]">
+                  T={report.basis.fundamentalPeriodS}s · I={report.basis.importanceFactorI} · Rμ={report.basis.ductilityFactorRmu} · Ωu={report.basis.overstrengthFactorOmegau} ·{" "}
                   {report.basis.seismicSource === "engineer_override"
                     ? "Engineer override"
                     : report.basis.seismicSource === "exact_local_unit" && report.basis.seismicMatchedUnit
@@ -655,19 +804,105 @@ export function StructuralCalcSheet({
                         : "Default screening"}
                 </div>
               </td>
-              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Snow (IS 875 Pt 4)</td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Snow (NBC 106 / IS 875)</td>
               <td className="px-2 py-1 font-mono">
                 S0={report.basis.snowLoadKpa} kPa · μ={report.basis.snowShapeFactor} · S_roof=<strong>{report.loads.roofSnowLoadKpa} kPa</strong>
+                {report.basis.siteElevationM ? (
+                  <div className="font-sans text-[8.5px] text-[#415b4a]">
+                    Elevation: {report.basis.siteElevationM} m a.s.l. ({report.basis.snowSource})
+                  </div>
+                ) : null}
               </td>
             </tr>
             <tr>
               <td className="bg-[#eef6f0] px-2 py-1 font-bold">Steel / Foundation</td>
               <td className="px-2 py-1 font-mono">
-                {report.basis.pipeMaterialType} (fy={report.basis.steelFyMpa} MPa) · Pier {report.basis.pierSizeM.toFixed(2)}²×{report.basis.foundationDepthM.toFixed(2)}m
+                {report.basis.pipeMaterialType} (fy={report.basis.steelFyMpa} MPa) · Pier{" "}
+                {report.basis.pierShape === "circular"
+                  ? `Ø${report.basis.pierSizeM.toFixed(2)}m`
+                  : `${report.basis.pierSizeM.toFixed(2)}m sq.`}
+                ×{report.basis.foundationDepthM.toFixed(2)}m
               </td>
               <td className="bg-[#eef6f0] px-2 py-1 font-bold">Connection &amp; Soil</td>
               <td className="px-2 py-1 font-mono">
                 {report.basis.boltsPerJoint}×M{report.basis.boltDiameterMm}, {report.basis.weldLegMm}mm weld · qa={report.basis.soilBearingKpa} kPa
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* 1b. Nepal Government NCPVS 2081 Annex 3 Reference Comparison */}
+      <div className="print-avoid-break">
+        <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
+          1b. Reference Comparison vs. Nepal Govt. NCPVS 2081 Annex 3 (NVGH)
+        </h3>
+        <table className="paper-bill-table text-[9.5px]">
+          <thead>
+            <tr className="bg-[#e7f3eb] text-[#111815]">
+              <th className="px-2 py-1 text-left">Component</th>
+              <th className="px-2 py-1 text-left">Current Design</th>
+              <th className="px-2 py-1 text-left">Govt. Reference (NCPVS 2081)</th>
+              <th className="px-2 py-1 text-center w-24">Alignment</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="px-2 py-1 font-semibold">Main Column</td>
+              <td className="px-2 py-1 font-mono">{report.sections.column.odMm} × {report.sections.column.thicknessMm} mm</td>
+              <td className="px-2 py-1 font-mono">76 × 2.0 mm</td>
+              <td className="px-2 py-1 text-center font-bold">
+                {report.sections.column.odMm >= 75 ? (
+                  <span className="text-[#14532d]">Matches</span>
+                ) : (
+                  <span className="text-[#92400e]">Lighter</span>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-2 py-1 font-semibold">Top Purlin</td>
+              <td className="px-2 py-1 font-mono">{report.sections.purlin.odMm} × {report.sections.purlin.thicknessMm} mm</td>
+              <td className="px-2 py-1 font-mono">48 × 2.0 mm</td>
+              <td className="px-2 py-1 text-center font-bold">
+                {report.sections.purlin.odMm >= 48 ? (
+                  <span className="text-[#14532d]">Matches</span>
+                ) : (
+                  <span className="text-[#92400e]">Lighter</span>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-2 py-1 font-semibold">Foundation Pier</td>
+              <td className="px-2 py-1 font-mono">
+                {report.basis.pierShape === "circular"
+                  ? `Ø${Math.round(report.basis.pierSizeM * 100)} cm × ${Math.round(report.basis.foundationDepthM * 100)} cm`
+                  : `${Math.round(report.basis.pierSizeM * 100)}×${Math.round(report.basis.pierSizeM * 100)}×${Math.round(report.basis.foundationDepthM * 100)} cm`}
+              </td>
+              <td className="px-2 py-1 font-mono">Ø45 cm × 75–100 cm</td>
+              <td className="px-2 py-1 text-center font-bold">
+                {report.basis.pierShape === "circular" &&
+                report.basis.pierSizeM >= 0.44 &&
+                report.basis.foundationDepthM >= 0.75 ? (
+                  <span className="text-[#14532d]">Matches</span>
+                ) : (
+                  <span className="text-[#92400e]">Smaller</span>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-2 py-1 font-semibold">Top Ridge Vent</td>
+              <td className="px-2 py-1 font-mono">
+                {report.basis.topVentHeightM > 0
+                  ? `${report.basis.topVentHeightM.toFixed(2)} m`
+                  : "Not included"}
+              </td>
+              <td className="px-2 py-1 font-mono">0.80–1.00 m</td>
+              <td className="px-2 py-1 text-center font-bold">
+                {report.basis.topVentHeightM >= 0.8 ? (
+                  <span className="text-[#14532d]">Matches</span>
+                ) : (
+                  <span className="text-[#92400e]">Excluded</span>
+                )}
               </td>
             </tr>
           </tbody>

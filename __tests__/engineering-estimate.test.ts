@@ -331,4 +331,39 @@ describe("Engineering Estimate & Measurement Book (MB) Consistency", () => {
       pkgA.partTotals.E;
     expect(Math.abs(partsSum - result.subTotalNPR)).toBeLessThanOrEqual(0.01);
   });
+
+  it("emits cylindrical pier formula in CC-01 and separate CV-03 top ridge vent row for NCPVS 2081 mode", () => {
+    const input = makeInput({ specTier: "govt-nvgh-2081" });
+    const result = calculateAgentEstimation(input, DEFAULT_AGENT_CATALOG);
+    const pkg = buildEngineeringEstimatePackage({
+      projectId: "NVGH",
+      customerName: "Model NVGH Farm",
+      customerPhone: "9800000000",
+      location: input.location,
+      lengthM: input.lengthM,
+      widthM: input.widthM,
+      gutterHeightM: input.gutterHeightM,
+      ridgeHeightM: result.effectiveRidgeHeightM,
+      columnSpacingM: input.columnSpacingM,
+      pipeMaterialType: input.pipeMaterialType,
+      sidewallNetHeightM: input.sidewallNetHeightM,
+      includeIrrigation: true,
+      dripLinesPerDam: 2,
+      includeMotor: false,
+      includeAutoMixture: false,
+      lumpsumNote: "",
+      settings: DEFAULT_AGENT_CATALOG.settings,
+      result,
+    });
+
+    const cc01 = pkg.mbRows.find((r) => r.itemCode === "CC-01")!;
+    expect(cc01.formula).toBe("N × (π/4) × D² × H");
+    expect(cc01.remarks).toContain("Ø0.45m × 0.90m cylindrical pier");
+    expect(cc01.quantity).toBe(result.m15ConcreteVolumeM3);
+
+    const cv03 = pkg.mbRows.find((r) => r.itemCode === "CV-03")!;
+    expect(cv03).toBeDefined();
+    expect(cv03.quantity).toBe(result.structuralTakeoff.topVentNetAreaSqm);
+    expect(cv03.heightDepthM).toBe(0.9);
+  });
 });

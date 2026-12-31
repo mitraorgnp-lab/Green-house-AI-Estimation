@@ -33,6 +33,8 @@ export interface TubeSectionProps {
     | "Slender (Class 4)";
 }
 
+export type Nbc105SoilType = "A" | "B" | "C" | "D";
+
 export interface StructuralCheckInput {
   // Geometry
   lengthM: number;
@@ -46,8 +48,10 @@ export interface StructuralCheckInput {
   roofSpanSurfaceLengthM: number;
   purlinLinesPerSpan?: number;
   foundationDepthM: number;
+  pierShape?: "square" | "circular";
   pierSizeM?: number;
   pitSizeM?: number;
+  topVentHeightM?: number;
   totalSteelWeightKg?: number;
 
   // Sections
@@ -58,6 +62,7 @@ export interface StructuralCheckInput {
 
   // Site / Load Basis (overridable by engineer)
   district: string;
+  localUnit?: string;
   siteLocality?: string;
   fieldType?: string;
   hasSidewallCladding: boolean;
@@ -70,7 +75,13 @@ export interface StructuralCheckInput {
   soilSkinFrictionKpa?: number;
   steelFyMpa?: number;
   seismicZoneZ?: number;
+  soilType?: Nbc105SoilType;
+  importanceFactorI?: number;
+  ductilityFactorRmu?: number;
+  overstrengthFactorOmegau?: number;
   snowLoadKpa?: number;
+  siteElevationM?: number;
+  cropLoadOnPurlins?: boolean;
   boltDiameterMm?: 10 | 12 | 16;
   boltsPerJoint?: number;
   weldLegMm?: number;
@@ -107,12 +118,20 @@ export interface StructuralCheckReport {
     designWindPressureKpa: number;
     soilBearingKpa: number;
     soilSkinFrictionKpa: number;
+    pierShape: "square" | "circular";
     pierSizeM: number;
     pitSizeM: number;
     foundationDepthM: number;
+    topVentHeightM: number;
     hasSidewallCladding: boolean;
     seismicZoneZ: number;
     seismicCoeffCd: number;
+    soilType: Nbc105SoilType;
+    importanceFactorI: number;
+    ductilityFactorRmu: number;
+    overstrengthFactorOmegau: number;
+    fundamentalPeriodS: number;
+    spectralShapeCh: number;
     seismicMatchedUnit?: string | null;
     seismicSource?:
       | "exact_local_unit"
@@ -121,6 +140,9 @@ export interface StructuralCheckReport {
       | "engineer_override";
     snowLoadKpa: number;
     snowShapeFactor: number;
+    siteElevationM?: number | null;
+    snowSource: "district_baseline" | "elevation_screening" | "engineer_override";
+    cropLoadOnPurlins: boolean;
     boltDiameterMm: 10 | 12 | 16;
     boltsPerJoint: number;
     weldLegMm: number;
@@ -140,6 +162,8 @@ export interface StructuralCheckReport {
     seismicWeightKn: number;
     seismicBaseShearKn: number;
     tributaryAreaM2: number;
+    upliftDeadOnlyFs: number;
+    upliftFrictionSharePct: number;
   };
   checks: StructuralCheckItem[];
   passedCount: number;
@@ -221,6 +245,33 @@ export function getDefaultDistrictSnowLoadKpa(district: string): number {
 }
 
 /**
+ * Elevation-based ground snow load screening (kPa) per NBC 106 / IS 875 (Part 4).
+ */
+export function getElevationSnowLoadKpa(elevationM: number): number {
+  const el = Number(elevationM) || 0;
+  if (el < 1800) return 0;
+  if (el < 2400) return 0.5;
+  if (el < 3000) return 0.75;
+  if (el < 3500) return 1.25;
+  return 1.75;
+}
+
+/**
+ * NBC 105:2025 Table 4.1 / Cl. 4.1.2 normalized elastic spectral shape factor Ch(T).
+ */
+function computeNbc105SpectralShape(periodS: number, soilType: Nbc105SoilType): number {
+  const params: Record<Nbc105SoilType, { alpha: number; tc: number }> = {
+    A: { alpha: 2.5, tc: 0.5 },
+    B: { alpha: 2.5, tc: 0.7 },
+    C: { alpha: 2.5, tc: 1.0 },
+    D: { alpha: 2.25, tc: 2.0 },
+  };
+  const { alpha, tc } = params[soilType] ?? params.C;
+  if (periodS <= tc) return alpha;
+  return Math.max(0.5, alpha * (tc / Math.max(0.05, periodS)));
+}
+
+/**
  * Exact section properties for a Circular Hollow Section (CHS) per IS 1161 / IS 800:2007 Table 2.
  */
 export function computeChsSectionProps(
@@ -293,9 +344,12 @@ export function runPreliminaryStructuralChecks(
   const roofSpanSurfaceLengthM = Math.max(spanWidthM, input.roofSpanSurfaceLengthM);
   const purlinLinesPerSpan = Math.max(3, input.purlinLinesPerSpan ?? 4);
   const foundationDepthM = Math.max(0.3, input.foundationDepthM);
+  const pierShape: "square" | "circular" = input.pierShape ?? "square";
   const pierSizeM = Math.max(0.2, input.pierSizeM ?? 0.3);
   const pitSizeM = Math.max(pierSizeM, input.pitSizeM ?? 0.45);
+  const topVentHeightM = Math.max(0, input.topVentHeightM ?? 0);
   const soilBearingKpa = Math.max(25, input.soilBearingKpa ?? 100);
+  const cropLoadOnPurlins = Boolean(input.cropLoadOnPurlins);
 
   // Wind basis (IS 875 Part 3)
   const basicWindSpeedMs = Math.max(
@@ -326,19 +380,41 @@ export function runPreliminaryStructuralChecks(
     input.cropLiveLoadKpa ?? (fieldType === "Nursery / Seedling" ? 0.15 : 0.25)
   );
 
-  // Snow basis (IS 875 Part 4)
+  // Snow basis (NBC 106 / IS 875 Part 4)
+  const hasExplicitSnow =
+    typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa);
+  const hasElevation =
+    typeof input.siteElevationM === "number" &&
+    Number.isFinite(input.siteElevationM) &&
+    input.siteElevationM > 0;
+  const siteElevationM = hasElevation ? Math.round(input.siteElevationM as number) : null;
   const snowLoadKpa = Math.max(
     0,
-    input.snowLoadKpa ?? getDefaultDistrictSnowLoadKpa(input.district)
+    hasExplicitSnow
+      ? (input.snowLoadKpa as number)
+      : hasElevation
+        ? getElevationSnowLoadKpa(siteElevationM as number)
+        : getDefaultDistrictSnowLoadKpa(input.district)
   );
+  const snowSource: "district_baseline" | "elevation_screening" | "engineer_override" =
+    hasExplicitSnow
+      ? "engineer_override"
+      : hasElevation
+        ? "elevation_screening"
+        : "district_baseline";
   const roofRiseM = Math.max(0.1, input.ridgeHeightM - gutterHeightM);
   const roofSlopeDeg = (Math.atan2(roofRiseM, spanWidthM / 2) * 180) / Math.PI;
   const snowShapeFactor =
     roofSlopeDeg <= 30 ? 0.8 : Math.max(0, (0.8 * (60 - roofSlopeDeg)) / 30);
   const roofSnowLoadKpa = snowLoadKpa * snowShapeFactor;
 
-  // Seismic basis (NBC 105:2025 Cl. 6.1 equivalent static screening)
-  const seismicLookup = lookupNbc105SeismicZoneZ(input.district, input.siteLocality);
+  // Seismic basis (NBC 105:2025 Cl. 4.1 / 5.1 / 6.1 equivalent static screening)
+  // When `localUnit` is explicitly supplied (including empty string), it is authoritative
+  // and street/ward text in `siteLocality` never overrides the seismic zone.
+  const seismicLookup =
+    input.localUnit !== undefined
+      ? lookupNbc105SeismicZoneZ(input.district, input.localUnit)
+      : lookupNbc105SeismicZoneZ(input.district, input.siteLocality);
   const hasExplicitSeismicZ =
     typeof input.seismicZoneZ === "number" && Number.isFinite(input.seismicZoneZ);
   const seismicZoneZ = Math.max(
@@ -354,7 +430,15 @@ export function runPreliminaryStructuralChecks(
     hasExplicitSeismicZ && Math.abs((input.seismicZoneZ as number) - seismicLookup.z) > 1e-6
       ? "engineer_override"
       : seismicLookup.source;
-  const seismicCoeffCd = (seismicZoneZ * 1.0 * 2.5) / (2.0 * 1.5); // I=1.0, C(T)=2.5, Rμ=2.0, Ωu=1.5
+  const soilType: Nbc105SoilType = input.soilType ?? "C";
+  const importanceFactorI = Math.max(0.8, input.importanceFactorI ?? 1.0);
+  const ductilityFactorRmu = Math.max(1.0, input.ductilityFactorRmu ?? 2.0);
+  const overstrengthFactorOmegau = Math.max(1.0, input.overstrengthFactorOmegau ?? 1.5);
+  const fundamentalPeriodS = 0.085 * Math.pow(gutterHeightM, 0.75);
+  const spectralShapeCh = computeNbc105SpectralShape(fundamentalPeriodS, soilType);
+  const seismicCoeffCd =
+    (seismicZoneZ * importanceFactorI * spectralShapeCh) /
+    (ductilityFactorRmu * overstrengthFactorOmegau);
 
   // Eave connection inputs
   const boltDiameterMm: 10 | 12 | 16 = input.boltDiameterMm ?? 10;
@@ -444,19 +528,32 @@ export function runPreliminaryStructuralChecks(
   // -------------------------------------------------------------------------
   // CHK-03: Longitudinal Purlin Bending & Service Deflection (L/150)
   // -------------------------------------------------------------------------
+  const numBaysEst = Math.max(1, Math.round(lengthM / effectiveBaySpacingM));
   const purlinTribWidthM =
     roofSpanSurfaceLengthM / Math.max(2, purlinLinesPerSpan - 1);
+  const purlinSelfWtKpa =
+    ((purlinSec.areaMm2 / 1e6) * 7850 * 9.81) / 1000 / Math.max(0.5, purlinTribWidthM);
+  const purlinDeadKpa = claddingDlKpa + purlinSelfWtKpa;
+  const purlinCropKpa = cropLoadOnPurlins ? cropLiveLoadKpa : 0;
+  const purlinFactoredKpa = Math.max(
+    1.5 * (purlinDeadKpa + Math.max(purlinCropKpa, roofSnowLoadKpa)),
+    1.2 * (purlinDeadKpa + purlinCropKpa + roofSnowLoadKpa + windRoofPressureKpa)
+  );
   const purlinMuKnm =
-    (factoredRoofLoadKpa * purlinTribWidthM * effectiveBaySpacingM * effectiveBaySpacingM) /
+    (purlinFactoredKpa * purlinTribWidthM * effectiveBaySpacingM * effectiveBaySpacingM) /
     10;
   const purlinMdKnm = (purlinSec.plasticModulusMm3 * steelFyMpa) / gammaM0 / 1e6;
   const purlinBendRatio = purlinMuKnm / purlinMdKnm;
 
   const bayMm = effectiveBaySpacingM * 1000;
-  const servicePurlinLoadNPerMm = (deadLoadKpa + cropLiveLoadKpa) * purlinTribWidthM; // 1 kN/m === 1 N/mm
+  const isContinuousPurlin = numBaysEst >= 2;
+  const deflCoeff = isContinuousPurlin ? 1 / 145 : 5 / 384;
+  const servicePurlinLoadNPerMm =
+    (purlinDeadKpa + Math.max(roofSnowLoadKpa, windRoofPressureKpa) + purlinCropKpa) *
+    purlinTribWidthM; // 1 kN/m === 1 N/mm
   const purlinDeflMm =
-    (5 * servicePurlinLoadNPerMm * bayMm ** 4) /
-    (384 * youngsModulusMpa * purlinSec.momentOfInertiaMm4);
+    (deflCoeff * servicePurlinLoadNPerMm * bayMm ** 4) /
+    (youngsModulusMpa * purlinSec.momentOfInertiaMm4);
   const purlinAllowDeflMm = bayMm / 150;
   const purlinDeflRatio = purlinDeflMm / purlinAllowDeflMm;
   const chk03Ratio = Math.max(purlinBendRatio, purlinDeflRatio);
@@ -465,7 +562,16 @@ export function runPreliminaryStructuralChecks(
   // -------------------------------------------------------------------------
   // CHK-04: Foundation Soil Bearing Pressure (IS 456:2000 Cl. 34)
   // -------------------------------------------------------------------------
-  const pierAreaM2 = pierSizeM * pierSizeM;
+  const pierAreaM2 =
+    pierShape === "circular"
+      ? Math.PI * (pierSizeM / 2) ** 2
+      : pierSizeM * pierSizeM;
+  const pierPerimeterM =
+    pierShape === "circular" ? Math.PI * pierSizeM : 4 * pierSizeM;
+  const pierLabel =
+    pierShape === "circular"
+      ? `Ø${pierSizeM.toFixed(2)}m cyl. pier`
+      : `${pierSizeM.toFixed(2)}m sq. pier`;
   const pierWeightKn = 24 * pierAreaM2 * foundationDepthM;
   const pServiceKn =
     (deadLoadKpa + Math.max(cropLiveLoadKpa, roofSnowLoadKpa)) * tributaryAreaM2 +
@@ -482,16 +588,19 @@ export function runPreliminaryStructuralChecks(
     (windRoofUpliftKpa - 0.9 * deadLoadKpa) * tributaryAreaM2
   );
   const soilSkinFrictionKpa = Math.max(0, input.soilSkinFrictionKpa ?? 10);
-  const skinFrictionResistKn = 4 * pierSizeM * foundationDepthM * soilSkinFrictionKpa;
+  const skinFrictionResistKn = pierPerimeterM * foundationDepthM * soilSkinFrictionKpa;
   const upliftResistKn = pierWeightKn + skinFrictionResistKn;
   const deadWtPct = Math.round((pierWeightKn / Math.max(0.01, upliftResistKn)) * 100);
+  const upliftFrictionSharePct = Math.round(
+    (skinFrictionResistKn / Math.max(0.01, upliftResistKn)) * 100
+  );
+  const upliftDeadOnlyFs = pierWeightKn / netUpliftKn;
   const upliftFs = upliftResistKn / netUpliftKn;
   const chk05Pass = upliftFs >= 1.5;
 
   // -------------------------------------------------------------------------
   // CHK-06: Seismic Base Shear & Column Lateral Flexure (NBC 105:2025 Cl. 6.1)
   // -------------------------------------------------------------------------
-  const numBaysEst = Math.max(1, Math.round(lengthM / effectiveBaySpacingM));
   const numCols = (numSpansWidth + 1) * (numBaysEst + 1);
   const seismicWeightKn =
     (deadLoadKpa + 0.25 * cropLiveLoadKpa + 0.25 * roofSnowLoadKpa) *
@@ -567,14 +676,16 @@ export function runPreliminaryStructuralChecks(
       status: chk02Pass ? "PASS" : "REVIEW_REQUIRED",
       recommendation: chk02Pass
         ? undefined
-        : "Use heavier arch/rafter pipe, add intermediate web struts/chord hangers, or reduce bay spacing.",
+        : "Use heavier arch/rafter pipe (e.g. 60.3mm), add quarter-span struts/chord hangers, or reduce bay spacing. Note: tied-arch thrust action should be verified via 2D/3D FEA.",
     },
     {
       id: "chk-purlin",
       code: "CHK-03",
       title: "Longitudinal Purlin Bending & Deflection",
       standardRef: "IS 800:2007 Cl. 5.6.1 (Limit L/150)",
-      formula: "Mu = wu·s·L²/10 ≤ Md; δ = 5qL⁴/(384EI) ≤ L/150",
+      formula: isContinuousPurlin
+        ? `Mu = wu·s·L²/10 ≤ Md; δ = qL⁴/(145EI) cont. (${cropLoadOnPurlins ? "crop on purlins" : "crop on chord ties"})`
+        : `Mu = wu·s·L²/10 ≤ Md; δ = 5qL⁴/(384EI) SS (${cropLoadOnPurlins ? "crop on purlins" : "crop on chord ties"})`,
       demandLabel: `Mu=${r2(purlinMuKnm)} kN·m, δ=${r2(purlinDeflMm)} mm`,
       capacityLabel: `Md=${r2(purlinMdKnm)} kN·m, δ_all=${r2(purlinAllowDeflMm)} mm`,
       ratio: r2(chk03Ratio),
@@ -583,16 +694,19 @@ export function runPreliminaryStructuralChecks(
       status: chk03Pass ? "PASS" : "REVIEW_REQUIRED",
       recommendation: chk03Pass
         ? undefined
-        : "Upgrade purlin pipe OD/wall thickness, add an extra intermediate purlin line, or reduce bay spacing to 2.0–2.5m.",
+        : "Upgrade purlin pipe OD/wall thickness (e.g. 48.3×2.0mm per NCPVS 2081), add an extra intermediate purlin line, or reduce bay spacing to 2.0–2.5m.",
     },
     {
       id: "chk-bearing",
       code: "CHK-04",
       title: "M15 Footing Soil Bearing Pressure",
       standardRef: "IS 456:2000 Cl. 34",
-      formula: "q_actual = (P_serv + W_pier) / B² ≤ qa",
+      formula:
+        pierShape === "circular"
+          ? "q_actual = (P_serv + W_pier) / (πD²/4) ≤ qa"
+          : "q_actual = (P_serv + W_pier) / B² ≤ qa",
       demandLabel: `q_actual=${r2(bearingStressKpa)} kPa (${r2(pServiceKn)} kN)`,
-      capacityLabel: `qa=${r2(soilBearingKpa)} kPa (${pierSizeM.toFixed(2)}m sq. pier)`,
+      capacityLabel: `qa=${r2(soilBearingKpa)} kPa (${pierLabel})`,
       ratio: r2(chk04Ratio),
       ratioKind: "D/C",
       limitLabel: "≤ 1.00",
@@ -606,16 +720,21 @@ export function runPreliminaryStructuralChecks(
       code: "CHK-05",
       title: "Wind Uplift & Anchorage Factor of Safety",
       standardRef: "IS 875 (Part 3) Net Uplift",
-      formula: "FS = (W_pier + 4·B·D·f_s) / T_uplift ≥ 1.50",
+      formula:
+        pierShape === "circular"
+          ? "FS = (W_pier + π·D·H·f_s) / T_uplift ≥ 1.50"
+          : "FS = (W_pier + 4·B·H·f_s) / T_uplift ≥ 1.50",
       demandLabel: `T_uplift=${r2(netUpliftKn)} kN (service)`,
-      capacityLabel: `R=${r2(upliftResistKn)} kN (W_pier=${r2(pierWeightKn)} kN [${deadWtPct}%] + skin fs=${r2(soilSkinFrictionKpa)} kPa)`,
+      capacityLabel: `R=${r2(upliftResistKn)} kN (W_pier=${r2(pierWeightKn)} kN [${deadWtPct}% dead], skin fs=${r2(soilSkinFrictionKpa)} kPa [${upliftFrictionSharePct}%], FS_dead=${r2(upliftDeadOnlyFs)})`,
       ratio: r2(upliftFs),
       ratioKind: "FS",
       limitLabel: "≥ 1.50",
       status: chk05Pass ? "PASS" : "REVIEW_REQUIRED",
-      recommendation: chk05Pass
-        ? undefined
-        : "Deepen footing to ≥ 0.75–1.00m, widen concrete pier (or 45cm dia NCPVS 2081 Annex 3), or add base anchor/deadman steel bars.",
+      recommendation: !chk05Pass
+        ? "Deepen footing to ≥ 0.75–1.00m, widen concrete pier (or Ø45cm NCPVS 2081 Annex 3), or add base anchor/deadman steel bars."
+        : upliftFrictionSharePct > 50 && upliftDeadOnlyFs < 1.0
+          ? `Note: ${upliftFrictionSharePct}% of uplift capacity relies on assumed soil skin friction (FS_dead=${r2(upliftDeadOnlyFs)}); verify site soil pullout or add deadman anchor.`
+          : undefined,
     },
     {
       id: "chk-seismic",
@@ -686,16 +805,27 @@ export function runPreliminaryStructuralChecks(
       designWindPressureKpa: r3(designWindPressureKpa),
       soilBearingKpa: r2(soilBearingKpa),
       soilSkinFrictionKpa: r2(soilSkinFrictionKpa),
+      pierShape,
       pierSizeM: r2(pierSizeM),
       pitSizeM: r2(pitSizeM),
       foundationDepthM: r2(foundationDepthM),
+      topVentHeightM: r2(topVentHeightM),
       hasSidewallCladding: input.hasSidewallCladding,
       seismicZoneZ: r2(seismicZoneZ),
       seismicCoeffCd: r3(seismicCoeffCd),
+      soilType,
+      importanceFactorI: r2(importanceFactorI),
+      ductilityFactorRmu: r2(ductilityFactorRmu),
+      overstrengthFactorOmegau: r2(overstrengthFactorOmegau),
+      fundamentalPeriodS: r3(fundamentalPeriodS),
+      spectralShapeCh: r3(spectralShapeCh),
       seismicMatchedUnit,
       seismicSource,
       snowLoadKpa: r2(snowLoadKpa),
       snowShapeFactor: r2(snowShapeFactor),
+      siteElevationM,
+      snowSource,
+      cropLoadOnPurlins,
       boltDiameterMm,
       boltsPerJoint,
       weldLegMm,
@@ -715,6 +845,8 @@ export function runPreliminaryStructuralChecks(
       seismicWeightKn: r2(seismicWeightKn),
       seismicBaseShearKn: r2(seismicBaseShearKn),
       tributaryAreaM2: r2(tributaryAreaM2),
+      upliftDeadOnlyFs: r2(upliftDeadOnlyFs),
+      upliftFrictionSharePct,
     },
     checks,
     passedCount,
