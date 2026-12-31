@@ -138,69 +138,71 @@ export interface StructuralCheckReport {
 }
 
 const HIGH_WIND_DISTRICTS = new Set([
-  "Mustang",
-  "Manang",
-  "Jumla",
-  "Humla",
-  "Dolpa",
-  "Mugu",
-  "Solukhumbu",
-  "Rasuwa",
-  "Taplejung",
-  "Sankhuwasabha",
+  "mustang",
+  "manang",
+  "jumla",
+  "humla",
+  "dolpa",
+  "mugu",
+  "solukhumbu",
+  "rasuwa",
+  "taplejung",
+  "sankhuwasabha",
 ]);
 
 const HIGH_SEISMIC_DISTRICTS = new Set([
-  "Kathmandu",
-  "Lalitpur",
-  "Bhaktapur",
-  "Kaski",
-  "Gorkha",
-  "Lamjung",
-  "Dhading",
-  "Sindhupalchok",
-  "Dolakha",
-  "Rasuwa",
-  "Nuwakot",
-  "Kavrepalanchok",
-  "Jumla",
-  "Humla",
-  "Mugu",
-  "Dolpa",
-  "Bajhang",
-  "Bajura",
-  "Darchula",
-  "Baitadi",
-  "Dadeldhura",
-  "Doti",
-  "Achham",
-  "Kalikot",
-  "Dailekh",
-  "Jajarkot",
-  "Rukum East",
-  "Rukum West",
-  "Myagdi",
-  "Baglung",
-  "Parbat",
-  "Mustang",
-  "Manang",
+  "kathmandu",
+  "lalitpur",
+  "bhaktapur",
+  "kaski",
+  "gorkha",
+  "lamjung",
+  "dhading",
+  "sindhupalchok",
+  "dolakha",
+  "rasuwa",
+  "nuwakot",
+  "kavrepalanchok",
+  "jumla",
+  "humla",
+  "mugu",
+  "dolpa",
+  "bajhang",
+  "bajura",
+  "darchula",
+  "baitadi",
+  "dadeldhura",
+  "doti",
+  "achham",
+  "kalikot",
+  "dailekh",
+  "jajarkot",
+  "eastern rukum",
+  "western rukum",
+  "rukum east",
+  "rukum west",
+  "myagdi",
+  "baglung",
+  "parbat",
+  "mustang",
+  "manang",
 ]);
 
 const SNOW_LOAD_DISTRICTS = new Set([
-  "Mustang",
-  "Manang",
-  "Jumla",
-  "Humla",
-  "Dolpa",
-  "Mugu",
-  "Solukhumbu",
-  "Rasuwa",
-  "Taplejung",
-  "Sankhuwasabha",
-  "Dolakha",
-  "Gorkha",
-  "Bajhang",
-  "Darchula",
+  "mustang",
+  "manang",
+  "jumla",
+  "humla",
+  "dolpa",
+  "mugu",
+  "solukhumbu",
+  "rasuwa",
+  "taplejung",
+  "sankhuwasabha",
+  "dolakha",
+  "gorkha",
+  "bajhang",
+  "darchula",
 ]);
 
 function r2(n: number): number {
@@ -216,7 +218,7 @@ function r3(n: number): number {
  * baseline, elevated for exposed high-altitude Himalayan valley/ridge districts.
  */
 export function getDefaultDistrictWindSpeedMs(district: string): number {
-  const normalized = (district || "").trim();
+  const normalized = (district || "").trim().toLowerCase();
   return HIGH_WIND_DISTRICTS.has(normalized) ? 50 : 47;
 }
 
@@ -224,7 +226,7 @@ export function getDefaultDistrictWindSpeedMs(district: string): number {
  * Default NBC 105:2020 seismic zone factor Z (PGA/g baseline for 475-yr return).
  */
 export function getDefaultDistrictSeismicZoneZ(district: string): number {
-  const normalized = (district || "").trim();
+  const normalized = (district || "").trim().toLowerCase();
   return HIGH_SEISMIC_DISTRICTS.has(normalized) ? 0.35 : 0.30;
 }
 
@@ -233,7 +235,7 @@ export function getDefaultDistrictSeismicZoneZ(district: string): number {
  * for exposed high-altitude Himalayan districts.
  */
 export function getDefaultDistrictSnowLoadKpa(district: string): number {
-  const normalized = (district || "").trim();
+  const normalized = (district || "").trim().toLowerCase();
   return SNOW_LOAD_DISTRICTS.has(normalized) ? 0.75 : 0;
 }
 

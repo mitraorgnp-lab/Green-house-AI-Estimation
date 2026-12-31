@@ -160,18 +160,27 @@ export function sqmToSqft(sqm: number): number {
 }
 
 export function sqmToRopaniAanaString(sqm: number): string {
+  if (!Number.isFinite(sqm) || sqm <= 0) return "0.00 Aana";
   const totalAana = sqm / SQM_PER_AANA;
-  const ropani = Math.floor(totalAana / 16);
-  const aana = totalAana - ropani * 16;
-  if (ropani > 0) {
+  const roundedTenths = Math.round(totalAana * 10);
+  if (roundedTenths >= 160) {
+    const ropani = Math.floor(roundedTenths / 160);
+    const aana = (roundedTenths - ropani * 160) / 10;
     return `${ropani} Ropani ${aana.toFixed(1)} Aana`;
   }
-  return `${aana.toFixed(2)} Aana`;
+  return `${totalAana.toFixed(2)} Aana`;
 }
 
 export function sqmToKatthaString(sqm: number): string {
-  const kattha = sqm / SQM_PER_KATTHA;
-  return `${kattha.toFixed(2)} Kattha`;
+  if (!Number.isFinite(sqm) || sqm <= 0) return "0.00 Kattha";
+  const totalKattha = sqm / SQM_PER_KATTHA;
+  const roundedTenths = Math.round(totalKattha * 10);
+  if (roundedTenths >= 200) {
+    const bigha = Math.floor(roundedTenths / 200);
+    const kattha = (roundedTenths - bigha * 200) / 10;
+    return `${bigha} Bigha ${kattha.toFixed(1)} Kattha`;
+  }
+  return `${totalKattha.toFixed(2)} Kattha`;
 }
 
 export const NEPAL_DISTRICTS: readonly string[] = [
