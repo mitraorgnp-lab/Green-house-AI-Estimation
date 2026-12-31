@@ -48,7 +48,12 @@ import {
   type GreenhouseOrderFormValues,
 } from "@/lib/validation";
 import { SectionHeading } from "./SectionHeading";
+import {
+  translateDistrictName,
+  translateLocalUnitSuffix,
+} from "@/lib/nepal-i18n";
 import { GreenhouseBlueprint } from "./GreenhouseBlueprint";
+import { useLanguage } from "./LanguageProvider";
 
 interface OrderWizardFormProps {
   catalog: MasterCatalog;
@@ -59,10 +64,10 @@ interface OrderWizardFormProps {
 }
 
 const STEPS = [
-  { id: 0, num: "01", title: "Client Details" },
-  { id: 1, num: "02", title: "Structure & Size" },
-  { id: 2, num: "03", title: "Materials & Drip" },
-  { id: 3, num: "04", title: "Commercial & VAT" },
+  { id: 0, num: "01", en: "Client Details", ne: "ग्राहक विवरण" },
+  { id: 1, num: "02", en: "Structure & Size", ne: "संरचना र नाप" },
+  { id: 2, num: "03", en: "Materials & Drip", ne: "सामग्री र सिँचाइ" },
+  { id: 3, num: "04", en: "Commercial & VAT", ne: "व्यावसायिक र भ्याट" },
 ] as const;
 
 function finiteOr(value: unknown, fallback: number): number {
@@ -128,6 +133,7 @@ export function OrderWizardForm({
   initialValues,
   databaseConnected = true,
 }: OrderWizardFormProps) {
+  const { lang, isNe, tr } = useLanguage();
   const router = useRouter();
   const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
   const [activeStep, setActiveStep] = useState(0);
@@ -431,8 +437,13 @@ export function OrderWizardForm({
   return (
     <main className="workspace-page boq-page">
       <div className="workspace-toolbar">
-        <h1>{mode === "edit" ? "Edit Greenhouse Quotation" : "Full BOQ"}</h1>
-        <p className="workspace-note">The drawing and NPR estimate update as you change the specifications.</p>
+        <h1>{mode === "edit" ? tr("Edit Greenhouse Quotation", "ग्रीनहाउस कोटेशन सम्पादन") : tr("Full BOQ", "पूर्ण BOQ")}</h1>
+        <p className="workspace-note">
+          {tr(
+            "The drawing and NPR estimate update as you change the specifications.",
+            "तपाईंले नाप वा सामग्री बदल्नासाथ नक्सा र लागत अनुमान तुरुन्त अपडेट हुन्छ।"
+          )}
+        </p>
       </div>
 
       {submitError && (
@@ -443,8 +454,8 @@ export function OrderWizardForm({
       )}
 
       <div className="boq-layout">
-        <nav className="ae-index workspace-index" aria-label="Quotation steps">
-          <h2>{mode === "edit" ? "Update Quotation" : "New Quotation"}</h2>
+        <nav className="ae-index workspace-index" aria-label={tr("Quotation steps", "कोटेशन चरणहरू")}>
+          <h2>{mode === "edit" ? tr("Update Quotation", "कोटेशन अपडेट") : tr("New Quotation", "नयाँ कोटेशन")}</h2>
           {STEPS.map((step) => (
             <button
               key={step.id}
@@ -453,7 +464,7 @@ export function OrderWizardForm({
               aria-current={activeStep === step.id ? "step" : undefined}
             >
               <span className="boq-step">{step.num}</span>
-              {step.title}
+              {isNe ? step.ne : step.en}
               {activeStep === step.id && <ChevronRight className="ml-auto" size={15} aria-hidden />}
             </button>
           ))}
@@ -465,17 +476,22 @@ export function OrderWizardForm({
         >
           {/* STEP 1: CLIENT INFORMATION */}
           <section className="ae-section" hidden={activeStep !== 0}>
-            <SectionHeading icon={UserRound} eyebrow="01 · Client &amp; Site">
-              Client &amp; Quotation Details
+            <SectionHeading icon={UserRound} eyebrow={tr("01 · Client & Site", "०१ · ग्राहक र साइट")}>
+              {tr("Client & Quotation Details", "ग्राहक र कोटेशन विवरण")}
             </SectionHeading>
-            <p className="workspace-note">These details appear on the A4 quotation and bill.</p>
+            <p className="workspace-note">
+              {tr(
+                "These details appear on the A4 quotation and bill.",
+                "यो विवरण A4 कोटेशन र कागजी बिलमा प्रिन्ट हुन्छ।"
+              )}
+            </p>
 
             <div className="boq-customer-grid">
               <div className="sm:col-span-2">
-                <label className={labelCls}>Client / Agro Farm Name *</label>
+                <label className={labelCls}>{tr("Client / Agro Farm Name *", "ग्राहक / कृषि फार्मको नाम *")}</label>
                 <input
                   type="text"
-                  placeholder="e.g. Panchkhal Organic Agro Farm Pvt. Ltd."
+                  placeholder={tr("e.g. Panchkhal Organic Agro Farm Pvt. Ltd.", "जस्तै: गण्डकी अर्ग्यानिक कृषि फार्म")}
                   {...form.register("clientName")}
                   className={inputCls}
                 />
@@ -487,7 +503,7 @@ export function OrderWizardForm({
               </div>
 
               <div>
-                <label className={labelCls}>PAN No. (9 digits, optional)</label>
+                <label className={labelCls}>{tr("PAN No. (9 digits, optional)", "प्यान नं. (९ अङ्क, ऐच्छिक)")}</label>
                 <input
                   type="text"
                   maxLength={9}
@@ -518,7 +534,7 @@ export function OrderWizardForm({
               </div>
 
               <div>
-                <label className={labelCls}>District (Nepal) *</label>
+                <label className={labelCls}>{tr("District (Nepal) *", "जिल्ला (नेपाल) *")}</label>
                 <select
                   {...form.register("clientDistrict", {
                     onChange: () => {
@@ -541,7 +557,7 @@ export function OrderWizardForm({
                 >
                   {NEPAL_DISTRICTS.map((d) => (
                     <option key={d} value={d}>
-                      {d}
+                      {translateDistrictName(d, lang)}
                     </option>
                   ))}
                 </select>
@@ -560,7 +576,7 @@ export function OrderWizardForm({
                     .sort((a, b) => b.localUnit.length - a.localUnit.length)[0]?.localUnit ?? "";
                 return (
                   <div>
-                    <label className={labelCls}>Municipality / Palika (NBC 105:2025)</label>
+                    <label className={labelCls}>{tr("Municipality / Palika (NBC 105:2025)", "नगरपालिका / गाउँपालिका (NBC १०५:२०२५)")}</label>
                     <select
                       value={matchedUnit}
                       onChange={(e) => {
@@ -577,10 +593,10 @@ export function OrderWizardForm({
                       }}
                       className={inputCls}
                     >
-                      <option value="">-- Select Palika (sets official Z) --</option>
+                      <option value="">{tr("-- Select Palika (sets official Z) --", "-- स्थानीय तह छान्नुहोस् --")}</option>
                       {units.map((u) => (
                         <option key={u.localUnit} value={u.localUnit}>
-                          {u.localUnit} (Z = {u.z.toFixed(2)})
+                          {translateLocalUnitSuffix(u.localUnit, lang)} (Z = {u.z.toFixed(2)})
                         </option>
                       ))}
                     </select>
@@ -589,7 +605,7 @@ export function OrderWizardForm({
               })()}
 
               <div>
-                <label className={labelCls}>Municipality / Ward / Address *</label>
+                <label className={labelCls}>{tr("Municipality / Ward / Address *", "वडा / टोल / ठेगाना *")}</label>
                 <input
                   type="text"
                   placeholder="e.g. Panchkhal-04, Tamaghat"

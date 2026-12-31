@@ -6,8 +6,10 @@ import {
   Package, Plus, Radio, RotateCcw, Save, Settings2, Trash2, X, type LucideIcon,
 } from "lucide-react";
 import { SectionHeading } from "./SectionHeading";
+import { useLanguage } from "./LanguageProvider";
 import { loadLocalCatalog, resetLocalCatalog, saveLocalCatalog } from "@/lib/local-store";
 import { formatNPR } from "@/lib/nepal-format";
+import { translateCatalogItemName } from "@/lib/nepal-i18n";
 import type {
   AccessoryMasterDTO,
   CompanySettingsDTO,
@@ -40,6 +42,7 @@ export function MasterDataManager({
   initialCatalog,
   databaseConnected = true,
 }: MasterDataManagerProps) {
+  const { lang, tr } = useLanguage();
   const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
   const [activeTab, setActiveTab] = useState<MasterTab>("pipes");
   const [pipeFilter, setPipeFilter] = useState<"ALL" | "GI Pipe" | "MS Pipe">("ALL");
@@ -319,13 +322,13 @@ export function MasterDataManager({
   };
 
   const tabs: Array<{ id: MasterTab; label: string; spec?: string; icon: LucideIcon; count?: number }> = [
-    { id: "pipes", icon: CircleDot, label: "Pipes", spec: "MS/GI", count: catalog.pipes.length },
-    { id: "polymers", icon: Layers, label: "Polymer", spec: "GSM/Micron", count: catalog.polymers.length },
-    { id: "meshes", icon: Grid2X2, label: "Jali / Mesh", count: catalog.meshes.length },
-    { id: "accessories", icon: Package, label: "Accessories", count: catalog.accessories.length },
-    { id: "drips", icon: Droplets, label: "Drip Irrigation", count: catalog.drips.length },
-    { id: "sensors", icon: Radio, label: "Sensors", count: catalog.sensors?.length ?? 0 },
-    { id: "settings", icon: Settings2, label: "Agent Defaults & VAT" },
+    { id: "pipes", icon: CircleDot, label: tr("Pipes", "पाइप"), spec: "MS/GI", count: catalog.pipes.length },
+    { id: "polymers", icon: Layers, label: tr("Polymer", "पोलिमर"), spec: "GSM/Micron", count: catalog.polymers.length },
+    { id: "meshes", icon: Grid2X2, label: tr("Jali / Mesh", "जाली / नेट"), count: catalog.meshes.length },
+    { id: "accessories", icon: Package, label: tr("Accessories", "एक्सेसरीज"), count: catalog.accessories.length },
+    { id: "drips", icon: Droplets, label: tr("Drip Irrigation", "थोपा सिँचाइ"), count: catalog.drips.length },
+    { id: "sensors", icon: Radio, label: tr("Sensors", "सेन्सर"), count: catalog.sensors?.length ?? 0 },
+    { id: "settings", icon: Settings2, label: tr("Agent Defaults & VAT", "डिफल्ट दर र भ्याट") },
   ];
 
   const filteredPipes =
@@ -337,10 +340,13 @@ export function MasterDataManager({
     <main className="workspace-page rates-page">
       <div className="workspace-toolbar">
         <div>
-          <h1>Admin Rates</h1>
+          <h1>{tr("Admin Rates", "दररेट व्यवस्थापन")}</h1>
           {!databaseConnected && (
             <p className="workspace-note">
-              Rates and VAT defaults are saved in this browser for Estimation Agent and Full BOQ.
+              {tr(
+                "Rates and VAT defaults are saved in this browser for Estimation Agent and Full BOQ.",
+                "दररेट र भ्याट डिफल्टहरू यही ब्राउजरमा सुरक्षित हुन्छन् र इस्टिमेसन तथा पूर्ण BOQ मा लागू हुन्छन्।"
+              )}
             </p>
           )}
         </div>
@@ -352,7 +358,7 @@ export function MasterDataManager({
               className="ae-button"
             >
               <RotateCcw className="h-4 w-4" />
-              Reset Defaults
+              {tr("Reset Defaults", "डिफल्ट रिसेट")}
             </button>
           )}
           {activeTab !== "settings" && (
@@ -362,7 +368,7 @@ export function MasterDataManager({
               className="ae-button ae-primary"
             >
               <Plus className="h-4 w-4" />
-              Add Item
+              {tr("Add Item", "नयाँ सामग्री थप्नुहोस्")}
             </button>
           )}
         </div>
@@ -382,8 +388,8 @@ export function MasterDataManager({
         </div>
       )}
 
-      <nav className="ae-index workspace-index" aria-label="Material catalogue">
-        <h2>Material Catalogue</h2>
+      <nav className="ae-index workspace-index" aria-label={tr("Material catalogue", "सामग्री सूची")}>
+        <h2>{tr("Material Catalogue", "सामग्री सूची")}</h2>
         {tabs.map(({ id, icon: Icon, label, spec, count }) => (
           <button
             key={id}
@@ -402,7 +408,7 @@ export function MasterDataManager({
       {activeTab === "pipes" && (
         <div className="workspace-panel">
           <div className="workspace-filters">
-            <div className="ae-modes" role="group" aria-label="Pipe material">
+            <div className="ae-modes" role="group" aria-label={tr("Pipe material", "पाइप प्रकार")}>
               {(["ALL", "GI Pipe", "MS Pipe"] as const).map((f) => (
                 <button
                   key={f}
@@ -410,26 +416,29 @@ export function MasterDataManager({
                   onClick={() => setPipeFilter(f)}
                   aria-pressed={pipeFilter === f}
                 >
-                  {f === "ALL" ? "All Pipes" : f}
+                  {f === "ALL" ? tr("All Pipes", "सबै पाइप") : translateCatalogItemName(f, lang)}
                 </button>
               ))}
             </div>
             <p className="text-xs text-[#68766a]">
-              Standard length 6.0m · Supports per-piece, per-meter, or per-kg pricing
+              {tr(
+                "Standard length 6.0m · Supports per-piece, per-meter, or per-kg pricing",
+                "मानक लम्बाइ ६.० मि. · प्रति थान, मिटर वा के.जी. दर समर्थन"
+              )}
             </p>
           </div>
           <div className="overflow-x-auto">
             <table className="workspace-table">
               <thead>
                 <tr>
-                  <th scope="col">Material</th>
-                  <th scope="col">Pipe Specification</th>
-                  <th scope="col">Role</th>
-                  <th scope="col" className="text-right">OD × Wall (mm)</th>
-                  <th scope="col" className="text-right">Length</th>
-                  <th scope="col" className="text-right">Weight/m</th>
-                  <th scope="col" className="text-right">Rate (NPR)</th>
-                  <th scope="col" className="text-right">Actions</th>
+                  <th scope="col">{tr("Material", "प्रकार")}</th>
+                  <th scope="col">{tr("Pipe Specification", "पाइप विवरण")}</th>
+                  <th scope="col">{tr("Role", "उपयोग")}</th>
+                  <th scope="col" className="text-right">{tr("OD × Wall (mm)", "OD × मोटाइ (मि.मि.)")}</th>
+                  <th scope="col" className="text-right">{tr("Length", "लम्बाइ")}</th>
+                  <th scope="col" className="text-right">{tr("Weight/m", "तौल/मि.")}</th>
+                  <th scope="col" className="text-right">{tr("Rate (NPR)", "दर (रू.)")}</th>
+                  <th scope="col" className="text-right">{tr("Actions", "कार्य")}</th>
                 </tr>
               </thead>
               <tbody>

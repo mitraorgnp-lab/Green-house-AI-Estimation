@@ -22,7 +22,20 @@ import {
   loadLocalCatalog,
   loadLocalOrders,
 } from "@/lib/local-store";
-import { formatNPR, sqmToRopaniAanaString } from "@/lib/nepal-format";
+import {
+  formatDateLocalized,
+  formatNPRLocalized,
+  sqmToRopaniAanaLocalized,
+  toDevanagariDigits,
+} from "@/lib/nepal-format";
+import {
+  translateDistrictName,
+  translateFieldType,
+  translateOrderStatus,
+  translatePipeMaterial,
+  translateRoofShape,
+} from "@/lib/nepal-i18n";
+import { useLanguage } from "./LanguageProvider";
 
 export interface DashboardOrderRow {
   id: string;
@@ -63,6 +76,7 @@ export function OrdersDashboard({
   initialOrders,
   databaseAvailable,
 }: OrdersDashboardProps) {
+  const { lang, isNe, tr } = useLanguage();
   const [orders, setOrders] = useState<DashboardOrderRow[]>(initialOrders);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<
@@ -139,7 +153,9 @@ export function OrdersDashboard({
   const handleDelete = async (order: DashboardOrderRow) => {
     if (
       !confirm(
-        `Delete quotation ${order.quoteNumber} for "${order.clientName}"? This cannot be undone.`
+        isNe
+          ? `ग्राहक "${order.clientName}" को कोटेशन ${order.quoteNumber} हटाउने हो? यो फिर्ता गर्न मिल्दैन।`
+          : `Delete quotation ${order.quoteNumber} for "${order.clientName}"? This cannot be undone.`
       )
     ) {
       return;
@@ -163,44 +179,48 @@ export function OrdersDashboard({
   return (
     <main className="workspace-page orders-page">
       <div className="workspace-toolbar">
-        <h1>Greenhouse Quotations</h1>
+        <h1>{tr("Greenhouse Quotations", "ग्रीनहाउस कोटेशनहरू")}</h1>
         <div className="workspace-actions">
           <Link href="/agent-estimation" className="ae-button">
-            <Calculator size={16} aria-hidden /> Agent Estimation
+            <Calculator size={16} aria-hidden /> {tr("Agent Estimation", "एजेन्ट इस्टिमेसन")}
           </Link>
           <Link href="/master-data" className="ae-button">
-            <Database size={16} aria-hidden /> Material Rates
+            <Database size={16} aria-hidden /> {tr("Material Rates", "सामग्री दररेट")}
           </Link>
           <Link href="/orders/new" className="ae-button ae-primary">
-            <Plus size={17} aria-hidden /> New Quotation
+            <Plus size={17} aria-hidden /> {tr("New Quotation", "नयाँ कोटेशन")}
           </Link>
         </div>
       </div>
 
       <dl className="orders-metrics">
         <div className="ae-section">
-          <dt><ClipboardList size={17} aria-hidden /> Total Quotations</dt>
-          <dd>{stats.totalCount}</dd>
-          <dd>Pipeline {formatNPR(stats.totalValue, { decimals: 0 })}</dd>
+          <dt><ClipboardList size={17} aria-hidden /> {tr("Total Quotations", "कुल कोटेशन")}</dt>
+          <dd>{isNe ? toDevanagariDigits(stats.totalCount) : stats.totalCount}</dd>
+          <dd>{tr("Pipeline", "जम्मा रकम")} {formatNPRLocalized(stats.totalValue, lang, { decimals: 0 })}</dd>
         </div>
         <div className="ae-section">
-          <dt><BadgeCheck size={17} aria-hidden /> Approved Value</dt>
-          <dd>{formatNPR(stats.approvedValue, { decimals: 0 })}</dd>
-          <dd>{stats.approvedCount} approved order{stats.approvedCount === 1 ? "" : "s"}</dd>
+          <dt><BadgeCheck size={17} aria-hidden /> {tr("Approved Value", "स्वीकृत रकम")}</dt>
+          <dd>{formatNPRLocalized(stats.approvedValue, lang, { decimals: 0 })}</dd>
+          <dd>
+            {isNe
+              ? `${toDevanagariDigits(stats.approvedCount)} स्वीकृत अर्डर`
+              : `${stats.approvedCount} approved order${stats.approvedCount === 1 ? "" : "s"}`}
+          </dd>
         </div>
         <div className="ae-section">
-          <dt><Scan size={17} aria-hidden /> Covered Area</dt>
-          <dd>{stats.totalArea.toLocaleString()} m²</dd>
-          <dd>{sqmToRopaniAanaString(stats.totalArea)}</dd>
+          <dt><Scan size={17} aria-hidden /> {tr("Covered Area", "कुल क्षेत्रफल")}</dt>
+          <dd>{isNe ? `${toDevanagariDigits(stats.totalArea.toLocaleString())} व.मि.` : `${stats.totalArea.toLocaleString()} m²`}</dd>
+          <dd>{sqmToRopaniAanaLocalized(stats.totalArea, lang)}</dd>
         </div>
         <div className="ae-section">
-          <dt><TrendingUp size={17} aria-hidden /> Average Rate</dt>
-          <dd>{formatNPR(stats.avgPerSqm, { decimals: 0 })}<small>/m²</small></dd>
-          <dd>Weighted turnkey average</dd>
+          <dt><TrendingUp size={17} aria-hidden /> {tr("Average Rate", "औसत दर")}</dt>
+          <dd>{formatNPRLocalized(stats.avgPerSqm, lang, { decimals: 0 })}<small>/{tr("m²", "व.मि.")}</small></dd>
+          <dd>{tr("Weighted turnkey average", "औसत प्रति वर्ग मिटर लागत")}</dd>
         </div>
       </dl>
 
-      <section className="workspace-panel" aria-label="Quotations">
+      <section className="workspace-panel" aria-label={tr("Quotations", "कोटेशन सूची")}>
         <div className="workspace-filters">
           <label className="orders-search">
             <Search size={17} aria-hidden />
@@ -208,13 +228,13 @@ export function OrdersDashboard({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search client, PAN, quotation or district"
-              aria-label="Search quotations"
+              placeholder={tr("Search client, PAN, quotation or district", "ग्राहक, प्यान, कोटेशन वा जिल्ला खोज्नुहोस्")}
+              aria-label={tr("Search quotations", "कोटेशन खोज्नुहोस्")}
               className="ae-field"
             />
           </label>
 
-          <div className="ae-modes" role="group" aria-label="Quotation status">
+          <div className="ae-modes" role="group" aria-label={tr("Quotation status", "कोटेशन अवस्था")}>
             {(["All", "Draft", "Quoted", "Approved"] as const).map((st) => (
               <button
                 key={st}
@@ -222,7 +242,7 @@ export function OrdersDashboard({
                 onClick={() => setStatusFilter(st)}
                 aria-pressed={statusFilter === st}
               >
-                {st}
+                {translateOrderStatus(st, lang)}
               </button>
             ))}
           </div>
@@ -234,19 +254,25 @@ export function OrdersDashboard({
               <Sprout className="h-6 w-6" />
             </span>
             <h3 className="mt-5 text-lg font-extrabold text-[#153d2b]">
-              No quotations found
+              {tr("No quotations found", "कुनै कोटेशन फेला परेन")}
             </h3>
             <p className="mt-2 max-w-sm text-sm leading-6 text-[#68766a]">
               {orders.length === 0
-                ? "Create your first greenhouse quotation to calculate pipes, cladding, drip lines, and printable NPR bills."
-                : "Try clearing your search or choosing another status filter."}
+                ? tr(
+                    "Create your first greenhouse quotation to calculate pipes, cladding, drip lines, and printable NPR bills.",
+                    "पाइप, पोलिमर, थोपा सिँचाइ र प्रिन्ट हुने नेपाली बिल तयार पार्न पहिलो कोटेशन बनाउनुहोस्।"
+                  )
+                : tr(
+                    "Try clearing your search or choosing another status filter.",
+                    "खोज खाली गर्नुहोस् वा अर्को अवस्था फिल्टर छान्नुहोस्।"
+                  )}
             </p>
             <Link
               href="/orders/new"
               className="ae-button ae-primary mt-6"
             >
               <Plus className="h-4 w-4" />
-              New Quotation
+              {tr("New Quotation", "नयाँ कोटेशन")}
             </Link>
           </div>
         ) : (
@@ -254,19 +280,19 @@ export function OrdersDashboard({
             <table className="workspace-table">
               <thead>
                 <tr>
-                  <th scope="col">Quotation</th>
-                  <th scope="col">Client</th>
-                  <th scope="col">Location</th>
-                  <th scope="col">Specification</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" className="text-right">Estimate (NPR)</th>
-                  <th scope="col" className="text-right">Actions</th>
+                  <th scope="col">{tr("Quotation", "कोटेशन")}</th>
+                  <th scope="col">{tr("Client", "ग्राहक")}</th>
+                  <th scope="col">{tr("Location", "स्थान")}</th>
+                  <th scope="col">{tr("Specification", "विवरण")}</th>
+                  <th scope="col">{tr("Status", "अवस्था")}</th>
+                  <th scope="col" className="text-right">{tr("Estimate (NPR)", "अनुमान (रू.)")}</th>
+                  <th scope="col" className="text-right">{tr("Actions", "कार्य")}</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredOrders.map((o) => (
                   <tr key={o.id}>
-                    <td data-label="Quotation" className="whitespace-nowrap">
+                    <td data-label={tr("Quotation", "कोटेशन")} className="whitespace-nowrap">
                       <Link
                         href={`/orders/${o.id}`}
                         className="font-mono text-xs font-bold text-[#153d2b] hover:text-[#287a50] hover:underline"
@@ -274,15 +300,11 @@ export function OrdersDashboard({
                         {o.quoteNumber}
                       </Link>
                       <div className="mt-1 text-xs text-[#617166]">
-                        {new Date(o.orderDate).toLocaleDateString("en-NP", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
+                        {formatDateLocalized(o.orderDate, lang)}
                       </div>
                     </td>
 
-                    <td data-label="Client">
+                    <td data-label={tr("Client", "ग्राहक")}>
                       <Link
                         href={`/orders/${o.id}`}
                         className="font-semibold text-[#153d2b] hover:text-[#287a50]"
@@ -291,66 +313,66 @@ export function OrdersDashboard({
                       </Link>
                       <div className="mt-1 text-xs text-[#617166]">
                         {o.clientPhone}
-                        {o.clientPanNo ? ` · PAN ${o.clientPanNo}` : ""}
+                        {o.clientPanNo ? ` · ${tr("PAN", "प्यान")} ${o.clientPanNo}` : ""}
                       </div>
                     </td>
 
-                    <td data-label="Location">
+                    <td data-label={tr("Location", "स्थान")}>
                       <div className="font-medium text-[#20352a]">
-                        {o.clientDistrict}
+                        {translateDistrictName(o.clientDistrict, lang)}
                       </div>
                       <div className="mt-0.5 text-xs text-[#617166]">
-                        {o.fieldType}
+                        {translateFieldType(o.fieldType, lang)}
                       </div>
                     </td>
 
-                    <td data-label="Specification">
+                    <td data-label={tr("Specification", "विवरण")}>
                       <div className="font-semibold text-[#153d2b] tabular-nums">
-                        {o.lengthM}m × {o.widthM}m{" "}
+                        {isNe ? `${toDevanagariDigits(o.lengthM)} मि. × ${toDevanagariDigits(o.widthM)} मि.` : `${o.lengthM}m × ${o.widthM}m`}{" "}
                         <span className="font-normal text-[#617263]">
-                          ({o.areaSqm} m²)
+                          ({isNe ? `${toDevanagariDigits(o.areaSqm)} व.मि.` : `${o.areaSqm} m²`})
                         </span>
                       </div>
                       <div className="mt-0.5 text-xs text-[#617166]">
-                        {o.roofShape === "V" ? "V-Shape" : "Curved Arch"} ·{" "}
-                        {o.pipeMaterialType} · ≤ {o.columnSpacingM}m
-                        {o.includeDrip ? " · Drip" : ""}
+                        {translateRoofShape(o.roofShape, lang)} ·{" "}
+                        {translatePipeMaterial(o.pipeMaterialType, lang)} · ≤ {isNe ? `${toDevanagariDigits(o.columnSpacingM)} मि.` : `${o.columnSpacingM}m`}
+                        {o.includeDrip ? tr(" · Drip", " · थोपा सिँचाइ") : ""}
                       </div>
                     </td>
 
-                    <td data-label="Status" className="whitespace-nowrap">
+                    <td data-label={tr("Status", "अवस्था")} className="whitespace-nowrap">
                       <span
                         className={`inline-flex rounded-full border px-3 py-1 text-xs font-bold ${
                           STATUS_STYLE[o.status] ?? STATUS_STYLE.Draft
                         }`}
                       >
-                        {o.status}
+                        {translateOrderStatus(o.status, lang)}
                       </span>
                     </td>
 
-                    <td data-label="Estimate (NPR)" className="text-right whitespace-nowrap">
+                    <td data-label={tr("Estimate (NPR)", "अनुमान (रू.)")} className="text-right whitespace-nowrap">
                       <div className="font-semibold text-[#153d2b] tabular-nums">
-                        {formatNPR(o.grandTotalNPR, { decimals: 0 })}
+                        {formatNPRLocalized(o.grandTotalNPR, lang, { decimals: 0 })}
                       </div>
                       <div className="mt-0.5 text-xs text-[#617166] tabular-nums">
-                        {formatNPR(o.costPerSqmNPR, { decimals: 0 })}/m² ·{" "}
-                        {o.vatEnabled ? "VAT incl." : "Excl. VAT"}
+                        {formatNPRLocalized(o.costPerSqmNPR, lang, { decimals: 0 })}/{tr("m²", "व.मि.")} ·{" "}
+                        {o.vatEnabled ? tr("VAT incl.", "भ्याट सहित") : tr("Excl. VAT", "भ्याट बाहेक")}
                       </div>
                     </td>
 
-                    <td data-label="Actions" className="text-right whitespace-nowrap">
+                    <td data-label={tr("Actions", "कार्य")} className="text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <Link
                           href={`/orders/${o.id}`}
                           className="ae-button orders-open"
                         >
-                          Open
+                          {tr("Open", "खोल्नुहोस्")}
                           <ArrowRight className="h-3 w-3" />
                         </Link>
                         <Link
                           href={`/orders/${o.id}/edit`}
                           className="workspace-icon"
-                          title="Edit specifications"
+                          title={tr("Edit specifications", "विवरण सम्पादन")}
                         >
                           <Edit3 className="h-4 w-4" />
                         </Link>
@@ -359,7 +381,7 @@ export function OrdersDashboard({
                           disabled={deletingId === o.id}
                           onClick={() => handleDelete(o)}
                           className="rounded-full p-2 text-[#617166] transition hover:bg-[#fdf2f0] hover:text-[#991b1b] disabled:opacity-40"
-                          title="Delete quotation"
+                          title={tr("Delete quotation", "कोटेशन हटाउनुहोस्")}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -375,7 +397,10 @@ export function OrdersDashboard({
       {!databaseAvailable && (
         <p className="workspace-note" role="status">
           <HardDrive size={16} aria-hidden />
-          Sample quotations and new BOQs are saved in this browser. Open a quotation to edit, export or print it.
+          {tr(
+            "Sample quotations and new BOQs are saved in this browser. Open a quotation to edit, export or print it.",
+            "नमुना र नयाँ कोटेशनहरू यही ब्राउजरमा सुरक्षित छन्। सम्पादन, डाउनलोड वा प्रिन्ट गर्न कोटेशन खोल्नुहोस्।"
+          )}
         </p>
       )}
     </main>

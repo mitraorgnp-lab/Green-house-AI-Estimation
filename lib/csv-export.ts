@@ -1,5 +1,6 @@
 import type { AgentEstimationResult } from "./agent-calculator";
 import type { EngineeringEstimatePackage } from "./engineering-estimate";
+import type { AppLang } from "./nepal-i18n";
 import type { EstimateSummary, StandardBoqItem, StructureBoqItem } from "./types";
 
 function escapeCsvCell(value: string | number | null | undefined): string {
@@ -25,35 +26,39 @@ export function buildOrderBoqCsv(params: {
   coveringBoq: StandardBoqItem[];
   dripBoq: StandardBoqItem[];
   summary: EstimateSummary;
+  lang?: AppLang;
 }): string {
+  const isNe = params.lang === "ne";
   const rows: Array<Array<string | number>> = [];
 
   rows.push([params.companyName]);
-  rows.push(["GREENHOUSE DETAILED ESTIMATE & BILL OF QUANTITIES (BOQ)"]);
-  rows.push(["Quotation No.", params.quoteNumber, "Client Name", params.clientName]);
   rows.push([
-    "Client PAN No.",
-    params.clientPanNo || "N/A",
-    "Site Location",
+    isNe
+      ? "ग्रीनहाउस विस्तृत लागत अनुमान तथा BOQ"
+      : "GREENHOUSE DETAILED ESTIMATE & BILL OF QUANTITIES (BOQ)",
+  ]);
+  rows.push([
+    isNe ? "कोटेशन नं." : "Quotation No.",
+    params.quoteNumber,
+    isNe ? "ग्राहकको नाम" : "Client Name",
+    params.clientName,
+  ]);
+  rows.push([
+    isNe ? "ग्राहक प्यान नं." : "Client PAN No.",
+    params.clientPanNo || (isNe ? "उपलब्ध छैन" : "N/A"),
+    isNe ? "साइट ठेगाना" : "Site Location",
     `${params.clientAddress}, ${params.clientDistrict}`,
   ]);
-  rows.push(["Greenhouse Specs", params.dimensionsLabel]);
+  rows.push([isNe ? "ग्रीनहाउस विवरण" : "Greenhouse Specs", params.dimensionsLabel]);
   rows.push([]);
 
   // Section 1: Structure BOQ
-  rows.push(["SECTION 1: STRUCTURE BOQ"]);
-  rows.push([
-    "S.N.",
-    "Item",
-    "Pipe Specification",
-    "Qty (m)",
-    "6m Pipes (pcs)",
-    "Est. Weight (kg)",
-    "Unit",
-    "Rate (NPR)",
-    "Amount (NPR)",
-    "Status",
-  ]);
+  rows.push([isNe ? "खण्ड १: स्टिल पाइप संरचना (BOQ)" : "SECTION 1: STRUCTURE BOQ"]);
+  rows.push(
+    isNe
+      ? ["सि.नं.", "विवरण", "पाइप साइज", "परिमाण (मि.)", "६ मि. पाइप (थान)", "अनुमानित तौल (के.जी.)", "इकाइ", "दर (रू.)", "रकम (रू.)", "अवस्था"]
+      : ["S.N.", "Item", "Pipe Specification", "Qty (m)", "6m Pipes (pcs)", "Est. Weight (kg)", "Unit", "Rate (NPR)", "Amount (NPR)", "Status"]
+  );
   params.structureBoq.forEach((item, idx) => {
     rows.push([
       idx + 1,
@@ -83,17 +88,16 @@ export function buildOrderBoqCsv(params: {
   rows.push([]);
 
   // Section 2: Covering & Accessories BOQ
-  rows.push(["SECTION 2: COVERING & ACCESSORIES BOQ"]);
   rows.push([
-    "S.N.",
-    "Item",
-    "Specification",
-    "Qty",
-    "Unit",
-    "Rate (NPR)",
-    "Amount (NPR)",
-    "Status",
+    isNe
+      ? "खण्ड २: पोलिमर, जाली, एक्सेसरीज र मसला जग"
+      : "SECTION 2: COVERING & ACCESSORIES BOQ",
   ]);
+  rows.push(
+    isNe
+      ? ["सि.नं.", "विवरण", "स्पेसिफिकेसन", "परिमाण", "इकाइ", "दर (रू.)", "रकम (रू.)", "अवस्था"]
+      : ["S.N.", "Item", "Specification", "Qty", "Unit", "Rate (NPR)", "Amount (NPR)", "Status"]
+  );
   params.coveringBoq.forEach((item, idx) => {
     rows.push([
       idx + 1,
@@ -120,17 +124,14 @@ export function buildOrderBoqCsv(params: {
 
   // Section 3: Drip Irrigation BOQ
   if (params.dripBoq.length > 0) {
-    rows.push(["SECTION 3: DRIP IRRIGATION BOQ"]);
     rows.push([
-      "S.N.",
-      "Item",
-      "Specification",
-      "Qty",
-      "Unit",
-      "Rate (NPR)",
-      "Amount (NPR)",
-      "Status",
+      isNe ? "खण्ड ३: थोपा सिँचाइ (ड्रिप) BOQ" : "SECTION 3: DRIP IRRIGATION BOQ",
     ]);
+    rows.push(
+      isNe
+        ? ["सि.नं.", "विवरण", "स्पेसिफिकेसन", "परिमाण", "इकाइ", "दर (रू.)", "रकम (रू.)", "अवस्था"]
+        : ["S.N.", "Item", "Specification", "Qty", "Unit", "Rate (NPR)", "Amount (NPR)", "Status"]
+    );
     params.dripBoq.forEach((item, idx) => {
       rows.push([
         idx + 1,
@@ -175,8 +176,8 @@ export function buildOrderBoqCsv(params: {
     params.summary.vatEnabled ? "Applicable Nepal VAT" : "Exempt / Excluded",
     params.summary.vatAmountNPR,
   ]);
-  rows.push(["GRAND TOTAL (NPR)", params.summary.amountInWords, params.summary.grandTotalNPR]);
-  rows.push(["Cost per sq.m (NPR)", "", params.summary.costPerSqmNPR]);
+  rows.push([isNe ? "कुल जम्मा (रू.)" : "GRAND TOTAL (NPR)", params.summary.amountInWords, params.summary.grandTotalNPR]);
+  rows.push([isNe ? "प्रति व.मि. लागत (रू.)" : "Cost per sq.m (NPR)", "", params.summary.costPerSqmNPR]);
 
   // Prepend UTF-8 BOM so Nepali Devanagari characters (जाली) open cleanly in Excel
   const csvBody = rows
@@ -187,34 +188,55 @@ export function buildOrderBoqCsv(params: {
 
 export function buildEngineeringBoqCsv(
   pkg: EngineeringEstimatePackage,
-  result: AgentEstimationResult
+  result: AgentEstimationResult,
+  lang: AppLang = "en"
 ): string {
+  const isNe = lang === "ne";
   const rows: Array<Array<string | number>> = [];
 
   rows.push([pkg.contractorName]);
-  rows.push(["GREENHOUSE ENGINEERING ESTIMATE — MEASUREMENT BOOK & BOQ"]);
-  rows.push(["Document No.", pkg.docNumber, "MB Ref.", pkg.mbNumber]);
-  rows.push(["Revision", pkg.revision, "Date", pkg.preparationDate]);
-  rows.push(["Project Name", pkg.projectName, "Location", pkg.projectLocation]);
-  rows.push(["Client", pkg.clientName, "Phone", pkg.clientPhone]);
+  rows.push([
+    isNe
+      ? "ग्रीनहाउस इन्जिनियरिङ अनुमान — नाप पुस्तिका (MB) र विस्तृत BOQ"
+      : "GREENHOUSE ENGINEERING ESTIMATE — MEASUREMENT BOOK & BOQ",
+  ]);
+  rows.push([
+    isNe ? "कागजात नं." : "Document No.",
+    pkg.docNumber,
+    isNe ? "MB नं." : "MB Ref.",
+    pkg.mbNumber,
+  ]);
+  rows.push([
+    isNe ? "संस्करण" : "Revision",
+    pkg.revision,
+    isNe ? "मिति" : "Date",
+    pkg.preparationDate,
+  ]);
+  rows.push([
+    isNe ? "परियोजना" : "Project Name",
+    pkg.projectName,
+    isNe ? "ठेगाना" : "Location",
+    pkg.projectLocation,
+  ]);
+  rows.push([
+    isNe ? "ग्राहक" : "Client",
+    pkg.clientName,
+    isNe ? "फोन" : "Phone",
+    pkg.clientPhone,
+  ]);
   rows.push([]);
 
   // Measurement Book (MB)
-  rows.push(["SECTION 1: MEASUREMENT BOOK (MB) TAKEOFF"]);
   rows.push([
-    "S.N.",
-    "Item Code",
-    "Description",
-    "Location",
-    "Nos",
-    "Length (m)",
-    "Breadth (m)",
-    "Height/Depth (m)",
-    "Quantity",
-    "Unit",
-    "Formula",
-    "Remarks",
+    isNe
+      ? "खण्ड १: नाप पुस्तिका (MB) परिमाण विवरण"
+      : "SECTION 1: MEASUREMENT BOOK (MB) TAKEOFF",
   ]);
+  rows.push(
+    isNe
+      ? ["सि.नं.", "कोड", "विवरण", "स्थान", "संख्या", "लम्बाइ (मि.)", "चौडाइ (मि.)", "उचाइ/गहिराइ (मि.)", "परिमाण", "इकाइ", "सूत्र", "कैफियत"]
+      : ["S.N.", "Item Code", "Description", "Location", "Nos", "Length (m)", "Breadth (m)", "Height/Depth (m)", "Quantity", "Unit", "Formula", "Remarks"]
+  );
   for (const row of pkg.mbRows) {
     rows.push([
       row.sn,
@@ -234,19 +256,16 @@ export function buildEngineeringBoqCsv(
   rows.push([]);
 
   // Detailed BOQ
-  rows.push(["SECTION 2: DETAILED ENGINEERING ESTIMATE (BOQ)"]);
   rows.push([
-    "S.N.",
-    "Part",
-    "Item Code",
-    "Description",
-    "MB Ref.",
-    "Qty",
-    "Unit",
-    "Rate (NPR)",
-    "Amount (NPR)",
-    "Basis",
+    isNe
+      ? "खण्ड २: विस्तृत इन्जिनियरिङ लागत अनुमान (BOQ)"
+      : "SECTION 2: DETAILED ENGINEERING ESTIMATE (BOQ)",
   ]);
+  rows.push(
+    isNe
+      ? ["सि.नं.", "भाग", "कोड", "विवरण", "MB सन्दर्भ", "परिमाण", "इकाइ", "दर (रू.)", "रकम (रू.)", "आधार"]
+      : ["S.N.", "Part", "Item Code", "Description", "MB Ref.", "Qty", "Unit", "Rate (NPR)", "Amount (NPR)", "Basis"]
+  );
   for (const row of pkg.estimateRows) {
     rows.push([
       row.sn,
@@ -276,9 +295,9 @@ export function buildEngineeringBoqCsv(
     `VAT (${result.vatEnabled ? result.vatRatePercent : 0}%)`,
     result.vatAmountNPR,
   ]);
-  rows.push(["GRAND TOTAL (NPR)", result.grandTotalNPR]);
-  rows.push(["Amount in Words", result.amountInWords]);
-  rows.push(["Cost per sq.m (NPR)", result.costPerSqmNPR]);
+  rows.push([isNe ? "कुल जम्मा (रू.)" : "GRAND TOTAL (NPR)", result.grandTotalNPR]);
+  rows.push([isNe ? "अक्षरेपी" : "Amount in Words", result.amountInWords]);
+  rows.push([isNe ? "प्रति व.मि. लागत (रू.)" : "Cost per sq.m (NPR)", result.costPerSqmNPR]);
 
   const csvBody = rows
     .map((r) => r.map(escapeCsvCell).join(","))

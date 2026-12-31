@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./workspace.css";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import { Navbar } from "@/components/Navbar";
 import { PwaManager } from "@/components/PwaManager";
 
@@ -40,9 +41,11 @@ export default function RootLayout({
   return (
     <html lang="ne">
       <body className="min-h-screen bg-[#f6f4ec] font-sans text-[#20352a] antialiased">
-        <Navbar />
-        {children}
-        <PwaManager />
+        <LanguageProvider>
+          <Navbar />
+          {children}
+          <PwaManager />
+        </LanguageProvider>
       </body>
     </html>
   );

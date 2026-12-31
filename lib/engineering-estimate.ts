@@ -1,4 +1,17 @@
 import type { AgentEstimationResult } from "./agent-calculator";
+import { formatDateLocalized, toDevanagariDigits } from "./nepal-format";
+import {
+  translateCatalogItemName,
+  translateCompanyAddress,
+  translateCompanyName,
+  translateMeshCategory,
+  translatePipeMaterial,
+  translatePolymerCategory,
+  translateRoofShape,
+  translateSpecLabel,
+  translateUnit,
+  type AppLang,
+} from "./nepal-i18n";
 import type { CompanySettingsDTO, PipeMaterialType } from "./types";
 
 export interface MeasurementBookRow {
@@ -26,7 +39,7 @@ export interface DetailedEstimateRow {
   unit: string;
   rateNPR: number;
   amountNPR: number;
-  basis: "Calculated" | "User-Provided" | "Assumed Prelim.";
+  basis: string;
 }
 
 export interface EngineeringEstimatePackage {
@@ -71,6 +84,7 @@ export function buildEngineeringEstimatePackage(params: {
   lumpsumNote: string;
   settings: CompanySettingsDTO;
   result: AgentEstimationResult;
+  lang?: AppLang;
 }): EngineeringEstimatePackage {
   const {
     customerName,
@@ -89,13 +103,11 @@ export function buildEngineeringEstimatePackage(params: {
     settings,
     result,
   } = params;
+  const lang: AppLang = params.lang === "ne" ? "ne" : "en";
+  const isNe = lang === "ne";
 
   const year = new Date().getFullYear();
-  const dateStr = new Date().toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  const dateStr = formatDateLocalized(new Date(), lang);
 
   const roofLabel =
     result.topShape === "InverseV"
@@ -559,18 +571,118 @@ export function buildEngineeringEstimatePackage(params: {
   return {
     docNumber: `AAG-EST-${year}-${docCodeSuffix}-${docInstanceId}`,
     mbNumber: `AAG-MB-${year}-${docCodeSuffix}-${docInstanceId}`,
-    revision: "Rev. 00 (Preliminary)",
+    revision: isNe ? "संस्करण ०० (प्रारम्भिक)" : "Rev. 00 (Preliminary)",
     preparationDate: dateStr,
-    projectName: `Proposed Construction of ${lengthM}m × ${widthM}m (${result.areaSqm} m²) ${roofLabel} Agricultural Greenhouse`,
-    projectLocation: `${location}, Nepal`,
-    clientName: customerName.trim() || "[To be filled — Client / Employer Name]",
-    clientPhone: customerPhone.trim() || "[To be filled]",
-    contractorName: settings.companyName,
-    contractorAddress: settings.companyAddress,
+    projectName: isNe
+      ? `${toDevanagariDigits(lengthM)} मि. × ${toDevanagariDigits(widthM)} मि. (${toDevanagariDigits(result.areaSqm)} व.मि.) ${translateRoofShape(result.topShape, lang)} कृषि ग्रीनहाउस निर्माण प्रस्ताव`
+      : `Proposed Construction of ${lengthM}m × ${widthM}m (${result.areaSqm} m²) ${roofLabel} Agricultural Greenhouse`,
+    projectLocation: isNe ? `${location}, नेपाल` : `${location}, Nepal`,
+    clientName:
+      customerName.trim() ||
+      (isNe
+        ? "[ग्राहक / फार्मको नाम भर्नुहोस्]"
+        : "[To be filled — Client / Employer Name]"),
+    clientPhone:
+      customerPhone.trim() || (isNe ? "[भर्नुहोस्]" : "[To be filled]"),
+    contractorName: translateCompanyName(settings.companyName, lang),
+    contractorAddress: translateCompanyAddress(settings.companyAddress, lang),
     contractorPhone: settings.companyPhone,
     contractorEmail: settings.companyEmail,
-    mbRows,
-    estimateRows,
+    mbRows: isNe
+      ? mbRows.map((row) => {
+          const descMap: Record<string, string> = {
+            "EW-01": "पिलर जगको लागि सामान्य/मध्यम माटोमा खाल्डो खन्ने र सफाइ गर्ने काम",
+            "CC-01":
+              t.pierShape === "circular"
+                ? "गोलाकार पिलर जगमा M15 (१:२:४) सिमेन्ट मसला ढलान (NCPVS २०८१ Annex 3)"
+                : "पिलर जगमा M15 (१:२:४) सिमेन्ट मसला ढलान (२० मि.मि. गिट्टी सहित)",
+            "ST-01": `मुख्य ठाडा पिलर — ${translatePipeMaterial(pipeMaterialType, lang)} (${toDevanagariDigits(t.columnPipeOdMm)} मि.मि. OD), ${toDevanagariDigits(t.pitDepthM.toFixed(2))} मि. जगभित्र सहित`,
+            "ST-02": `${translateRoofShape(result.topShape, lang)} छानोको हुप/र्‍याफ्टर, टाइ बिम र किङ पोस्ट — ${translatePipeMaterial(pipeMaterialType, lang)} (${toDevanagariDigits(t.trussPipeOdMm)} मि.मि. OD)`,
+            "ST-03": `लामो पर्लिन (डाँडा, गटर र बीचका पाइप) — ${translatePipeMaterial(pipeMaterialType, lang)} (${toDevanagariDigits(t.purlinPipeOdMm)} मि.मि. OD)`,
+            "ST-04": `ग्याबल गर्ट, छड्के हावा ब्रेसिङ, ढोका फ्रेम, ${toDevanagariDigits(t.pipeWastagePct)}% खेर र ६ मि. पाइप राउन्डिङ (${toDevanagariDigits(result.totalPipes6mPcs)} थान)`,
+            "CV-01": `छानोमा ${translateCatalogItemName(result.polymerName, lang)} (${translatePolymerCategory(result.polymerCategory, lang)} · ${translateSpecLabel(result.polymerSpecLabel, lang)}) लगाउने काम (+${toDevanagariDigits(t.effectivePolymerAllowancePct)}% मोड्ने/कस्ने)`,
+            "CV-02": result.hasJali
+              ? `साइडवाल र ग्याबलमा ${translateCatalogItemName(result.jaliName, lang)} (${translateMeshCategory(result.jaliCategory, lang)}) लगाउने काम`
+              : "साइडवाल जाली / किरा छेक्ने नेट (ग्राहकद्वारा हटाइएको)",
+            "CV-03": "माथिल्लो डाँडा भेन्टिलेसन (NCPVS २०८१ Annex 3) — जाली पट्टी, राइजर पोस्ट र फिल्म फ्ल्याप",
+            "IR-01": `उठाइएको माटो ड्याङ तयार गर्ने काम (${toDevanagariDigits(result.damGapCm)} से.मि. हिँड्ने बाटो सहित)`,
+            "IR-02": `१६ मि.मि. थोपा सिँचाइ पाइप (प्रति ड्याङ ${toDevanagariDigits(dripLinesPerDam)} लाइन), सब-मेन, फिल्टर र फिटिङ्स`,
+            "IR-03": "१ HP प्रेशर सिँचाइ मोटर पम्प र फिटिङ्स जडान",
+            "IR-04": "अटो-मिक्सर भेन्चुरी फर्टिगेसन सेट र भल्भ जडान",
+            "EL-01": `मौसम र माटो सेन्सर जडान (${result.sensorLines.map((s) => `${translateCatalogItemName(s.name, lang)} ×${toDevanagariDigits(s.qty)}`).join("; ")})`,
+          };
+          return {
+            ...row,
+            description: descMap[row.itemCode] ?? row.description,
+            unit: translateUnit(row.unit, lang),
+            location: row.location
+              .replace(/Grid /g, "ग्रिड ")
+              .replace(/All (\d+) column footings/g, "सबै $1 पिलर जग")
+              .replace(/Perimeter & span lines/g, "बाहिरी र स्पान लाइन")
+              .replace(/bays/g, "बे")
+              .replace(/Roof frames/g, "छानो फ्रेम")
+              .replace(/Full length/g, "पूरा लम्बाइ")
+              .replace(/Front\/rear gables & corner bays/g, "अगाडि/पछाडि ग्याबल र कुना बे")
+              .replace(/Full roof envelope/g, "पूरा छानो क्षेत्र")
+              .replace(/All sidewalls & front\/rear gables/g, "सबै साइडवाल र ग्याबल")
+              .replace(/Sidewalls/g, "साइडवाल")
+              .replace(/Full ridge/g, "पूरा डाँडा")
+              .replace(/Interior floor/g, "भित्री भुइँ")
+              .replace(/parallel beds/g, "ड्याङ")
+              .replace(/All (\d+) raised dams/g, "सबै $1 ड्याङ")
+              .replace(/Headworks bay/g, "हेडवर्क्स कक्ष")
+              .replace(/Interior canopy & root zone/g, "भित्री बाली र जरा क्षेत्र"),
+            remarks: toDevanagariDigits(row.remarks)
+              .replace(/bags OPC cement/g, "बोरा सिमेन्ट")
+              .replace(/cylindrical pier/g, "गोलाकार जग")
+              .replace(/pier inside pit/g, "जग")
+              .replace(/approx\./g, "करिब"),
+          };
+        })
+      : mbRows,
+    estimateRows: isNe
+      ? estimateRows.map((row) => {
+          const basisNe =
+            row.basis === "Calculated"
+              ? "गणना गरिएको"
+              : row.basis === "User-Provided"
+                ? "ग्राहकले दिएको"
+                : "प्रारम्भिक अनुमान";
+          let desc = row.description;
+          if (row.itemCode === "CC-01") {
+            desc = `जग खाल्डो खन्ने (${toDevanagariDigits(excavationVolM3)} घ.मि.) र M15 (१:२:४) मसला ढलान (${toDevanagariDigits(result.m15FootingsCount)} जग, ${toDevanagariDigits(concreteVolM3)} घ.मि., करिब ${toDevanagariDigits(result.m15CementBags)} बोरा सिमेन्ट)`;
+          } else if (row.itemCode.startsWith("ST-")) {
+            const grp = t.pipeGroups.find((g) => g.code === row.itemCode);
+            desc = grp ? `${grp.label} — ${grp.note}` : desc;
+          } else if (row.itemCode === "CV-01") {
+            desc = `${translateCatalogItemName(result.polymerName, lang)} (${translatePolymerCategory(result.polymerCategory, lang)} · ${translateSpecLabel(result.polymerSpecLabel, lang)}) आपूर्ति र जडान (+${toDevanagariDigits(t.effectivePolymerAllowancePct)}% मोड्ने/कस्ने)`;
+          } else if (row.itemCode === "CV-02") {
+            desc = `${translateCatalogItemName(result.jaliName, lang)} (${translateMeshCategory(result.jaliCategory, lang)}) साइडवाल र ग्याबल जडान`;
+          } else if (row.itemCode === "IR-02") {
+            desc = `${toDevanagariDigits(result.numDams)} ड्याङको पूर्ण थोपा सिँचाइ सेट (प्रति ड्याङ ${toDevanagariDigits(dripLinesPerDam)} लाइन, ${toDevanagariDigits(result.dripLateralMeters)} मि. पाइप, सब-मेन, मेनलाइन र फिल्टर)`;
+          } else if (row.itemCode === "IR-03") {
+            desc = "१ HP प्रेशर सिँचाइ मोटर पम्प आपूर्ति र जडान";
+          } else if (row.itemCode === "IR-04") {
+            desc = "अटो-मिक्सर भेन्चुरी फर्टिगेसन सेट आपूर्ति र जडान";
+          } else if (row.itemCode.startsWith("EL-")) {
+            desc = `${translateCatalogItemName(desc.replace(/\s*\(.*\)$/, ""), lang)} (स्मार्ट सेन्सर)`;
+          } else if (row.itemCode === "MS-01") {
+            desc = `लमसम् साना सामग्री: ${lumpsumNote.trim() || "साना फलाम, थाक्रा, बाइन्डिङ तार, नट-बोल्ट र फुटकर"}`;
+          } else if (row.itemCode === "IN-01") {
+            desc = `साइट फेब्रिकेसन, वेल्डिङ/क्ल्याम्पिङ, पाइप खडा, पोलिमर जडान र हस्तान्तरण (${toDevanagariDigits(result.areaSqm)} व.मि.)`;
+          }
+          return {
+            ...row,
+            description: desc,
+            unit: translateUnit(row.unit, lang),
+            mbRef: row.mbRef
+              .replace("Lumpsum Provision", "लमसम् प्रावधान")
+              .replace("Lumpsum Contract", "लमसम् ठेक्का")
+              .replace("Full Footprint", "पूरा क्षेत्रफल"),
+            basis: basisNe,
+          };
+        })
+      : estimateRows,
     partTotals,
   };
 }

@@ -17,6 +17,12 @@ import {
   type StructuralOverrideState,
 } from "@/lib/calc-overrides";
 import {
+  getLocalizedDisclaimers,
+  translateDistrictName,
+  translateStructuralCheck,
+} from "@/lib/nepal-i18n";
+import { toDevanagariDigits } from "@/lib/nepal-format";
+import {
   getDefaultDistrictSeismicZoneZ,
   getDefaultDistrictSnowLoadKpa,
   getDefaultDistrictWindSpeedMs,
@@ -26,6 +32,7 @@ import {
   type StructuralCheckInput,
   type StructuralCheckReport,
 } from "@/lib/structural-check";
+import { useLanguage } from "./LanguageProvider";
 
 interface StructuralCalcSheetProps {
   input: StructuralCheckInput;
@@ -56,6 +63,7 @@ export function StructuralCalcSheet({
   siteLocality,
   onOverridesChange,
 }: StructuralCalcSheetProps) {
+  const { lang, isNe, tr } = useLanguage();
   const effectiveStorageKey = storageKey || docNumber;
   const resolvedLocalUnit = localUnit !== undefined ? localUnit : input.localUnit;
   const resolvedLocality = siteLocality ?? input.siteLocality;
@@ -391,6 +399,7 @@ export function StructuralCalcSheet({
   };
 
   const overallPass = report.overallStatus === "PRELIMINARY_PASS";
+  const localizedDisclaimers = getLocalizedDisclaimers(report.disclaimers, lang);
 
   return (
     <article className="paper-bill-sheet p-4 sm:p-6 print-container space-y-3.5">
@@ -399,13 +408,16 @@ export function StructuralCalcSheet({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <p className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#355c3d]">
-              Preliminary Structural Calculations · NBC 104 / NBC 105:2025 / NBC 106 / IS 875 / IS 800:2007 / IS 456:2000
+              {tr(
+                "Preliminary Structural Calculations · NBC 104 / NBC 105:2025 / NBC 106 / IS 875 / IS 800:2007 / IS 456:2000",
+                "प्रारम्भिक संरचनात्मक गणना · NBC 104 / NBC 105:2025 / NBC 106 / IS 875 / IS 800:2007 / IS 456:2000"
+              )}
             </p>
             <h2 className="text-base font-black uppercase tracking-tight text-[#111815]">
-              Structural Design Basis &amp; Load Check Sheet
+              {tr("Structural Design Basis & Load Check Sheet", "संरचनात्मक डिजाइन आधार तथा भार जाँच पाना")}
             </h2>
             <p className="text-[10.5px] text-[#37473e]">
-              {projectName} · Client: {clientName} · {docNumber} · <strong>{revision}</strong>
+              {projectName} · {tr("Client:", "ग्राहक:")} {clientName} · {docNumber} · <strong>{revision}</strong>
               {revisionNote.trim() ? ` — ${revisionNote.trim()}` : ""}
             </p>
           </div>
@@ -426,8 +438,14 @@ export function StructuralCalcSheet({
                 <AlertTriangle className="h-3 w-3" />
               )}
               {overallPass
-                ? `Preliminary Pass (${report.passedCount}/${report.checks.length})`
-                : `Review Required (${report.reviewCount} flagged)`}
+                ? tr(
+                    `Preliminary Pass (${report.passedCount}/${report.checks.length})`,
+                    `प्रारम्भिक पास (${toDevanagariDigits(report.passedCount)}/${toDevanagariDigits(report.checks.length)})`
+                  )
+                : tr(
+                    `Review Required (${report.reviewCount} flagged)`,
+                    `जाँच आवश्यक (${toDevanagariDigits(report.reviewCount)} बुँदा)`
+                  )}
             </span>
           </div>
         </div>
@@ -438,12 +456,12 @@ export function StructuralCalcSheet({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
-              Engineer Overrides &amp; Revision Controls
+              {tr("Engineer Overrides & Revision Controls", "इन्जिनियर ओभरराइड र संस्करण नियन्त्रण")}
             </span>
             {savedLocally && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#e4f2e6] px-2 py-0.5 text-[9.5px] font-bold text-[#14532d]">
                 <Save className="h-2.5 w-2.5" />
-                Saved locally
+                {tr("Saved locally", "सुरक्षित गरियो")}
               </span>
             )}
           </div>
@@ -454,7 +472,7 @@ export function StructuralCalcSheet({
               className="inline-flex items-center gap-1 rounded-full border border-[#c7d3c4] bg-white px-2.5 py-1 text-[10px] font-bold text-[#355c3d] hover:bg-[#edf3ec]"
             >
               <RotateCcw className="h-3 w-3" />
-              Reset Defaults
+              {tr("Reset Defaults", "डिफल्ट रिसेट")}
             </button>
             <button
               type="button"
@@ -462,7 +480,7 @@ export function StructuralCalcSheet({
               className="inline-flex items-center gap-1 rounded-full border border-[#153d2b] bg-white px-2.5 py-1 text-[10px] font-bold text-[#153d2b] hover:bg-[#e4f2e6]"
             >
               <Download className="h-3 w-3" />
-              Export Calc .JSON
+              {tr("Export Calc .JSON", "गणना .JSON डाउनलोड")}
             </button>
           </div>
         </div>
@@ -765,14 +783,14 @@ export function StructuralCalcSheet({
       {/* 1. Design Basis & Factored Load Summary */}
       <div className="print-avoid-break">
         <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
-          1. Site Design Basis &amp; Load Summary (SI Units)
+          {tr("1. Site Design Basis & Load Summary (SI Units)", "१. साइट डिजाइन आधार र भार सारांश (SI एकाइ)")}
         </h3>
         <table className="paper-bill-table text-[10px]">
           <tbody>
             <tr>
-              <td className="bg-[#eef6f0] px-2 py-1 font-bold w-[22%]">District / Exposure</td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold w-[22%]">{tr("District / Exposure", "जिल्ला / अवस्था")}</td>
               <td className="px-2 py-1 w-[28%]">
-                {report.basis.district} ({report.basis.fieldType})
+                {translateDistrictName(report.basis.district, lang)} ({report.basis.fieldType})
               </td>
               <td className="bg-[#eef6f0] px-2 py-1 font-bold w-[22%]">Design Wind Vz</td>
               <td className="px-2 py-1 font-mono w-[28%]">
@@ -835,44 +853,47 @@ export function StructuralCalcSheet({
       {/* 1b. Nepal Government NCPVS 2081 Annex 3 Reference Comparison */}
       <div className="print-avoid-break">
         <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
-          1b. Reference Comparison vs. Nepal Govt. NCPVS 2081 Annex 3 (NVGH)
+          {tr(
+            "1b. Reference Comparison vs. Nepal Govt. NCPVS 2081 Annex 3 (NVGH)",
+            "१ख. नेपाल सरकारी NCPVS २०८१ (Annex 3) सन्दर्भ तुलना"
+          )}
         </h3>
         <table className="paper-bill-table text-[9.5px]">
           <thead>
             <tr className="bg-[#e7f3eb] text-[#111815]">
-              <th className="px-2 py-1 text-left">Component</th>
-              <th className="px-2 py-1 text-left">Current Design</th>
-              <th className="px-2 py-1 text-left">Govt. Reference (NCPVS 2081)</th>
-              <th className="px-2 py-1 text-center w-24">Alignment</th>
+              <th className="px-2 py-1 text-left">{tr("Component", "अंग")}</th>
+              <th className="px-2 py-1 text-left">{tr("Current Design", "हालको डिजाइन")}</th>
+              <th className="px-2 py-1 text-left">{tr("Govt. Reference (NCPVS 2081)", "सरकारी मापदण्ड (NCPVS २०८१)")}</th>
+              <th className="px-2 py-1 text-center w-24">{tr("Alignment", "अवस्था")}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td className="px-2 py-1 font-semibold">Main Column</td>
+              <td className="px-2 py-1 font-semibold">{tr("Main Column", "मुख्य पिलर")}</td>
               <td className="px-2 py-1 font-mono">{report.sections.column.odMm} × {report.sections.column.thicknessMm} mm</td>
               <td className="px-2 py-1 font-mono">76 × 2.0 mm</td>
               <td className="px-2 py-1 text-center font-bold">
                 {report.sections.column.odMm >= 75 ? (
-                  <span className="text-[#14532d]">Matches</span>
+                  <span className="text-[#14532d]">{tr("Matches", "मिलेको")}</span>
                 ) : (
-                  <span className="text-[#92400e]">Lighter</span>
+                  <span className="text-[#92400e]">{tr("Lighter", "हलुका")}</span>
                 )}
               </td>
             </tr>
             <tr>
-              <td className="px-2 py-1 font-semibold">Top Purlin</td>
+              <td className="px-2 py-1 font-semibold">{tr("Top Purlin", "टप पर्लिन")}</td>
               <td className="px-2 py-1 font-mono">{report.sections.purlin.odMm} × {report.sections.purlin.thicknessMm} mm</td>
               <td className="px-2 py-1 font-mono">48 × 2.0 mm</td>
               <td className="px-2 py-1 text-center font-bold">
                 {report.sections.purlin.odMm >= 48 ? (
-                  <span className="text-[#14532d]">Matches</span>
+                  <span className="text-[#14532d]">{tr("Matches", "मिलेको")}</span>
                 ) : (
-                  <span className="text-[#92400e]">Lighter</span>
+                  <span className="text-[#92400e]">{tr("Lighter", "हलुका")}</span>
                 )}
               </td>
             </tr>
             <tr>
-              <td className="px-2 py-1 font-semibold">Foundation Pier</td>
+              <td className="px-2 py-1 font-semibold">{tr("Foundation Pier", "मसला जग")}</td>
               <td className="px-2 py-1 font-mono">
                 {report.basis.pierShape === "circular"
                   ? `Ø${Math.round(report.basis.pierSizeM * 100)} cm × ${Math.round(report.basis.foundationDepthM * 100)} cm`
@@ -883,25 +904,25 @@ export function StructuralCalcSheet({
                 {report.basis.pierShape === "circular" &&
                 report.basis.pierSizeM >= 0.44 &&
                 report.basis.foundationDepthM >= 0.75 ? (
-                  <span className="text-[#14532d]">Matches</span>
+                  <span className="text-[#14532d]">{tr("Matches", "मिलेको")}</span>
                 ) : (
-                  <span className="text-[#92400e]">Smaller</span>
+                  <span className="text-[#92400e]">{tr("Smaller", "सानो")}</span>
                 )}
               </td>
             </tr>
             <tr>
-              <td className="px-2 py-1 font-semibold">Top Ridge Vent</td>
+              <td className="px-2 py-1 font-semibold">{tr("Top Ridge Vent", "माथिल्लो भेन्ट")}</td>
               <td className="px-2 py-1 font-mono">
                 {report.basis.topVentHeightM > 0
                   ? `${report.basis.topVentHeightM.toFixed(2)} m`
-                  : "Not included"}
+                  : tr("Not included", "नराखिएको")}
               </td>
               <td className="px-2 py-1 font-mono">0.80–1.00 m</td>
               <td className="px-2 py-1 text-center font-bold">
                 {report.basis.topVentHeightM >= 0.8 ? (
-                  <span className="text-[#14532d]">Matches</span>
+                  <span className="text-[#14532d]">{tr("Matches", "मिलेको")}</span>
                 ) : (
-                  <span className="text-[#92400e]">Excluded</span>
+                  <span className="text-[#92400e]">{tr("Excluded", "छैन")}</span>
                 )}
               </td>
             </tr>
@@ -967,57 +988,63 @@ export function StructuralCalcSheet({
       {/* 3. Member, Seismic, Snow, Foundation & Connection Adequacy Checks */}
       <div className="print-avoid-break">
         <h3 className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#153d2b]">
-          3. Preliminary Adequacy Checks (Demand vs. Capacity — 8 Checks)
+          {tr(
+            "3. Preliminary Adequacy Checks (Demand vs. Capacity — 8 Checks)",
+            "३. प्रारम्भिक पर्याप्तता जाँच (माग र क्षमता — ८ जाँच)"
+          )}
         </h3>
         <table className="paper-bill-table text-[9.5px]">
           <thead>
             <tr className="bg-[#153d2b] text-white print:bg-[#e7f3eb] print:text-[#111815]">
-              <th className="px-1.5 py-1 text-center w-14">Check</th>
-              <th className="px-2 py-1 text-left">Description &amp; Standard</th>
-              <th className="px-2 py-1 text-left">Demand</th>
-              <th className="px-2 py-1 text-left">Capacity</th>
-              <th className="px-1.5 py-1 text-center w-18">Ratio / Limit</th>
-              <th className="px-1.5 py-1 text-center w-22">Status</th>
+              <th className="px-1.5 py-1 text-center w-14">{tr("Check", "कोड")}</th>
+              <th className="px-2 py-1 text-left">{tr("Description & Standard", "विवरण र मापदण्ड")}</th>
+              <th className="px-2 py-1 text-left">{tr("Demand", "माग")}</th>
+              <th className="px-2 py-1 text-left">{tr("Capacity", "क्षमता")}</th>
+              <th className="px-1.5 py-1 text-center w-18">{tr("Ratio / Limit", "अनुपात / सीमा")}</th>
+              <th className="px-1.5 py-1 text-center w-22">{tr("Status", "अवस्था")}</th>
             </tr>
           </thead>
           <tbody>
-            {report.checks.map((chk) => (
-              <tr key={chk.id} className={chk.status === "REVIEW_REQUIRED" ? "bg-[#fffbeb]" : ""}>
-                <td className="px-1.5 py-1.5 text-center font-mono font-bold text-[#153d2b]">
-                  {chk.code}
-                </td>
-                <td className="px-2 py-1.5 leading-snug">
-                  <div className="font-bold text-[#111815]">{chk.title}</div>
-                  <div className="font-mono text-[8.5px] text-[#415b4a]">
-                    {chk.standardRef} · {chk.formula}
-                  </div>
-                  {chk.recommendation && (
-                    <div className="mt-0.5 text-[8.5px] font-semibold text-[#92400e]">
-                      Action: {chk.recommendation}
+            {report.checks.map((chk) => {
+              const loc = translateStructuralCheck(chk, lang);
+              return (
+                <tr key={chk.id} className={chk.status === "REVIEW_REQUIRED" ? "bg-[#fffbeb]" : ""}>
+                  <td className="px-1.5 py-1.5 text-center font-mono font-bold text-[#153d2b]">
+                    {chk.code}
+                  </td>
+                  <td className="px-2 py-1.5 leading-snug">
+                    <div className="font-bold text-[#111815]">{loc.title}</div>
+                    <div className="font-mono text-[8.5px] text-[#415b4a]">
+                      {chk.standardRef} · {chk.formula}
                     </div>
-                  )}
-                </td>
-                <td className="px-2 py-1.5 font-mono text-[9px]">{chk.demandLabel}</td>
-                <td className="px-2 py-1.5 font-mono text-[9px]">{chk.capacityLabel}</td>
-                <td className="px-1.5 py-1.5 text-center font-mono tabular-nums">
-                  <strong className="text-[#111815]">
-                    {chk.ratioKind === "FS" ? `FS ${chk.ratio}` : chk.ratio.toFixed(2)}
-                  </strong>
-                  <div className="text-[8px] text-[#526356]">{chk.limitLabel}</div>
-                </td>
-                <td className="px-1.5 py-1.5 text-center">
-                  <span
-                    className={`inline-block rounded px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${
-                      chk.status === "PASS"
-                        ? "bg-[#dcfce7] text-[#14532d]"
-                        : "bg-[#fef3c7] text-[#92400e]"
-                    }`}
-                  >
-                    {chk.status === "PASS" ? "PRELIM PASS" : "REVIEW REQ."}
-                  </span>
-                </td>
-              </tr>
-            ))}
+                    {loc.recommendation && (
+                      <div className="mt-0.5 text-[8.5px] font-semibold text-[#92400e]">
+                        {tr("Action:", "सुझाव:")} {loc.recommendation}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-2 py-1.5 font-mono text-[9px]">{chk.demandLabel}</td>
+                  <td className="px-2 py-1.5 font-mono text-[9px]">{chk.capacityLabel}</td>
+                  <td className="px-1.5 py-1.5 text-center font-mono tabular-nums">
+                    <strong className="text-[#111815]">
+                      {chk.ratioKind === "FS" ? `FS ${chk.ratio}` : chk.ratio.toFixed(2)}
+                    </strong>
+                    <div className="text-[8px] text-[#526356]">{chk.limitLabel}</div>
+                  </td>
+                  <td className="px-1.5 py-1.5 text-center">
+                    <span
+                      className={`inline-block rounded px-1.5 py-0.5 text-[8px] font-extrabold uppercase ${
+                        chk.status === "PASS"
+                          ? "bg-[#dcfce7] text-[#14532d]"
+                          : "bg-[#fef3c7] text-[#92400e]"
+                      }`}
+                    >
+                      {loc.statusLabel}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -1028,9 +1055,9 @@ export function StructuralCalcSheet({
           <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#b45309] mt-0.5" />
           <div className="space-y-0.5">
             <strong className="uppercase tracking-[0.06em]">
-              Mandatory Engineering Review Notice:
+              {tr("Mandatory Engineering Review Notice:", "अनिवार्य इन्जिनियरिङ जाँच सूचना:")}
             </strong>
-            {report.disclaimers.map((d, i) => (
+            {localizedDisclaimers.map((d, i) => (
               <p key={i}>• {d}</p>
             ))}
           </div>
@@ -1039,28 +1066,28 @@ export function StructuralCalcSheet({
 
       <div className="grid grid-cols-3 gap-3 text-[9.5px] print-avoid-break">
         <div className="border border-[#2b3830] p-2 space-y-1.5">
-          <p className="font-extrabold text-[#111815]">Calculation Prepared By</p>
+          <p className="font-extrabold text-[#111815]">{tr("Calculation Prepared By", "गणना तयार पार्ने")}</p>
           <p className="text-[8.5px] text-[#415b4a]">{companyName}</p>
           <div className="pt-4 border-b border-dotted border-[#1b2821]" />
           <p className="text-[8.5px] text-[#37473e]">
-            {preparedBy.trim() ? preparedBy.trim() : "Name / Signature / Date"}
+            {preparedBy.trim() ? preparedBy.trim() : tr("Name / Signature / Date", "नाम / दस्तखत / मिति")}
           </p>
         </div>
         <div className="border border-[#2b3830] p-2 space-y-1.5">
-          <p className="font-extrabold text-[#111815]">Checked By (Civil / Structural)</p>
-          <p className="text-[8.5px] text-[#415b4a]">NEC-Registered Engineer</p>
+          <p className="font-extrabold text-[#111815]">{tr("Checked By (Civil / Structural)", "जाँच गर्ने (सिभिल / स्ट्रक्चरल)")}</p>
+          <p className="text-[8.5px] text-[#415b4a]">{tr("NEC-Registered Engineer", "NEC दर्ता प्राप्त इन्जिनियर")}</p>
           <div className="pt-4 border-b border-dotted border-[#1b2821]" />
           <p className="text-[8.5px] text-[#37473e]">
             {checkedBy.trim() || necRegNo.trim()
               ? `${checkedBy.trim() || "________"}${necRegNo.trim() ? ` · NEC: ${necRegNo.trim()}` : ""}`
-              : "Name / NEC Reg. No. / Date"}
+              : tr("Name / NEC Reg. No. / Date", "नाम / NEC दर्ता नं. / मिति")}
           </p>
         </div>
         <div className="border border-[#2b3830] p-2 space-y-1.5">
-          <p className="font-extrabold text-[#111815]">Stamped &amp; Approved By</p>
-          <p className="text-[8.5px] text-[#415b4a]">Client / Local Authority</p>
+          <p className="font-extrabold text-[#111815]">{tr("Stamped & Approved By", "छाप र स्वीकृत गर्ने")}</p>
+          <p className="text-[8.5px] text-[#415b4a]">{tr("Client / Local Authority", "ग्राहक / स्थानीय तह")}</p>
           <div className="pt-4 border-b border-dotted border-[#1b2821]" />
-          <p className="text-[8.5px] text-[#37473e]">Name / Stamp / Date</p>
+          <p className="text-[8.5px] text-[#37473e]">{tr("Name / Stamp / Date", "नाम / छाप / मिति")}</p>
         </div>
       </div>
     </article>

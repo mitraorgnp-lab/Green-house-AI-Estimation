@@ -133,6 +133,148 @@ export function amountInNepaleseWords(amount: number): string {
   return `Nepalese Rupees ${rupeeWords} Only`;
 }
 
+const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
+
+export function toDevanagariDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (d) => DEVANAGARI_DIGITS[Number(d)] ?? d);
+}
+
+const NEPALI_WORDS_0_99: readonly string[] = [
+  "शून्य", "एक", "दुई", "तीन", "चार", "पाँच", "छ", "सात", "आठ", "नौ",
+  "दस", "एघार", "बाह्र", "तेह्र", "चौध", "पन्ध्र", "सोह्र", "सत्र", "अठार", "उन्नाइस",
+  "बीस", "एक्काइस", "बाइस", "तेइस", "चौबीस", "पच्चीस", "छब्बीस", "सत्ताइस", "अठ्ठाइस", "उनान्तीस",
+  "तीस", "एकतीस", "बत्तीस", "तेत्तीस", "चौतीस", "पैंतीस", "छत्तीस", "सैंतीस", "अठतीस", "उनान्चालीस",
+  "चालीस", "एकचालीस", "बयालीस", "त्रिचालीस", "चवालीस", "पैंतालीस", "छयालीस", "सतचालीस", "अठचालीस", "उनान्पचास",
+  "पचास", "एकाउन्न", "बाउन्न", "त्रिपन्न", "चौवन्न", "पचपन्न", "छपन्न", "सन्ताउन्न", "अन्ठाउन्न", "उनान्साठी",
+  "साठी", "एकसट्ठी", "बयसट्ठी", "त्रिसट्ठी", "चौसट्ठी", "पैंसट्ठी", "छयसट्ठी", "सतसट्ठी", "अठसट्ठी", "उनान्सत्तरी",
+  "सत्तरी", "एकहत्तर", "बहत्तर", "त्रिहत्तर", "चौहत्तर", "पचहत्तर", "छयहत्तर", "सतहत्तर", "अठहत्तर", "उनासी",
+  "असी", "एकासी", "बयासी", "त्रियासी", "चौरासी", "पचासी", "छयासी", "सतासी", "अठासी", "उनान्नब्बे",
+  "नब्बे", "एकानब्बे", "बयानब्बे", "त्रियानब्बे", "चौरानब्बे", "पन्चानब्बे", "छयानब्बे", "सन्तानब्बे", "अन्ठानब्बे", "उनान्सय",
+];
+
+function integerToDevanagariWords(n: number): string {
+  if (n === 0) return NEPALI_WORDS_0_99[0];
+  if (n < 0) return `ऋण ${integerToDevanagariWords(Math.abs(n))}`;
+
+  const parts: string[] = [];
+
+  const arab = Math.floor(n / 1_000_000_000);
+  let rem = n % 1_000_000_000;
+
+  const crore = Math.floor(rem / 10_000_000);
+  rem = rem % 10_000_000;
+
+  const lakh = Math.floor(rem / 100_000);
+  rem = rem % 100_000;
+
+  const thousand = Math.floor(rem / 1_000);
+  rem = rem % 1_000;
+
+  const hundred = Math.floor(rem / 100);
+  const rest = rem % 100;
+
+  if (arab > 0) parts.push(`${integerToDevanagariWords(arab)} अर्ब`);
+  if (crore > 0) parts.push(`${NEPALI_WORDS_0_99[crore]} करोड`);
+  if (lakh > 0) parts.push(`${NEPALI_WORDS_0_99[lakh]} लाख`);
+  if (thousand > 0) parts.push(`${NEPALI_WORDS_0_99[thousand]} हजार`);
+  if (hundred > 0) parts.push(`${NEPALI_WORDS_0_99[hundred]} सय`);
+  if (rest > 0) parts.push(NEPALI_WORDS_0_99[rest]);
+
+  return parts.join(" ").trim();
+}
+
+export function amountInNepaliWordsDevanagari(amount: number): string {
+  if (!Number.isFinite(amount) || amount < 0) {
+    return "नेपाली रुपैयाँ शून्य मात्र";
+  }
+  const totalPaisa = Math.round(amount * 100);
+  const rupees = Math.floor(totalPaisa / 100);
+  const paisa = totalPaisa % 100;
+
+  const rupeeWords = integerToDevanagariWords(rupees);
+  if (paisa > 0) {
+    return `नेपाली रुपैयाँ ${rupeeWords} र ${NEPALI_WORDS_0_99[paisa]} पैसा मात्र`;
+  }
+  return `नेपाली रुपैयाँ ${rupeeWords} मात्र`;
+}
+
+export function formatNumberLocalized(
+  value: number,
+  lang: "en" | "ne",
+  decimals = 2
+): string {
+  const formatted = formatNepaliNumber(value, decimals);
+  return lang === "ne" ? toDevanagariDigits(formatted) : formatted;
+}
+
+export function formatNPRLocalized(
+  amount: number,
+  lang: "en" | "ne",
+  options?: { decimals?: number; prefix?: string }
+): string {
+  if (lang === "en") return formatNPR(amount, options);
+  const decimals = options?.decimals ?? 2;
+  const prefix = options?.prefix !== undefined ? options.prefix : "रू. ";
+  return `${prefix}${toDevanagariDigits(formatNepaliNumber(amount, decimals))}`;
+}
+
+export function sqmToRopaniAanaLocalized(sqm: number, lang: "en" | "ne"): string {
+  if (lang === "en") return sqmToRopaniAanaString(sqm);
+  if (!Number.isFinite(sqm) || sqm <= 0) return "०.०० आना";
+  const totalAana = sqm / SQM_PER_AANA;
+  const roundedTenths = Math.round(totalAana * 10);
+  if (roundedTenths >= 160) {
+    const ropani = Math.floor(roundedTenths / 160);
+    const aana = (roundedTenths - ropani * 160) / 10;
+    return toDevanagariDigits(`${ropani} रोपनी ${aana.toFixed(1)} आना`);
+  }
+  return toDevanagariDigits(`${totalAana.toFixed(2)} आना`);
+}
+
+export function sqmToKatthaLocalized(sqm: number, lang: "en" | "ne"): string {
+  if (lang === "en") return sqmToKatthaString(sqm);
+  if (!Number.isFinite(sqm) || sqm <= 0) return "०.०० कठ्ठा";
+  const totalKattha = sqm / SQM_PER_KATTHA;
+  const roundedTenths = Math.round(totalKattha * 10);
+  if (roundedTenths >= 200) {
+    const bigha = Math.floor(roundedTenths / 200);
+    const kattha = (roundedTenths - bigha * 200) / 10;
+    return toDevanagariDigits(`${bigha} बिघा ${kattha.toFixed(1)} कठ्ठा`);
+  }
+  return toDevanagariDigits(`${totalKattha.toFixed(2)} कठ्ठा`);
+}
+
+const NEPALI_MONTHS_GREG = [
+  "जनवरी",
+  "फेब्रुअरी",
+  "मार्च",
+  "अप्रिल",
+  "मे",
+  "जुन",
+  "जुलाई",
+  "अगस्ट",
+  "सेप्टेम्बर",
+  "अक्टोबर",
+  "नोभेम्बर",
+  "डिसेम्बर",
+];
+
+export function formatDateLocalized(date: Date | string, lang: "en" | "ne"): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return String(date);
+  if (lang === "en") {
+    return d.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  }
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = NEPALI_MONTHS_GREG[d.getMonth()] ?? "";
+  const year = d.getFullYear();
+  return toDevanagariDigits(`${day} ${month} ${year}`);
+}
+
 export function isValidNepalPan(pan: string | null | undefined): boolean {
   if (!pan || pan.trim() === "") return true; // Optional for individuals
   return /^\d{9}$/.test(pan.trim());

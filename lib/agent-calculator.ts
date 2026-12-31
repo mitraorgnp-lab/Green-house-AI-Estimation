@@ -1,4 +1,19 @@
-import { amountInNepaleseWords, formatNPR, sqmToSqft } from "./nepal-format";
+import {
+  amountInNepaleseWords,
+  amountInNepaliWordsDevanagari,
+  formatNPR,
+  formatNPRLocalized,
+  sqmToSqft,
+  toDevanagariDigits,
+} from "./nepal-format";
+import {
+  translateCatalogItemName,
+  translateMeshCategory,
+  translatePipeMaterial,
+  translatePolymerCategory,
+  translateSpecLabel,
+  type AppLang,
+} from "./nepal-i18n";
 import { optimizePipeCuttingStock, type PipeCutMember } from "./pipe-cutting-stock";
 import type { MasterCatalog, PipeMaterialType, SensorMasterDTO } from "./types";
 
@@ -54,6 +69,7 @@ export interface AgentEstimationInput {
   // Tax & Installation
   includeVat: boolean;
   vatRatePercent?: number;
+  lang?: AppLang;
 }
 
 export interface AgentLineBreakdown {
@@ -225,6 +241,8 @@ export function calculateAgentEstimation(
   input: AgentEstimationInput,
   catalog: MasterCatalog
 ): AgentEstimationResult {
+  const lang: AppLang = input.lang === "ne" ? "ne" : "en";
+  const isNe = lang === "ne";
   const lengthM = Math.max(2, Number(input.lengthM) || 0);
   const widthM = Math.max(2, Number(input.widthM) || 0);
   const gutterHeightM = Math.max(1.8, Number(input.gutterHeightM) || 3.0);
@@ -248,7 +266,9 @@ export function calculateAgentEstimation(
   const numDams = Math.max(0, rawDams);
   const bedFitWarning =
     numDams === 0
-      ? `Bed width (${damWidthM.toFixed(2)}m) + 2× walkway (${((2 * damGapCm) / 100).toFixed(2)}m) exceeds greenhouse width (${widthM.toFixed(2)}m). Reduce bed width or gap.`
+      ? isNe
+        ? `ड्याङको चौडाइ (${toDevanagariDigits(damWidthM.toFixed(2))} मि.) + दुवैतिरको बाटो (${toDevanagariDigits(((2 * damGapCm) / 100).toFixed(2))} मि.) ग्रीनहाउसको चौडाइ (${toDevanagariDigits(widthM.toFixed(2))} मि.) भन्दा बढी भयो। ड्याङ वा बाटो घटाउनुहोस्।`
+        : `Bed width (${damWidthM.toFixed(2)}m) + 2× walkway (${((2 * damGapCm) / 100).toFixed(2)}m) exceeds greenhouse width (${widthM.toFixed(2)}m). Reduce bed width or gap.`
       : undefined;
   const damLengthM = round2(Math.max(1, lengthM - 1.0)); // 0.5m turning space each end
   const totalDamAreaSqm = round2(numDams * damWidthM * damLengthM);
@@ -508,10 +528,33 @@ export function calculateAgentEstimation(
       doorFrameNetM * (doorPipe?.weightPerMeterKg ?? 0)
   );
 
+  const colPipeLabel = translateCatalogItemName(
+    colPipe?.name ?? `${input.pipeMaterialType} 60mm`,
+    lang
+  );
+  const archPipeLabel = translateCatalogItemName(
+    archPipe?.name ?? `${input.pipeMaterialType} 48mm`,
+    lang
+  );
+  const purlinPipeLabel = translateCatalogItemName(
+    purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm`,
+    lang
+  );
+  const bracePipeLabel = translateCatalogItemName(
+    bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm`,
+    lang
+  );
+  const doorPipeLabel = translateCatalogItemName(
+    doorPipe?.name ?? `${input.pipeMaterialType} 40mm`,
+    lang
+  );
+
   const pipeGroups: AgentPipeGroupBreakdown[] = [
     {
       code: "ST-01",
-      label: `Main Columns (${colPipe?.name ?? `${input.pipeMaterialType} 60mm`})`,
+      label: isNe
+        ? `मुख्य पिलर (${colPipeLabel})`
+        : `Main Columns (${colPipe?.name ?? `${input.pipeMaterialType} 60mm`})`,
       pipeName: colPipe?.name ?? `${input.pipeMaterialType} 60mm OD`,
       unit: colPipe?.unit ?? "pcs",
       pcs: colCalc.pcs,
@@ -519,11 +562,15 @@ export function calculateAgentEstimation(
       weightKg: colCalc.weightKg,
       rateNPR: colCalc.rateNPR,
       amountNPR: colCalc.cost,
-      note: colCalc.noteSuffix || `${totalColumns} cols × ${round2(singleColLenM)}m`,
+      note: isNe
+        ? `${toDevanagariDigits(totalColumns)} पिलर × ${toDevanagariDigits(round2(singleColLenM))} मि. (${toDevanagariDigits(colCalc.pcs)} थान × ६ मि.)`
+        : colCalc.noteSuffix || `${totalColumns} cols × ${round2(singleColLenM)}m`,
     },
     {
       code: "ST-02",
-      label: `${input.topShape === "InverseV" ? "Gable Rafters, Ties, King Posts & Webs" : "Arch Hoops, Ties & Struts"} (${archPipe?.name ?? `${input.pipeMaterialType} 48mm`})`,
+      label: isNe
+        ? `${input.topShape === "InverseV" ? "ग्याबल र्‍याफ्टर, टाइ बिम र किङ पोस्ट" : "आर्च हुप, टाइ बिम र टेको"} (${archPipeLabel})`
+        : `${input.topShape === "InverseV" ? "Gable Rafters, Ties, King Posts & Webs" : "Arch Hoops, Ties & Struts"} (${archPipe?.name ?? `${input.pipeMaterialType} 48mm`})`,
       pipeName: archPipe?.name ?? `${input.pipeMaterialType} 48mm OD`,
       unit: archPipe?.unit ?? "pcs",
       pcs: archCalc.pcs,
@@ -531,11 +578,15 @@ export function calculateAgentEstimation(
       weightKg: archCalc.weightKg,
       rateNPR: archCalc.rateNPR,
       amountNPR: archCalc.cost,
-      note: archCalc.noteSuffix || `${round2(archNetM)}m net incl. truss webs`,
+      note: isNe
+        ? `${toDevanagariDigits(round2(archNetM))} मि. खुद (${toDevanagariDigits(archCalc.pcs)} थान × ६ मि.${archCalc.plan.requiresSplicing ? " · जोड्ने स्लिभ आवश्यक" : ""})`
+        : archCalc.noteSuffix || `${round2(archNetM)}m net incl. truss webs`,
     },
     {
       code: "ST-03",
-      label: `Purlins & End-Wall Girts (${purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm`})`,
+      label: isNe
+        ? `पर्लिन र ग्याबल गर्ट (${purlinPipeLabel})`
+        : `Purlins & End-Wall Girts (${purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm`})`,
       pipeName: purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm OD`,
       unit: purlinPipe?.unit ?? "pcs",
       pcs: purlinCalc.pcs,
@@ -543,11 +594,15 @@ export function calculateAgentEstimation(
       weightKg: purlinCalc.weightKg,
       rateNPR: purlinCalc.rateNPR,
       amountNPR: purlinCalc.cost,
-      note: `${purlinLines} longitudinal runs + end girts (${round2(purlinNetM)}m net)`,
+      note: isNe
+        ? `${toDevanagariDigits(purlinLines)} लामो लाइन + ग्याबल गर्ट (${toDevanagariDigits(round2(purlinNetM))} मि. खुद)`
+        : `${purlinLines} longitudinal runs + end girts (${round2(purlinNetM)}m net)`,
     },
     {
       code: "ST-04",
-      label: `Diagonal Wind Bracing (${bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm`})`,
+      label: isNe
+        ? `हावा थेग्ने छड्के ब्रेसिङ (${bracePipeLabel})`
+        : `Diagonal Wind Bracing (${bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm`})`,
       pipeName: bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm OD`,
       unit: bracePipe?.unit ?? "pcs",
       pcs: braceCalc.pcs,
@@ -555,11 +610,15 @@ export function calculateAgentEstimation(
       weightKg: braceCalc.weightKg,
       rateNPR: braceCalc.rateNPR,
       amountNPR: braceCalc.cost,
-      note: `Corner wall & roof X-bracing (${round2(braceNetM)}m net)`,
+      note: isNe
+        ? `कुना भित्ता र छानो X-ब्रेसिङ (${toDevanagariDigits(round2(braceNetM))} मि. खुद)`
+        : `Corner wall & roof X-bracing (${round2(braceNetM)}m net)`,
     },
     {
       code: "ST-05",
-      label: `Door Frame (${numDoors} unit${numDoors > 1 ? "s" : ""}, ${doorPipe?.name ?? `${input.pipeMaterialType} 40mm`})`,
+      label: isNe
+        ? `ढोकाको फ्रेम (${toDevanagariDigits(numDoors)} थान, ${doorPipeLabel})`
+        : `Door Frame (${numDoors} unit${numDoors > 1 ? "s" : ""}, ${doorPipe?.name ?? `${input.pipeMaterialType} 40mm`})`,
       pipeName: doorPipe?.name ?? `${input.pipeMaterialType} 40mm Square`,
       unit: doorPipe?.unit ?? "pcs",
       pcs: doorCalc.pcs,
@@ -567,7 +626,9 @@ export function calculateAgentEstimation(
       weightKg: doorCalc.weightKg,
       rateNPR: doorCalc.rateNPR,
       amountNPR: doorCalc.cost,
-      note: `${numDoors} × 14.0m entry frame`,
+      note: isNe
+        ? `${toDevanagariDigits(numDoors)} × १४.० मि. प्रवेश ढोका फ्रेम`
+        : `${numDoors} × 14.0m entry frame`,
     },
   ];
 
@@ -766,39 +827,88 @@ export function calculateAgentEstimation(
   const costPerSqmNPR = round2(grandTotalNPR / areaSqm);
   const costPerSqftNPR = round2(grandTotalNPR / areaSqft);
 
+  const matLabel = translatePipeMaterial(input.pipeMaterialType, lang);
+  const polyCatLabel = translatePolymerCategory(polymerCategory, lang);
+  const polyNameLabel = translateCatalogItemName(polymer?.name ?? "Polymer Film", lang);
+  const polySpecLoc = translateSpecLabel(polymerSpecLabel, lang);
+  const meshNameLabel = mesh ? translateCatalogItemName(mesh.name, lang) : "";
+  const meshCatLabel = mesh ? translateMeshCategory(mesh.meshCategory, lang) : "";
+
   const lineItems: AgentLineBreakdown[] = [
     {
       id: "pipes",
-      label: `Structure Steel Pipes (${input.pipeMaterialType})`,
-      detail: `${totalColumns} columns · ${numBaysLength} bays @ ${effectiveBaySpacingM}m · ${input.topShape === "Curve" ? "Curve Arch" : "Inverse V"} framing`,
-      qtyLabel: `${totalPipes6mPcs} pcs (${totalPipeLengthM}m)`,
-      unitRateLabel: "Catalog pipe rates",
+      label: isNe
+        ? `स्टिल पाइप फ्रेम (${matLabel})`
+        : `Structure Steel Pipes (${input.pipeMaterialType})`,
+      detail: isNe
+        ? `${toDevanagariDigits(totalColumns)} पिलर · ${toDevanagariDigits(numBaysLength)} बे @ ${toDevanagariDigits(effectiveBaySpacingM)} मि. · ${input.topShape === "Curve" ? "कर्भ आर्च" : "इन्भर्स-V"} फ्रेमिङ`
+        : `${totalColumns} columns · ${numBaysLength} bays @ ${effectiveBaySpacingM}m · ${input.topShape === "Curve" ? "Curve Arch" : "Inverse V"} framing`,
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(totalPipes6mPcs)} थान (${toDevanagariDigits(totalPipeLengthM)} मि.)`
+        : `${totalPipes6mPcs} pcs (${totalPipeLengthM}m)`,
+      unitRateLabel: isNe ? "क्याटलग दर" : "Catalog pipe rates",
       amountNPR: pipesCostNPR,
     },
     {
       id: "m15",
-      label: "M15 मसला (Concrete Column Footings)",
-      detail: `${m15FootingsCount} pits (1:2:4 PCC mix · ${m15ConcreteVolumeM3} m³ / ~${m15CementBags} cement bags)`,
-      qtyLabel: `${m15FootingsCount} footings`,
-      unitRateLabel: `${formatNPR(m15RatePerFooting, { decimals: 0 })}/footing`,
+      label: isNe
+        ? `M15 मसला ढलान जग (${pierShape === "circular" ? `Ø${toDevanagariDigits(Math.round(pierDim * 100))} से.मि.` : `${toDevanagariDigits(Math.round(pierDim * 100))}×${toDevanagariDigits(Math.round(pierDim * 100))} से.मि.`})`
+        : "M15 मसला (Concrete Column Footings)",
+      detail: isNe
+        ? `${toDevanagariDigits(m15FootingsCount)} खाल्डो (१:२:४ मसला · ${toDevanagariDigits(m15ConcreteVolumeM3)} घ.मि. / करिब ${toDevanagariDigits(m15CementBags)} बोरा सिमेन्ट)`
+        : `${m15FootingsCount} pits (1:2:4 PCC mix · ${m15ConcreteVolumeM3} m³ / ~${m15CementBags} cement bags)`,
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(m15FootingsCount)} जग`
+        : `${m15FootingsCount} footings`,
+      unitRateLabel: isNe
+        ? `${formatNPRLocalized(effectiveFootingRate, lang, { decimals: 0 })}/जग`
+        : `${formatNPR(effectiveFootingRate, { decimals: 0 })}/footing`,
       amountNPR: m15CostNPR,
     },
     {
       id: "polymer",
-      label: `Top ${polymerCategory} — ${polymer?.name ?? "Polymer"}`,
-      detail: `Net ${netPolymerAreaSqm} m² + ${extraBendingTighteningSqm} m² bending/tightening allowance (${polymerSpecLabel})`,
-      qtyLabel: `${totalPolymerAreaSqm} sq.m`,
-      unitRateLabel: `${formatNPR(polymerRatePerSqmNPR, { decimals: 0 })}/sq.m`,
+      label: isNe
+        ? `छानो ${polyCatLabel} — ${polyNameLabel}`
+        : `Top ${polymerCategory} — ${polymer?.name ?? "Polymer"}`,
+      detail: isNe
+        ? `खुद ${toDevanagariDigits(netPolymerAreaSqm)} व.मि. + ${toDevanagariDigits(extraBendingTighteningSqm)} व.मि. मोड्ने/कस्ने (${polySpecLoc})`
+        : `Net ${netPolymerAreaSqm} m² + ${extraBendingTighteningSqm} m² bending/tightening allowance (${polymerSpecLabel})`,
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(totalPolymerAreaSqm)} व.मि.`
+        : `${totalPolymerAreaSqm} sq.m`,
+      unitRateLabel: isNe
+        ? `${formatNPRLocalized(polymerRatePerSqmNPR, lang, { decimals: 0 })}/व.मि.`
+        : `${formatNPR(polymerRatePerSqmNPR, { decimals: 0 })}/sq.m`,
       amountNPR: polymerCostNPR,
     },
     {
       id: "jali",
-      label: mesh ? `Jali / Net — ${mesh.name}` : "Jali / Insect Net (None selected)",
+      label: mesh
+        ? isNe
+          ? `जाली / नेट — ${meshNameLabel}`
+          : `Jali / Net — ${mesh.name}`
+        : isNe
+          ? "जाली / किरा छेक्ने नेट (नराखिएको)"
+          : "Jali / Insect Net (None selected)",
       detail: mesh
-        ? `${mesh.meshCategory} · Perimeter sidewalls + gable ends (+8% overlap)`
-        : "Optional — open sides selected",
-      qtyLabel: mesh ? `${jaliAreaSqm} sq.m` : "0 sq.m",
-      unitRateLabel: mesh ? `${formatNPR(jaliRatePerSqmNPR, { decimals: 0 })}/sq.m` : "—",
+        ? isNe
+          ? `${meshCatLabel} · चारैतिरको साइडवाल र ग्याबल (+८% ओभरल्याप)`
+          : `${mesh.meshCategory} · Perimeter sidewalls + gable ends (+8% overlap)`
+        : isNe
+          ? "ऐच्छिक — साइड खुल्ला राखिएको"
+          : "Optional — open sides selected",
+      qtyLabel: mesh
+        ? isNe
+          ? `${toDevanagariDigits(jaliAreaSqm)} व.मि.`
+          : `${jaliAreaSqm} sq.m`
+        : isNe
+          ? "० व.मि."
+          : "0 sq.m",
+      unitRateLabel: mesh
+        ? isNe
+          ? `${formatNPRLocalized(jaliRatePerSqmNPR, lang, { decimals: 0 })}/व.मि.`
+          : `${formatNPR(jaliRatePerSqmNPR, { decimals: 0 })}/sq.m`
+        : "—",
       amountNPR: jaliCostNPR,
     },
   ];
@@ -806,65 +916,102 @@ export function calculateAgentEstimation(
   if (input.includeIrrigation) {
     lineItems.push({
       id: "irrigation",
-      label: "Drip Irrigation System",
-      detail: `${numDams} dams × ${dripLinesPerDam} lateral lines (${dripLateralMeters}m) + sub-main, mainline & filter`,
-      qtyLabel: `${numDams} dams`,
-      unitRateLabel: "Auto BOQ",
+      label: isNe ? "थोपा सिँचाइ (ड्रिप) प्रणाली" : "Drip Irrigation System",
+      detail: isNe
+        ? `${toDevanagariDigits(numDams)} ड्याङ × ${toDevanagariDigits(dripLinesPerDam)} ड्रिप लाइन (${toDevanagariDigits(dripLateralMeters)} मि.) + सब-मेन, मेनलाइन र फिल्टर`
+        : `${numDams} dams × ${dripLinesPerDam} lateral lines (${dripLateralMeters}m) + sub-main, mainline & filter`,
+      qtyLabel: isNe ? `${toDevanagariDigits(numDams)} ड्याङ` : `${numDams} dams`,
+      unitRateLabel: isNe ? "अटो BOQ" : "Auto BOQ",
       amountNPR: irrigationCostNPR,
     });
   }
   if (input.includeMotor) {
     lineItems.push({
       id: "motor",
-      label: "Irrigation Water Motor / Pump",
-      detail: "1 HP pressurized water booster motor & starter set",
-      qtyLabel: "1 set",
-      unitRateLabel: formatNPR(motorCostNPR, { decimals: 0 }),
+      label: isNe ? "सिँचाइ मोटर पम्प (१ HP)" : "Irrigation Water Motor / Pump",
+      detail: isNe
+        ? "१ HP प्रेशर बूस्टर मोटर पम्प र स्टार्टर सेट"
+        : "1 HP pressurized water booster motor & starter set",
+      qtyLabel: isNe ? "१ सेट" : "1 set",
+      unitRateLabel: formatNPRLocalized(motorCostNPR, lang, { decimals: 0 }),
       amountNPR: motorCostNPR,
     });
   }
   if (input.includeAutoMixture) {
     lineItems.push({
       id: "automix",
-      label: "Auto Mixture (Fertigation Dosing Unit)",
-      detail: "Automated soluble nutrient mixing & injection unit",
-      qtyLabel: "1 unit",
-      unitRateLabel: formatNPR(autoMixtureCostNPR, { decimals: 0 }),
+      label: isNe
+        ? "अटो-मिक्सर (भेन्चुरी फर्टिगेसन)"
+        : "Auto Mixture (Fertigation Dosing Unit)",
+      detail: isNe
+        ? "घुलनशील मल समान रूपमा घोल्ने र पठाउने स्वचालित सेट"
+        : "Automated soluble nutrient mixing & injection unit",
+      qtyLabel: isNe ? "१ सेट" : "1 unit",
+      unitRateLabel: formatNPRLocalized(autoMixtureCostNPR, lang, { decimals: 0 }),
       amountNPR: autoMixtureCostNPR,
     });
   }
   if (sensorLines.length > 0) {
     lineItems.push({
       id: "sensors",
-      label: `Smart Sensors (${sensorLines.length} item${sensorLines.length > 1 ? "s" : ""})`,
-      detail: sensorLines.map((s) => `${s.name} ×${s.qty}`).join(", "),
-      qtyLabel: `${sensorLines.reduce((a, b) => a + b.qty, 0)} unit(s)`,
-      unitRateLabel: "Multi-item",
+      label: isNe
+        ? `स्मार्ट सेन्सर (${toDevanagariDigits(sensorLines.length)} प्रकार)`
+        : `Smart Sensors (${sensorLines.length} item${sensorLines.length > 1 ? "s" : ""})`,
+      detail: sensorLines
+        .map((s) =>
+          isNe
+            ? `${translateCatalogItemName(s.name, lang)} ×${toDevanagariDigits(s.qty)}`
+            : `${s.name} ×${s.qty}`
+        )
+        .join(", "),
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(sensorLines.reduce((a, b) => a + b.qty, 0))} थान`
+        : `${sensorLines.reduce((a, b) => a + b.qty, 0)} unit(s)`,
+      unitRateLabel: isNe ? "बहु-सामान" : "Multi-item",
       amountNPR: sensorsSubtotalNPR,
     });
   }
   if (lumpsumNPR > 0) {
     lineItems.push({
       id: "lumpsum",
-      label: "Lumpsum / लमसम् (Misc Small Items)",
+      label: isNe
+        ? "लमसम् (साना फलाम, थाक्रा, तार र फुटकर)"
+        : "Lumpsum / लमसम् (Misc Small Items)",
       detail:
         input.lumpsumNote?.trim() ||
-        "Small irons, थाक्रा (stakes), binding wire, nails & local consumables",
-      qtyLabel: "Lump sum",
-      unitRateLabel: "Direct entry",
+        (isNe
+          ? "साना फलाम, थाक्रा, बाइन्डिङ तार, किला र स्थानीय फुटकर सामग्री"
+          : "Small irons, थाक्रा (stakes), binding wire, nails & local consumables"),
+      qtyLabel: isNe ? "लमसम्" : "Lump sum",
+      unitRateLabel: isNe ? "प्रत्यक्ष रकम" : "Direct entry",
       amountNPR: lumpsumNPR,
     });
   }
 
   lineItems.push({
     id: "installation",
-    label: "Installation, Fabrication & Erection",
-    detail: `Complete site installation for ${areaSqm} sq.m greenhouse`,
-    qtyLabel: catalog.settings.laborMode === "FLAT" ? "1 L.S." : `${areaSqm} sq.m`,
+    label: isNe
+      ? "फिटिङ, वेल्डिङ र जडान ज्याला"
+      : "Installation, Fabrication & Erection",
+    detail: isNe
+      ? `${toDevanagariDigits(areaSqm)} व.मि. ग्रीनहाउसको पूर्ण साइट निर्माण र जडान`
+      : `Complete site installation for ${areaSqm} sq.m greenhouse`,
+    qtyLabel:
+      catalog.settings.laborMode === "FLAT"
+        ? isNe
+          ? "१ लमसम्"
+          : "1 L.S."
+        : isNe
+          ? `${toDevanagariDigits(areaSqm)} व.मि.`
+          : `${areaSqm} sq.m`,
     unitRateLabel:
       catalog.settings.laborMode === "FLAT"
-        ? "Lump sum"
-        : `${formatNPR(installationRatePerSqmNPR, { decimals: 0 })}/sq.m`,
+        ? isNe
+          ? "लमसम्"
+          : "Lump sum"
+        : isNe
+          ? `${formatNPRLocalized(installationRatePerSqmNPR, lang, { decimals: 0 })}/व.मि.`
+          : `${formatNPR(installationRatePerSqmNPR, { decimals: 0 })}/sq.m`,
     amountNPR: installationCostNPR,
   });
 
@@ -929,7 +1076,9 @@ export function calculateAgentEstimation(
     grandTotalNPR,
     costPerSqmNPR,
     costPerSqftNPR,
-    amountInWords: amountInNepaleseWords(grandTotalNPR),
+    amountInWords: isNe
+      ? amountInNepaliWordsDevanagari(grandTotalNPR)
+      : amountInNepaleseWords(grandTotalNPR),
     lineItems,
     structuralTakeoff: {
       specTier,

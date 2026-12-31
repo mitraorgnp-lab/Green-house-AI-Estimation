@@ -11,10 +11,12 @@ import {
 } from "@/lib/local-store";
 import type { MasterCatalog } from "@/lib/types";
 import type { GreenhouseOrderFormValues } from "@/lib/validation";
+import { useLanguage } from "./LanguageProvider";
 import { OrderDetailView } from "./OrderDetailView";
 import { OrderWizardForm } from "./OrderWizardForm";
 
 export function LocalOrderDetailClient({ orderId }: { orderId: string }) {
+  const { tr } = useLanguage();
   const [loaded, setLoaded] = useState(false);
   const [catalog, setCatalog] = useState<MasterCatalog | null>(null);
   const [order, setOrder] = useState<StoredLocalOrder | null>(null);
@@ -30,7 +32,7 @@ export function LocalOrderDetailClient({ orderId }: { orderId: string }) {
   if (!loaded) {
     return (
       <div className="mx-auto max-w-4xl py-16 text-center text-base font-medium text-[#526356]">
-        Loading quotation &amp; paper bill…
+        {tr("Loading quotation & paper bill…", "कोटेशन र कागजी बिल लोड हुँदैछ…")}
       </div>
     );
   }
@@ -38,9 +40,14 @@ export function LocalOrderDetailClient({ orderId }: { orderId: string }) {
   if (!order || !catalog) {
     return (
       <div className="mx-auto max-w-2xl py-16 text-center space-y-5">
-        <h1 className="text-2xl font-extrabold text-[#153d2b]">Quotation Not Found</h1>
+        <h1 className="text-2xl font-extrabold text-[#153d2b]">
+          {tr("Quotation Not Found", "कोटेशन फेला परेन")}
+        </h1>
         <p className="text-base text-[#526356]">
-          This quotation could not be found in this browser&apos;s saved workspace.
+          {tr(
+            "This quotation could not be found in this browser's saved workspace.",
+            "यो कोटेशन यस ब्राउजरमा सुरक्षित सूचीमा फेला परेन।"
+          )}
         </p>
         <div className="flex items-center justify-center gap-3">
           <Link
@@ -48,13 +55,13 @@ export function LocalOrderDetailClient({ orderId }: { orderId: string }) {
             className="inline-flex items-center gap-2 rounded-full bg-[#153d2b] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#287a50]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Orders
+            {tr("Back to Orders", "अर्डर सूचीमा फर्कनुहोस्")}
           </Link>
           <Link
             href="/orders/new"
             className="inline-flex items-center gap-2 rounded-full border border-[#c7d3c4] bg-white px-5 py-2.5 text-sm font-bold text-[#153d2b] hover:bg-[#f1f5ed]"
           >
-            Create New BOQ
+            {tr("Create New BOQ", "नयाँ पूर्ण BOQ बनाउनुहोस्")}
           </Link>
         </div>
       </div>

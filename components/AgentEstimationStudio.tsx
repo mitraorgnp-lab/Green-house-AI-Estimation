@@ -51,14 +51,32 @@ import {
 } from "@/lib/nbc105-2025-local-units";
 import {
   formatNPR,
+  formatNPRLocalized,
+  formatDateLocalized,
   NEPAL_DISTRICTS,
   sqmToKatthaString,
   sqmToRopaniAanaString,
+  toDevanagariDigits,
 } from "@/lib/nepal-format";
+import {
+  DEFAULT_BILL_REMARKS_EN,
+  DEFAULT_BILL_REMARKS_NE,
+  translateCatalogItemName,
+  translateCompanyAddress,
+  translateCompanyName,
+  translateDistrictName,
+  translateLocalUnitSuffix,
+  translateMeshCategory,
+  translateOpeningHours,
+  translatePipeMaterial,
+  translatePolymerCategory,
+  translateRoofShape,
+} from "@/lib/nepal-i18n";
 import { runPreliminaryStructuralChecks } from "@/lib/structural-check";
 import type { MasterCatalog, PipeMaterialType } from "@/lib/types";
 import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
 import { EngineeringEstimate3Page } from "./EngineeringEstimate3Page";
+import { useLanguage } from "./LanguageProvider";
 import { NumericInput } from "./NumericInput";
 import { SectionHeading } from "./SectionHeading";
 
@@ -88,17 +106,18 @@ const inputCls = "ae-field";
 const labelCls = "ae-label";
 
 const sections = [
-  { id: "customer", label: "Customer & Site", icon: UserRound },
-  { id: "dimensions", label: "Dimensions & Beds", icon: Ruler },
-  { id: "roof", label: "Roof & Polymer", icon: RoofIcon },
-  { id: "net", label: "Sidewall & Net", icon: NetIcon },
-  { id: "irrigation", label: "Irrigation & Automation", icon: IrrigationIcon },
-  { id: "sensors", label: "Sensors & Equipment", icon: EquipmentIcon },
-  { id: "costs", label: "Misc. Costs & VAT", icon: CostsIcon },
-  { id: "quotation", label: "Quotation", icon: FileText },
+  { id: "customer", en: "Customer & Site", ne: "ग्राहक र साइट", icon: UserRound },
+  { id: "dimensions", en: "Dimensions & Beds", ne: "नाप र ड्याङ", icon: Ruler },
+  { id: "roof", en: "Roof & Polymer", ne: "छानो र पोलिमर", icon: RoofIcon },
+  { id: "net", en: "Sidewall & Net", ne: "साइडवाल र जाली", icon: NetIcon },
+  { id: "irrigation", en: "Irrigation & Automation", ne: "सिँचाइ र मोटर", icon: IrrigationIcon },
+  { id: "sensors", en: "Sensors & Equipment", ne: "सेन्सर र उपकरण", icon: EquipmentIcon },
+  { id: "costs", en: "Misc. Costs & VAT", ne: "लमसम् र भ्याट", icon: CostsIcon },
+  { id: "quotation", en: "Quotation", ne: "कोटेशन", icon: FileText },
 ];
 
 function SectionNavigation({ total }: { total: string }) {
+  const { isNe, tr } = useLanguage();
   const [active, setActive] = useState("customer");
   const index = React.useRef<HTMLElement>(null);
 
@@ -131,26 +150,28 @@ function SectionNavigation({ total }: { total: string }) {
 
   return (
     <div className="ae-rail">
-      <nav ref={index} aria-label="Configuration sections" className="ae-index">
-        <h2>Configuration</h2>
-        {sections.map(({ id, label, icon: Icon }) => (
+      <nav ref={index} aria-label={tr("Configuration sections", "अनुमान खण्डहरू")} className="ae-index">
+        <h2>{tr("Configuration", "अनुमान खण्डहरू")}</h2>
+        {sections.map(({ id, en, ne, icon: Icon }) => (
           <a key={id} href={"#" + id} aria-current={active === id ? "location" : undefined}>
             <Icon size={18} aria-hidden />
-            {label}
+            {isNe ? ne : en}
             <ChevronRight className="ae-current" size={15} aria-hidden />
           </a>
         ))}
       </nav>
       <a className="ae-mobile-total" href="#quotation">
-        <span>Total Price</span>
+        <span>{tr("Total Price", "कुल रकम")}</span>
         <strong>{total}</strong>
         <ChevronRight size={17} aria-hidden />
       </a>
       <div className="ae-guide">
-        <h2><Leaf size={17} aria-hidden />Field Agent Estimator</h2>
+        <h2><Leaf size={17} aria-hidden />{tr("Field Agent Estimator", "फिल्ड एजेन्ट इस्टिमेटर")}</h2>
         <p>
-          Enter site size to auto-calculate dams (ड्याङ), steel pipes, M15 मसला piers,
-          polymer cover (GSM/micron), jali, sensors, lumpsum, and print an official Aagami paper bill.
+          {tr(
+            "Enter site size to auto-calculate dams (ड्याङ), steel pipes, M15 मसला piers, polymer cover (GSM/micron), jali, sensors, lumpsum, and print an official Aagami paper bill.",
+            "जग्गाको नाप हाल्नुहोस् र ड्याङ, स्टिल पाइप, M15 मसला जग, पोलिमर (GSM/माइक्रोन), जाली, सेन्सर, लमसम् र प्रिन्ट हुने आधिकारिक आगामी बिल तुरुन्त तयार पार्नुहोस्।"
+          )}
         </p>
       </div>
     </div>
@@ -177,6 +198,7 @@ export function AgentEstimationStudio({
   initialCatalog,
   databaseConnected,
 }: AgentEstimationStudioProps) {
+  const { lang, isNe, tr } = useLanguage();
   const [catalog, setCatalog] = useState<MasterCatalog>(initialCatalog);
   const [viewMode, setViewMode] = useState<
     "estimator" | "paper-bill" | "eng-estimate"
@@ -202,9 +224,13 @@ export function AgentEstimationStudio({
   const [siteLocality, setSiteLocality] = useState("Ward 17, Birauta");
   const [calcOverrides, setCalcOverrides] =
     useState<Partial<StructuralOverrideState> | null>(null);
-  const [billRemarks, setBillRemarks] = useState(
-    "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Foundation pit excavation & M15 concrete included per CC-01 unless excluded in writing; electric power supply & site leveling by client. Verify Nepal IRD VAT applicability before issuing tax invoice."
-  );
+  const [billRemarks, setBillRemarks] = useState(DEFAULT_BILL_REMARKS_EN);
+  const resolvedBillRemarks =
+    isNe && billRemarks === DEFAULT_BILL_REMARKS_EN
+      ? DEFAULT_BILL_REMARKS_NE
+      : !isNe && billRemarks === DEFAULT_BILL_REMARKS_NE
+        ? DEFAULT_BILL_REMARKS_EN
+        : billRemarks;
 
   // Dimensions & Dams
   const [lengthM, setLengthM] = useState(24);
@@ -426,6 +452,7 @@ export function AgentEstimationStudio({
           lumpsumNPR,
           lumpsumNote,
           includeVat,
+          lang,
         },
         catalog
       ),
@@ -457,6 +484,7 @@ export function AgentEstimationStudio({
       lumpsumNPR,
       lumpsumNote,
       includeVat,
+      lang,
       catalog,
     ]
   );
@@ -566,40 +594,49 @@ export function AgentEstimationStudio({
     setTimeout(() => window.print(), 140);
   };
 
-  const todayStr = new Date().toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-  const openingHours =
+  const todayStr = formatDateLocalized(new Date(), lang);
+  const openingHours = translateOpeningHours(
     catalog.settings.companyOpeningHours ||
-    "Sunday to Friday, 7 am to 8 pm · Closed on Saturday";
+      "Sunday to Friday, 7 am to 8 pm · Closed on Saturday",
+    lang
+  );
+  const localizedCompanyName = translateCompanyName(catalog.settings.companyName, lang);
+  const localizedCompanyAddress = translateCompanyAddress(catalog.settings.companyAddress, lang);
+  const localizedDisplayLocation = isNe
+    ? [
+        siteLocality.trim(),
+        localUnit.trim() ? translateLocalUnitSuffix(localUnit.trim(), lang) : "",
+        translateDistrictName(location, lang),
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : displayLocation;
 
   return (
     <div className="agent-studio">
       <div className="ae-toolbar no-print">
-        <h1>Agent Greenhouse Estimation</h1>
-        <div className="ae-modes" role="group" aria-label="Estimation views">
+        <h1>{tr("Agent Greenhouse Estimation", "एजेन्ट ग्रीनहाउस इस्टिमेसन")}</h1>
+        <div className="ae-modes" role="group" aria-label={tr("Estimation views", "दृश्य छान्नुहोस्")}>
           <button type="button" onClick={() => setViewMode("estimator")} aria-pressed={viewMode === "estimator"}>
-            <Box size={16} /> Estimator &amp; 3D
+            <Box size={16} /> {tr("Estimator & 3D", "इस्टिमेटर र ३डी")}
           </button>
           <button type="button" onClick={() => setViewMode("paper-bill")} aria-pressed={viewMode === "paper-bill"}>
-            <FileText size={16} /> Paper Bill
+            <FileText size={16} /> {tr("Paper Bill", "कागजी बिल")}
           </button>
           <button type="button" onClick={() => setViewMode("eng-estimate")} aria-pressed={viewMode === "eng-estimate"}>
-            <ClipboardList size={16} /> Eng. Package (5p)
+            <ClipboardList size={16} /> {tr("Eng. Package (5p)", "इन्जिनियरिङ प्याकेज (५ पाना)")}
           </button>
         </div>
         <div className="ae-tools">
           <button type="button" onClick={() => setShowAdminDrawer((s) => !s)}
             aria-expanded={showAdminDrawer} className="ae-button">
-            <SlidersHorizontal size={16} /> Default Rates
+            <SlidersHorizontal size={16} /> {tr("Default Rates", "डिफल्ट दररेट")}
           </button>
           <Link href="/master-data" className="ae-button">
-            <Settings2 size={16} /> Rate Master
+            <Settings2 size={16} /> {tr("Rate Master", "दररेट मास्टर")}
           </Link>
           <button type="button" onClick={handlePrintPaperBill} className="ae-button ae-primary">
-            <Printer size={16} /> Print Bill
+            <Printer size={16} /> {tr("Print Bill", "बिल प्रिन्ट")}
           </button>
         </div>
       </div>
@@ -737,19 +774,19 @@ export function AgentEstimationStudio({
       {/* ================================================================= */}
       {viewMode === "estimator" && (
         <div className="no-print ae-workspace">
-          <SectionNavigation total={formatNPR(result.grandTotalNPR, { decimals: 2 })} />
+          <SectionNavigation total={formatNPRLocalized(result.grandTotalNPR, lang, { decimals: 2 })} />
           <div className="ae-config">
             <section id="customer" className="ae-section">
-              <SectionHeading icon={UserRound}>Customer &amp; Site Details</SectionHeading>
+              <SectionHeading icon={UserRound}>{tr("Customer & Site Details", "ग्राहक र साइट विवरण")}</SectionHeading>
               <div className="ae-customer-grid">
                 <div>
                   <label className={labelCls} htmlFor="customerName">
-                    Customer / Farm Name <span>(for Bill)</span>
+                    {tr("Customer / Farm Name", "ग्राहक / फार्मको नाम")} <span>({tr("for Bill", "बिलको लागि")})</span>
                   </label>
                   <input
                     id="customerName"
                     type="text"
-                    placeholder="e.g. Gandaki Krishi Farm"
+                    placeholder={tr("e.g. Gandaki Krishi Farm", "जस्तै: गण्डकी कृषि फार्म")}
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     className={inputCls}
@@ -757,14 +794,14 @@ export function AgentEstimationStudio({
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="customerPan">
-                    Customer PAN No. <span>(Optional · 9 Digits)</span>
+                    {tr("Customer PAN No.", "ग्राहक प्यान नं.")} <span>({tr("Optional · 9 Digits", "ऐच्छिक · ९ अङ्क")})</span>
                   </label>
                   <input
                     id="customerPan"
                     type="text"
                     inputMode="numeric"
                     maxLength={9}
-                    placeholder="Optional 9-digit PAN"
+                    placeholder={tr("Optional 9-digit PAN", "ऐच्छिक ९ अङ्कको प्यान")}
                     value={customerPan}
                     onChange={(e) =>
                       setCustomerPan(e.target.value.replace(/\D/g, "").slice(0, 9))
@@ -774,12 +811,12 @@ export function AgentEstimationStudio({
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="customerPhone">
-                    Customer Phone <span>(Optional)</span>
+                    {tr("Customer Phone", "सम्पर्क फोन")} <span>({tr("Optional", "ऐच्छिक")})</span>
                   </label>
                   <input
                     id="customerPhone"
                     type="text"
-                    placeholder="e.g. 98560-XXXXX"
+                    placeholder={tr("e.g. 98560-XXXXX", "जस्तै: ९८५६०-XXXXX")}
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     className={inputCls}
@@ -787,7 +824,7 @@ export function AgentEstimationStudio({
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="location">
-                    District <span>(All 77 Nepal Districts)</span>
+                    {tr("District", "जिल्ला")} <span>({tr("All 77 Nepal Districts", "सबै ७७ जिल्ला")})</span>
                   </label>
                   <select
                     id="location"
@@ -801,14 +838,14 @@ export function AgentEstimationStudio({
                   >
                     {NEPAL_DISTRICTS.map((d) => (
                       <option key={d} value={d}>
-                        {d}
+                        {translateDistrictName(d, lang)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="localUnit">
-                    Municipality / Palika <span>(NBC 105:2025 · 753 Units)</span>
+                    {tr("Municipality / Palika", "नगरपालिका / गाउँपालिका")} <span>({tr("NBC 105:2025 · 753 Units", "NBC १०५:२०२५ · ७५३ तह")})</span>
                   </label>
                   <select
                     id="localUnit"
@@ -820,23 +857,26 @@ export function AgentEstimationStudio({
                     className={inputCls}
                   >
                     <option value="">
-                      -- Select Palika (District max Z = {districtSeismicMaxZ.toFixed(2)}) --
+                      {tr(
+                        `-- Select Palika (District max Z = ${districtSeismicMaxZ.toFixed(2)}) --`,
+                        `-- स्थानीय तह छान्नुहोस् (जिल्ला अधिकतम Z = ${toDevanagariDigits(districtSeismicMaxZ.toFixed(2))}) --`
+                      )}
                     </option>
                     {districtLocalUnits.map((u) => (
                       <option key={u.localUnit} value={u.localUnit}>
-                        {u.localUnit} (Z = {u.z.toFixed(2)})
+                        {translateLocalUnitSuffix(u.localUnit, lang)} (Z = {isNe ? toDevanagariDigits(u.z.toFixed(2)) : u.z.toFixed(2)})
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="ae-locality">
                   <label className={labelCls} htmlFor="siteLocality">
-                    Ward / Tole <span>(Address only · Z = {seismicLookup.z.toFixed(2)} from {seismicLookup.matchedUnit ? "Palika" : "district max"})</span>
+                    {tr("Ward / Tole", "वडा / टोल / ठेगाना")} <span>({tr(`Address only · Z = ${seismicLookup.z.toFixed(2)} from ${seismicLookup.matchedUnit ? "Palika" : "district max"}`, `ठेगाना मात्र · Z = ${toDevanagariDigits(seismicLookup.z.toFixed(2))} (${seismicLookup.matchedUnit ? "पालिकाबाट" : "जिल्ला अधिकतम"})`)})</span>
                   </label>
                   <input
                     id="siteLocality"
                     type="text"
-                    placeholder="e.g. Ward 17, Birauta Tole"
+                    placeholder={tr("e.g. Ward 17, Birauta Tole", "जस्तै: वडा १७, बिरौटा टोल")}
                     value={siteLocality}
                     onChange={(e) => setSiteLocality(e.target.value)}
                     className={inputCls}
@@ -1067,20 +1107,20 @@ export function AgentEstimationStudio({
 
             {/* 02 · TOP SHAPE & POLYMER */}
             <section id="roof" className="ae-section ae-options">
-              <SectionHeading icon={RoofIcon} eyebrow="Roof Structure &amp; Polymer Cover">
-                Top Shape (Curve or Inverse V) &amp; Polymer Type
+              <SectionHeading icon={RoofIcon} eyebrow={tr("Roof Structure & Polymer Cover", "छानो संरचना र पोलिमर")}>
+                {tr("Top Shape (Curve or Inverse V) & Polymer Type", "छानोको आकार (कर्भ वा इन्भर्स-V) र पोलिमर प्रकार")}
               </SectionHeading>
 
               {/* Nepal Greenhouse Structural Standard Tier */}
               <div className="mb-4 rounded-xl border border-[#dce4d8] bg-[#f4f8f4] p-3 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#153d2b]">
-                    Nepal Structural Standard
+                    {tr("Nepal Structural Standard", "नेपाल संरचनात्मक मापदण्ड")}
                   </span>
                   <span className="text-[11px] font-semibold text-[#526356]">
                     {specTier === "govt-nvgh-2081"
-                      ? "76×2.0 col · 48×2.0 purlin · Ø45×90cm pier · Top ridge vent"
-                      : "60.3×2.5 col · 33.7×1.8 purlin · 30×30×60cm pier"}
+                      ? tr("76×2.0 col · 48×2.0 purlin · Ø45×90cm pier · Top ridge vent", "७६×२.० पिलर · ४८×२.० पर्लिन · Ø४५×९० से.मि. जग · माथिल्लो भेन्ट")
+                      : tr("60.3×2.5 col · 33.7×1.8 purlin · 30×30×60cm pier", "६०.३×२.५ पिलर · ३३.७×१.८ पर्लिन · ३०×३०×६० से.मि. जग")}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1094,9 +1134,9 @@ export function AgentEstimationStudio({
                         : "border-[#c7d3c4] bg-white text-[#153d2b] hover:bg-[#edf3ec]"
                     }`}
                   >
-                    <div className="font-extrabold">Low-Cost Polyhouse Tunnel</div>
+                    <div className="font-extrabold">{tr("Low-Cost Polyhouse Tunnel", "साधारण पोलीहाउस टनेल")}</div>
                     <div className={`text-[11px] ${specTier === "low-cost-tunnel" ? "text-[#d7edc9]" : "text-[#526356]"}`}>
-                      Economy 60/48/33.7 mm frame · 30×30×60 cm square pier
+                      {tr("Economy 60/48/33.7 mm frame · 30×30×60 cm square pier", "६०/४८/३३.७ मि.मि. फ्रेम · ३०×३०×६० से.मि. वर्गाकार जग")}
                     </div>
                   </button>
                   <button
@@ -1109,41 +1149,41 @@ export function AgentEstimationStudio({
                         : "border-[#c7d3c4] bg-white text-[#153d2b] hover:bg-[#edf3ec]"
                     }`}
                   >
-                    <div className="font-extrabold">Nepal Govt. NVGH (NCPVS 2081)</div>
+                    <div className="font-extrabold">{tr("Nepal Govt. NVGH (NCPVS 2081)", "सरकारी मापदण्ड NVGH (NCPVS २०८१)")}</div>
                     <div className={`text-[11px] ${specTier === "govt-nvgh-2081" ? "text-[#d7edc9]" : "text-[#526356]"}`}>
-                      76×2.0 col · 48×2.0 purlin · Ø45×90 cm pier · 0.9 m top vent
+                      {tr("76×2.0 col · 48×2.0 purlin · Ø45×90 cm pier · 0.9 m top vent", "७६×२.० पिलर · ४८×२.० पर्लिन · Ø४५×९० से.मि. जग · ०.९ मि. टप भेन्ट")}
                     </div>
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                   <label className="space-y-1">
                     <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-                      Foundation Pier Depth
+                      {tr("Foundation Pier Depth", "जगको गहिराइ")}
                     </span>
                     <select
                       value={pierDepthM}
                       onChange={(e) => setPierDepthM(Number(e.target.value))}
                       className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold"
                     >
-                      <option value={0.6}>0.60 m (Standard Tunnel)</option>
-                      <option value={0.75}>0.75 m (NCPVS Min.)</option>
-                      <option value={0.9}>0.90 m (NCPVS Recommended)</option>
-                      <option value={1.0}>1.00 m (High-Wind / Deep)</option>
+                      <option value={0.6}>{tr("0.60 m (Standard Tunnel)", "०.६० मि. (साधारण टनेल)")}</option>
+                      <option value={0.75}>{tr("0.75 m (NCPVS Min.)", "०.७५ मि. (NCPVS न्यूनतम)")}</option>
+                      <option value={0.9}>{tr("0.90 m (NCPVS Recommended)", "०.९० मि. (NCPVS सिफारिस)")}</option>
+                      <option value={1.0}>{tr("1.00 m (High-Wind / Deep)", "१.०० मि. (धेरै हावा / गहिरो)")}</option>
                     </select>
                   </label>
                   <label className="space-y-1">
                     <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-                      Top Ridge Ventilation
+                      {tr("Top Ridge Ventilation", "माथिल्लो डाँडा भेन्टिलेसन")}
                     </span>
                     <select
                       value={topVentHeightM}
                       onChange={(e) => setTopVentHeightM(Number(e.target.value))}
                       className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold"
                     >
-                      <option value={0}>0 m (None — Closed Arch)</option>
-                      <option value={0.8}>0.80 m (NCPVS Min.)</option>
-                      <option value={0.9}>0.90 m (NCPVS Standard)</option>
-                      <option value={1.0}>1.00 m (High Ventilation)</option>
+                      <option value={0}>{tr("0 m (None — Closed Arch)", "० मि. (छैन — बन्द छानो)")}</option>
+                      <option value={0.8}>{tr("0.80 m (NCPVS Min.)", "०.८० मि. (NCPVS न्यूनतम)")}</option>
+                      <option value={0.9}>{tr("0.90 m (NCPVS Standard)", "०.९० मि. (NCPVS स्ट्यान्डर्ड)")}</option>
+                      <option value={1.0}>{tr("1.00 m (High Ventilation)", "१.०० मि. (उच्च भेन्टिलेसन)")}</option>
                     </select>
                   </label>
                 </div>
@@ -1395,20 +1435,20 @@ export function AgentEstimationStudio({
 
             {/* 04 · IRRIGATION, MOTOR & AUTO MIXTURE */}
             <section id="irrigation" className="ae-section ae-options">
-              <SectionHeading icon={IrrigationIcon} eyebrow="Irrigation, Equipment &amp; Sensors">
-                Drip, Motor, Auto Mixture &amp; Multi-Select Sensors
+              <SectionHeading icon={IrrigationIcon} eyebrow={tr("Irrigation, Equipment & Sensors", "सिँचाइ, उपकरण र सेन्सर")}>
+                {tr("Drip, Motor, Auto Mixture & Multi-Select Sensors", "थोपा सिँचाइ, मोटर, अटो-मिक्सर र सेन्सर")}
               </SectionHeading>
 
               <img
                 src="/images/sensors-automixture.jpg"
-                alt="Irrigation 1HP motor pump, disc filter, Venturi auto-mixture dosing barrel and climate sensor"
+                alt={tr("Irrigation 1HP motor pump, disc filter, Venturi auto-mixture dosing barrel and climate sensor", "१ HP मोटर पम्प, डिस्क फिल्टर, भेन्चुरी अटो-मिक्सर र क्लाइमेट सेन्सर")}
                 className="ae-option-photo object-[center_75%]"
               />
 
               <div className="ae-choice-grid ae-equipment">
                 <label className="ae-choice">
                   <span className="ae-choice-title">
-                    <span><Droplet aria-hidden="true" /> Drip Irrigation</span>
+                    <span><Droplet aria-hidden="true" /> {tr("Drip Irrigation", "थोपा सिँचाइ")}</span>
                     <input
                       type="checkbox"
                       checked={includeIrrigation}
@@ -1417,21 +1457,23 @@ export function AgentEstimationStudio({
                   </span>
                   <span className="ae-choice-detail">
                     {includeIrrigation
-                      ? `${result.numDams} dams (${result.dripLateralMeters}m)`
-                      : "Excluded"}
+                      ? isNe
+                        ? `${toDevanagariDigits(result.numDams)} ड्याङ (${toDevanagariDigits(result.dripLateralMeters)} मि.)`
+                        : `${result.numDams} dams (${result.dripLateralMeters}m)`
+                      : tr("Excluded", "नराखिएको")}
                   </span>
                   {includeIrrigation && (
                     <span className="ae-option-row mt-auto text-[12px] font-semibold">
-                      <span id="lines-label">Lines/dam:</span>
+                      <span id="lines-label">{tr("Lines/dam:", "लाइन/ड्याङ:")}</span>
                       <select
                         aria-labelledby="lines-label"
                         value={dripLinesPerDam}
                         onChange={(e) => setDripLinesPerDam(Number(e.target.value))}
                         className={inputCls}
                       >
-                        <option value={1}>1</option>
-                        <option value={2}>2</option>
-                        <option value={3}>3</option>
+                        <option value={1}>{isNe ? "१" : "1"}</option>
+                        <option value={2}>{isNe ? "२" : "2"}</option>
+                        <option value={3}>{isNe ? "३" : "3"}</option>
                       </select>
                     </span>
                   )}
@@ -1439,16 +1481,16 @@ export function AgentEstimationStudio({
 
                 <label className="ae-choice">
                   <span className="ae-choice-title">
-                    <span><Cog aria-hidden="true" /> Water Motor</span>
+                    <span><Cog aria-hidden="true" /> {tr("Water Motor", "पानी मोटर")}</span>
                     <input
                       type="checkbox"
                       checked={includeMotor}
                       onChange={(e) => setIncludeMotor(e.target.checked)}
                     />
                   </span>
-                  <span className="ae-choice-detail">1 HP Pump Set</span>
+                  <span className="ae-choice-detail">{tr("1 HP Pump Set", "१ HP पम्प सेट")}</span>
                   <span className="ae-option-price mt-auto">
-                    {formatNPR(catalog.settings.motorPumpRateNPR ?? 18500, {
+                    {formatNPRLocalized(catalog.settings.motorPumpRateNPR ?? 18500, lang, {
                       decimals: 0,
                     })}
                   </span>
@@ -1456,16 +1498,16 @@ export function AgentEstimationStudio({
 
                 <label className="ae-choice">
                   <span className="ae-choice-title">
-                    <span><FlaskConical aria-hidden="true" /> Auto Mixture</span>
+                    <span><FlaskConical aria-hidden="true" /> {tr("Auto Mixture", "अटो-मिक्सर")}</span>
                     <input
                       type="checkbox"
                       checked={includeAutoMixture}
                       onChange={(e) => setIncludeAutoMixture(e.target.checked)}
                     />
                   </span>
-                  <span className="ae-choice-detail">Auto Nutrient Dosing</span>
+                  <span className="ae-choice-detail">{tr("Auto Nutrient Dosing", "स्वचालित मल घोल प्रणाली")}</span>
                   <span className="ae-option-price mt-auto">
-                    {formatNPR(catalog.settings.autoMixtureRateNPR ?? 24000, {
+                    {formatNPRLocalized(catalog.settings.autoMixtureRateNPR ?? 24000, lang, {
                       decimals: 0,
                     })}
                   </span>
@@ -1479,11 +1521,11 @@ export function AgentEstimationStudio({
                 icon={EquipmentIcon}
                 action={result.sensorsSubtotalNPR > 0 && (
                   <span className="ae-option-price">
-                    Sensors: {formatNPR(result.sensorsSubtotalNPR, { decimals: 0 })}
+                    {tr("Sensors:", "सेन्सर:")} {formatNPRLocalized(result.sensorsSubtotalNPR, lang, { decimals: 0 })}
                   </span>
                 )}
               >
-                Sensors (Select Any Combination)
+                {tr("Sensors (Select Any Combination)", "सेन्सरहरू (आवश्यकता अनुसार छान्नुहोस्)")}
               </SectionHeading>
 
               <div className="grid gap-[10px]">
@@ -1491,6 +1533,7 @@ export function AgentEstimationStudio({
                   const qty = getSensorQty(sensor.id);
                   const selected = qty > 0;
                   const SensorIcon = sensorIcons.get(sensor.code) ?? EquipmentIcon;
+                  const displayName = translateCatalogItemName(sensor.name, lang);
                   return (
                     <div key={sensor.id} className="ae-choice ae-sensor">
                       <button
@@ -1501,30 +1544,30 @@ export function AgentEstimationStudio({
                       >
                         <SensorIcon size={22} strokeWidth={1.75} aria-hidden="true" />
                         <span>
-                          <span className="ae-choice-title">{sensor.name}</span>
+                          <span className="ae-choice-title">{displayName}</span>
                           <span className="ae-choice-detail">
                             {sensor.category} ·{" "}
-                            {formatNPR(sensor.rateNPR, { decimals: 0 })}/{sensor.unit}
+                            {formatNPRLocalized(sensor.rateNPR, lang, { decimals: 0 })}/{sensor.unit}
                           </span>
                         </span>
                       </button>
 
                       {selected ? (
-                        <div className="ae-stepper" role="group" aria-label={sensor.name}>
+                        <div className="ae-stepper" role="group" aria-label={displayName}>
                           <button
                             type="button"
                             onClick={() => setSensorQty(sensor.id, qty - 1)}
-                            aria-label="Decrease sensor quantity"
+                            aria-label={tr("Decrease sensor quantity", "संख्या घटाउनुहोस्")}
                           >
                             <Minus size={16} aria-hidden="true" />
                           </button>
                           <span className="min-w-[24px] text-center" aria-live="polite">
-                            {qty}
+                            {isNe ? toDevanagariDigits(qty) : qty}
                           </span>
                           <button
                             type="button"
                             onClick={() => setSensorQty(sensor.id, qty + 1)}
-                            aria-label="Increase sensor quantity"
+                            aria-label={tr("Increase sensor quantity", "संख्या बढाउनुहोस्")}
                           >
                             <Plus size={16} aria-hidden="true" />
                           </button>
@@ -1534,9 +1577,9 @@ export function AgentEstimationStudio({
                           type="button"
                           onClick={() => toggleSensor(sensor.id)}
                           className="ae-option-btn"
-                          aria-label={`+ Add ${sensor.name}`}
+                          aria-label={`+ ${displayName}`}
                         >
-                          + Add
+                          {tr("+ Add", "+ थप्नुहोस्")}
                         </button>
                       )}
                     </div>
@@ -1547,8 +1590,8 @@ export function AgentEstimationStudio({
 
             {/* 05 · LUMPSUM / लमसम् & VAT */}
             <section id="costs" className="ae-section ae-options">
-              <SectionHeading icon={CostsIcon} eyebrow="Lumpsum &amp; Tax">
-                Lumpsum / लमसम् (Small Irons, थाक्रा &amp; Misc)
+              <SectionHeading icon={CostsIcon} eyebrow={tr("Lumpsum & Tax", "लमसम् र भ्याट")}>
+                {tr("Lumpsum / लमसम् (Small Irons, थाक्रा & Misc)", "लमसम् (साना फलाम, थाक्रा, तार र फुटकर)")}
               </SectionHeading>
 
               <div className="grid grid-cols-4 gap-2">
@@ -1560,14 +1603,18 @@ export function AgentEstimationStudio({
                     aria-pressed={lumpsumNPR === amt}
                     className="ae-option-btn"
                   >
-                    {amt === 0 ? "Clear" : `+${(amt / 1000).toFixed(0)}k`}
+                    {amt === 0
+                      ? tr("Clear", "हटाउनुहोस्")
+                      : isNe
+                        ? `${toDevanagariDigits((amt / 1000).toFixed(0))} हजार`
+                        : `+${(amt / 1000).toFixed(0)}k`}
                   </button>
                 ))}
               </div>
 
               <div className="ae-choice-grid">
                 <div>
-                  <label className={labelCls} htmlFor="lumpsum">Lumpsum Amount (NPR)</label>
+                  <label className={labelCls} htmlFor="lumpsum">{tr("Lumpsum Amount (NPR)", "लमसम् रकम (रू.)")}</label>
                   <NumericInput
                     id="lumpsum"
                     min={0}
@@ -1579,11 +1626,11 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="lumpsum-note">Short Note (Optional)</label>
+                  <label className={labelCls} htmlFor="lumpsum-note">{tr("Short Note (Optional)", "छोटो विवरण (ऐच्छिक)")}</label>
                   <input
                     id="lumpsum-note"
                     type="text"
-                    placeholder="Small irons, थाक्रा, ropes, nails..."
+                    placeholder={tr("Small irons, थाक्रा, ropes, nails...", "साना फलाम, थाक्रा, डोरी, किला...")}
                     value={lumpsumNote}
                     onChange={(e) => setLumpsumNote(e.target.value)}
                     className={inputCls}
@@ -1593,23 +1640,31 @@ export function AgentEstimationStudio({
 
               <div>
                 <label className={labelCls} htmlFor="estimator-remarks">
-                  Bill Remarks / कैफियत (Printed on Official Paper Bill)
+                  {tr("Bill Remarks / कैफियत (Printed on Official Paper Bill)", "बिल कैफियत / शर्तहरू (प्रिन्ट हुने बिलमा देखिन्छ)")}
                 </label>
                 <textarea
                   id="estimator-remarks"
                   rows={3}
-                  placeholder="Write payment schedule, delivery terms, site conditions, or special notes..."
-                  value={billRemarks}
+                  placeholder={tr("Write payment schedule, delivery terms, site conditions, or special notes...", "भुक्तानी तालिका, ढुवानी, साइट अवस्था वा विशेष टिप्पणी लेख्नुहोस्...")}
+                  value={resolvedBillRemarks}
                   onChange={(e) => setBillRemarks(e.target.value)}
                   className={inputCls}
                 />
                 <div className="ae-choice-grid ae-snippets mt-3">
-                  {[
-                    "50% advance, 40% on delivery, 10% on completion.",
-                    "Civil pit digging & electricity by client.",
-                    "Transport outside Pokhara Valley extra as actual.",
-                    "1-year workmanship warranty on steel structure.",
-                  ].map((snippet) => (
+                  {(isNe
+                    ? [
+                        "५०% पेश्की, ४०% सामान पुग्दा, १०% काम सकिएपछि।",
+                        "खाल्डो खन्ने र बिजुली लाइन ग्राहकको हुनेछ।",
+                        "पोखरा उपत्यका बाहिर ढुवानी खर्च वास्तविक अनुसार थप।",
+                        "स्टिल संरचनामा १ वर्षको कार्य-वारेन्टी।",
+                      ]
+                    : [
+                        "50% advance, 40% on delivery, 10% on completion.",
+                        "Civil pit digging & electricity by client.",
+                        "Transport outside Pokhara Valley extra as actual.",
+                        "1-year workmanship warranty on steel structure.",
+                      ]
+                  ).map((snippet) => (
                     <button
                       key={snippet}
                       type="button"
@@ -1634,8 +1689,8 @@ export function AgentEstimationStudio({
 
               <label className="ae-choice ae-tax">
                 <span>
-                  <span className="ae-choice-title">Include 13% Nepal VAT</span>
-                  <span className="ae-choice-detail">Uncheck for VAT-exempt farmer estimates</span>
+                  <span className="ae-choice-title">{tr("Include 13% Nepal VAT", "१३% नेपाल भ्याट (VAT) जोड्नुहोस्")}</span>
+                  <span className="ae-choice-detail">{tr("Uncheck for VAT-exempt farmer estimates", "भ्याट छुट किसान अनुमानका लागि हटाउनुहोस्")}</span>
                 </span>
                 <input
                   type="checkbox"
@@ -1647,14 +1702,14 @@ export function AgentEstimationStudio({
           </div>
 
           {/* RIGHT COLUMN: Realistic 3D View / Real Photo + Total Installation Ledger */}
-          <aside className="ae-review" aria-label="Visualization and estimate">
+          <aside className="ae-review" aria-label={tr("Visualization and estimate", "दृश्य र लागत अनुमान")}>
             <div className="ae-preview" id="preview">
               <div className="ae-tabs">
                 <button type="button" onClick={() => setVisualTab("3d")} aria-pressed={visualTab === "3d"}>
-                  <Box size={17} /> Live 3D Structural Model
+                  <Box size={17} /> {tr("Live 3D Structural Model", "लाइभ ३डी मोडेल")}
                 </button>
                 <button type="button" onClick={() => setVisualTab("photo")} aria-pressed={visualTab === "photo"}>
-                  <Images size={17} /> Real Reference Photos
+                  <Images size={17} /> {tr("Real Reference Photos", "वास्तविक फोटोहरू")}
                 </button>
               </div>
 
@@ -1730,30 +1785,38 @@ export function AgentEstimationStudio({
             <section className="ae-ledger" id="quotation">
               <div className="ae-total">
                 <div>
-                  <h3>Total Installation Cost</h3>
-                  <strong aria-label="Total Price">{formatNPR(result.grandTotalNPR, { decimals: 2 })}</strong>
+                  <h3>{tr("Total Installation Cost", "कुल जडान लागत")}</h3>
+                  <strong aria-label={tr("Total Price", "कुल रकम")}>{formatNPRLocalized(result.grandTotalNPR, lang, { decimals: 2 })}</strong>
                 </div>
                 <div>
-                  <span>{formatNPR(result.costPerSqmNPR, { decimals: 0 })}/m²</span>
-                  <span>{formatNPR(result.costPerSqftNPR, { decimals: 0 })}/ft²</span>
+                  <span>{formatNPRLocalized(result.costPerSqmNPR, lang, { decimals: 0 })}/{tr("m²", "व.मि.")}</span>
+                  <span>{formatNPRLocalized(result.costPerSqftNPR, lang, { decimals: 0 })}/{tr("ft²", "व.फि.")}</span>
                 </div>
               </div>
               <div className="ae-site">
-                <MapPin size={15} /><span>{displayLocation}</span><b>{result.areaSqm} m²</b>
+                <MapPin size={15} /><span>{localizedDisplayLocation}</span><b>{isNe ? `${toDevanagariDigits(result.areaSqm)} व.मि.` : `${result.areaSqm} m²`}</b>
               </div>
               {preliminaryCheck.reviewCount > 0 && (
                 <div className="my-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] leading-snug text-[#92400e]">
-                  <strong>Budget Estimate — {preliminaryCheck.reviewCount}/{preliminaryCheck.checks.length} structural checks flagged (Z = {preliminaryCheck.basis.seismicZoneZ.toFixed(2)}{preliminaryCheck.basis.seismicSource === "engineer_override" ? ", override" : ""}):</strong> Review Page 5 calc sheet &amp; NEC engineer before fixed-price supply or construction.
+                  <strong>
+                    {isNe
+                      ? `बजेट अनुमान — ${toDevanagariDigits(preliminaryCheck.reviewCount)}/${toDevanagariDigits(preliminaryCheck.checks.length)} संरचनात्मक जाँचमा ध्यान आवश्यक (Z = ${toDevanagariDigits(preliminaryCheck.basis.seismicZoneZ.toFixed(2))}${preliminaryCheck.basis.seismicSource === "engineer_override" ? ", ओभरराइड" : ""}):`
+                      : `Budget Estimate — ${preliminaryCheck.reviewCount}/${preliminaryCheck.checks.length} structural checks flagged (Z = ${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? ", override" : ""}):`}
+                  </strong>{" "}
+                  {tr("Review Page 5 calc sheet & NEC engineer before fixed-price supply or construction.", "निर्माण वा निश्चित मूल्य सम्झौताअघि पाना ५ र NEC इन्जिनियरसँग जाँच गराउनुहोस्।")}
                 </div>
               )}
               {result.polymerNeedsSeam && (
                 <div className="my-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] leading-snug text-[#92400e]">
-                  <strong>Film Width Notice:</strong> Needs {result.requiredPolymerWidthM}m across span, selected roll is {result.polymerRollWidthM}m wide — specify seam/overlap or wider film.
+                  <strong>{tr("Film Width Notice:", "पोलिमर चौडाइ सूचना:")}</strong>{" "}
+                  {isNe
+                    ? `${toDevanagariDigits(result.requiredPolymerWidthM)} मि. चाहिनेमा छानिएको रोल ${toDevanagariDigits(result.polymerRollWidthM)} मि. मात्र छ — जोड्ने (सिम/ओभरल्याप) वा फराकिलो रोल राख्नुहोस्।`
+                    : `Needs ${result.requiredPolymerWidthM}m across span, selected roll is ${result.polymerRollWidthM}m wide — specify seam/overlap or wider film.`}
                 </div>
               )}
               {result.bedFitWarning && (
                 <div className="my-2 rounded-lg border border-[#b91c1c] bg-[#fef2f2] px-2.5 py-1.5 text-[11px] leading-snug text-[#991b1b]">
-                  <strong>Bed Layout Error:</strong> {result.bedFitWarning}
+                  <strong>{tr("Bed Layout Error:", "ड्याङ नाप त्रुटि:")}</strong> {result.bedFitWarning}
                 </div>
               )}
               {result.lineItems.map((line) => (
@@ -1762,20 +1825,20 @@ export function AgentEstimationStudio({
                     <p>{line.label}</p>
                     <small>{line.qtyLabel} · {line.detail}</small>
                   </div>
-                  <b>{formatNPR(line.amountNPR, { decimals: 0 })}</b>
+                  <b>{formatNPRLocalized(line.amountNPR, lang, { decimals: 0 })}</b>
                 </div>
               ))}
               <div className="ae-line">
-                <span>Sub-Total</span><b>{formatNPR(result.subTotalNPR, { decimals: 2 })}</b>
+                <span>{tr("Sub-Total", "जम्मा (भ्याट बाहेक)")}</span><b>{formatNPRLocalized(result.subTotalNPR, lang, { decimals: 2 })}</b>
               </div>
               <div className="ae-line">
-                <span>VAT ({result.vatEnabled ? result.vatRatePercent + "%" : "Exempt"})</span>
-                <b>{formatNPR(result.vatAmountNPR, { decimals: 2 })}</b>
+                <span>{isNe ? `भ्याट (${result.vatEnabled ? `${toDevanagariDigits(result.vatRatePercent)}%` : "छुट"})` : `VAT (${result.vatEnabled ? result.vatRatePercent + "%" : "Exempt"})`}</span>
+                <b>{formatNPRLocalized(result.vatAmountNPR, lang, { decimals: 2 })}</b>
               </div>
-              <p className="ae-words"><b>Total Price</b> · {result.amountInWords}</p>
+              <p className="ae-words"><b>{tr("Total Price", "अक्षरेपी")}</b> · {result.amountInWords}</p>
               <div className="ae-ledger-actions">
                 <button type="button" onClick={() => setViewMode("paper-bill")} className="ae-button ae-primary">
-                  <FileText size={16} /> Open Paper Bill
+                  <FileText size={16} /> {tr("Open Paper Bill", "कागजी बिल हेर्नुहोस्")}
                 </button>
                 <button
                   type="button"
@@ -1789,9 +1852,7 @@ export function AgentEstimationStudio({
                     setLocalUnit("Pokhara Lekhnath Mahanagarpalika");
                     setSiteLocality("");
                     setCalcOverrides(null);
-                    setBillRemarks(
-                      "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Foundation pit excavation & M15 concrete included per CC-01 unless excluded in writing; electric power supply & site leveling by client. Verify Nepal IRD VAT applicability before issuing tax invoice."
-                    );
+                    setBillRemarks(DEFAULT_BILL_REMARKS_EN);
                     setLengthM(24);
                     setWidthM(8);
                     setGutterHeightM(3.0);
@@ -1819,7 +1880,7 @@ export function AgentEstimationStudio({
                   }}
                   className="ae-button"
                 >
-                  <RotateCcw size={15} /> New Quote / Reset
+                  <RotateCcw size={15} /> {tr("New Quote / Reset", "नयाँ कोटेशन / रिसेट")}
                 </button>
               </div>
             </section>
@@ -1836,22 +1897,22 @@ export function AgentEstimationStudio({
         <div className="no-print mx-auto mb-8 font-sans max-w-[860px] rounded-2xl border border-[#dce4d8] bg-white/95 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <label htmlFor="paper-bill-remarks" className="text-sm font-extrabold text-[#153d2b]">
-              Remarks / कैफियत (Updates live on the printable paper bill below)
+              {tr("Remarks / कैफियत (Updates live on the printable paper bill below)", "कैफियत / शर्तहरू (तलको बिलमा तुरुन्त बदलिन्छ)")}
             </label>
             <button
               type="button"
               onClick={() => setBillRemarks("")}
               className="text-xs font-bold text-[#617263] hover:text-[#991b1b]"
             >
-              Clear (leave blank lines for pen)
+              {tr("Clear (leave blank lines for pen)", "खाली गर्नुहोस् (कलमले लेख्नको लागि)")}
             </button>
           </div>
           <textarea
             id="paper-bill-remarks"
             rows={2}
-            value={billRemarks}
+            value={resolvedBillRemarks}
             onChange={(e) => setBillRemarks(e.target.value)}
-            placeholder="Add special payment terms, delivery instructions, warranty or site remarks..."
+            placeholder={tr("Add special payment terms, delivery instructions, warranty or site remarks...", "भुक्तानी शर्त, ढुवानी, वारेन्टी वा साइट सम्बन्धी कैफियत लेख्नुहोस्...")}
             className="w-full rounded-xl border border-[#c7d3c4] bg-[#fcfbf7] px-4 py-3 text-base text-[#153d2b] placeholder:text-[#7f8f81] transition focus:border-[#287a50] focus:bg-white focus:outline-none"
           />
         </div>
@@ -1870,12 +1931,12 @@ export function AgentEstimationStudio({
           <div className="border border-[#1b2821] p-4 sm:p-7 print:p-3">
             {/* Top Utility Row */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#2c3a32] print:text-[10px]">
-              <div>Tel: {catalog.settings.companyPhone}</div>
+              <div>{tr("Tel:", "फोन:")} {isNe ? toDevanagariDigits(catalog.settings.companyPhone) : catalog.settings.companyPhone}</div>
               <div className="rounded border border-[#1b2821] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[#111815] print:text-[9px]">
-                Preliminary Budget Estimate — Subject to Site Survey &amp; NEC Review
+                {tr("Preliminary Budget Estimate — Subject to Site Survey & NEC Review", "प्रारम्भिक बजेट अनुमान — साइट जाँच र NEC इन्जिनियर स्वीकृति अधीन")}
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold">Company PAN:</span>
+                <span className="font-bold">{tr("Company PAN:", "कम्पनी प्यान:")}</span>
                 <PanBoxes pan={catalog.settings.companyPanVat} />
               </div>
             </div>
@@ -1883,13 +1944,13 @@ export function AgentEstimationStudio({
             {/* Real Company Letterhead */}
             <div className="mt-3 border-b-4 border-double border-[#1b2821] pb-3 text-center print:mt-1.5 print:pb-1.5">
               <h2 className="font-serif text-2xl font-black uppercase tracking-[0.06em] text-[#111815] sm:text-3xl print:text-xl">
-                {catalog.settings.companyName}
+                {localizedCompanyName}
               </h2>
               <p className="mt-0.5 text-sm font-bold text-[#1f2e26] print:text-[11px]">
-                {catalog.settings.companyAddress}
+                {localizedCompanyAddress}
               </p>
               <p className="mt-0.5 text-xs font-medium text-[#37473e] print:text-[10px]">
-                Phone: <strong>{catalog.settings.companyPhone}</strong> &nbsp;|&nbsp; Email:{" "}
+                {tr("Phone:", "फोन:")} <strong>{isNe ? toDevanagariDigits(catalog.settings.companyPhone) : catalog.settings.companyPhone}</strong> &nbsp;|&nbsp; {tr("Email:", "इमेल:")}{" "}
                 <strong>{catalog.settings.companyEmail}</strong> &nbsp;|&nbsp; {openingHours}
               </p>
             </div>
@@ -1897,13 +1958,13 @@ export function AgentEstimationStudio({
             {/* Meta & Customer Ruled Lines */}
             <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3 text-sm print:mt-1.5 print:text-[11px]">
               <div>
-                <span className="font-bold text-[#111815]">Estimate Ref.: </span>
+                <span className="font-bold text-[#111815]">{tr("Estimate Ref.: ", "अनुमान नं.: ")}</span>
                 <span className="border-b border-dotted border-[#4a5a51] px-2 font-mono font-bold">
                   AG-{new Date().getFullYear()}-{lengthM}X{widthM}-{projectId}
                 </span>
               </div>
               <div>
-                <span className="font-bold text-[#111815]">Date: </span>
+                <span className="font-bold text-[#111815]">{tr("Date: ", "मिति: ")}</span>
                 <span className="border-b border-dotted border-[#4a5a51] px-2 font-semibold">
                   {todayStr}
                 </span>
@@ -1914,27 +1975,27 @@ export function AgentEstimationStudio({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="flex items-baseline gap-2 sm:col-span-7">
                   <span className="shrink-0 font-bold text-[#111815]">
-                    M/s (Customer / Farm):
+                    {tr("M/s (Customer / Farm):", "श्री (ग्राहक / फार्म):")}
                   </span>
                   <div className="flex-1 border-b border-dotted border-[#4a5a51] px-1.5 font-bold text-[#111815]">
-                    {customerName.trim() || "Cash / Walk-in Greenhouse Estimate"}
+                    {customerName.trim() || tr("Cash / Walk-in Greenhouse Estimate", "नगद / ग्रीनहाउस लागत अनुमान")}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 sm:col-span-5 sm:justify-end">
-                  <span className="shrink-0 font-bold text-[#111815]">Buyer&apos;s PAN:</span>
+                  <span className="shrink-0 font-bold text-[#111815]">{tr("Buyer's PAN:", "खरिदकर्ताको प्यान:")}</span>
                   <PanBoxes pan={customerPan} />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <div className="flex items-baseline gap-2 sm:col-span-8">
-                  <span className="shrink-0 font-bold text-[#111815]">Site Location (Tole / District):</span>
+                  <span className="shrink-0 font-bold text-[#111815]">{tr("Site Location (Tole / District):", "साइट ठेगाना (टोल / जिल्ला):")}</span>
                   <div className="flex-1 border-b border-dotted border-[#4a5a51] px-1.5">
-                    {displayLocation}, Nepal
+                    {localizedDisplayLocation}, {tr("Nepal", "नेपाल")}
                   </div>
                 </div>
                 <div className="flex items-baseline gap-2 sm:col-span-4">
-                  <span className="shrink-0 font-bold text-[#111815]">Contact:</span>
+                  <span className="shrink-0 font-bold text-[#111815]">{tr("Contact:", "सम्पर्क:")}</span>
                   <div className="flex-1 border-b border-dotted border-[#4a5a51] px-1.5 font-mono">
                     {customerPhone.trim() || "—"}
                   </div>
@@ -1944,17 +2005,23 @@ export function AgentEstimationStudio({
 
             {/* Greenhouse Spec Summary Box */}
             <div className="mt-3 border border-[#2b3830] bg-[#f7f5ec] px-3 py-1.5 text-xs text-[#18221d] print:mt-1.5 print:py-1 print:text-[10px]">
-              <strong>Spec:</strong>{" "}
+              <strong>{tr("Spec:", "विवरण:")}</strong>{" "}
               <strong>
-                {lengthM}m × {widthM}m ({result.areaSqm} m²)
+                {isNe
+                  ? `${toDevanagariDigits(lengthM)} मि. × ${toDevanagariDigits(widthM)} मि. (${toDevanagariDigits(result.areaSqm)} व.मि.)`
+                  : `${lengthM}m × ${widthM}m (${result.areaSqm} m²)`}
               </strong>{" "}
-              | Top:{" "}
+              | {tr("Top:", "छानो:")}{" "}
               <strong>
-                {topShape === "InverseV" ? "Inverse-V" : "Curved Arch"} ({result.roofSlopeDeg}° slope, Ridge {result.effectiveRidgeHeightM}m)
+                {isNe
+                  ? `${translateRoofShape(topShape, lang)} (${toDevanagariDigits(result.roofSlopeDeg)}° ढलान, डाँडा ${toDevanagariDigits(result.effectiveRidgeHeightM)} मि.)`
+                  : `${topShape === "InverseV" ? "Inverse-V" : "Curved Arch"} (${result.roofSlopeDeg}° slope, Ridge ${result.effectiveRidgeHeightM}m)`}
               </strong>{" "}
-              | Frame: <strong>{pipeMaterialType}</strong> | Dams:{" "}
+              | {tr("Frame:", "फ्रेम:")} <strong>{translatePipeMaterial(pipeMaterialType, lang)}</strong> | {tr("Dams:", "ड्याङ:")}{" "}
               <strong>
-                {result.numDams} ({damWidthM}m / {damGapCm}cm gap)
+                {isNe
+                  ? `${toDevanagariDigits(result.numDams)} (${toDevanagariDigits(damWidthM)} मि. / ${toDevanagariDigits(damGapCm)} से.मि. बाटो)`
+                  : `${result.numDams} (${damWidthM}m / ${damGapCm}cm gap)`}
               </strong>
             </div>
 
@@ -1963,20 +2030,20 @@ export function AgentEstimationStudio({
               <table className="paper-bill-table text-xs sm:text-[12.5px] print:text-[10px]">
                 <thead>
                   <tr className="bg-[#eae7da] font-bold text-[#111815]">
-                    <th className="px-1.5 py-1.5 text-center w-8 print:py-1">S.N.</th>
+                    <th className="px-1.5 py-1.5 text-center w-8 print:py-1">{tr("S.N.", "सि.नं.")}</th>
                     <th className="px-2.5 py-1.5 text-left print:py-1">
-                      Particulars / Material &amp; Installation Details
+                      {tr("Particulars / Material & Installation Details", "विवरण (सामग्री तथा जडान)")}
                     </th>
-                    <th className="px-2 py-1.5 text-center w-24 print:py-1">Qty / Area</th>
-                    <th className="px-2 py-1.5 text-right w-24 print:py-1">Rate</th>
-                    <th className="px-2.5 py-1.5 text-right w-28 print:py-1">Amount (Rs.)</th>
+                    <th className="px-2 py-1.5 text-center w-24 print:py-1">{tr("Qty / Area", "परिमाण / क्षेत्र")}</th>
+                    <th className="px-2 py-1.5 text-right w-24 print:py-1">{tr("Rate", "दर")}</th>
+                    <th className="px-2.5 py-1.5 text-right w-28 print:py-1">{tr("Amount (Rs.)", "रकम (रू.)")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.lineItems.map((item, idx) => (
                     <tr key={item.id}>
                       <td className="px-1.5 py-1.5 text-center tabular-nums print:py-1">
-                        {idx + 1}
+                        {isNe ? toDevanagariDigits(idx + 1) : idx + 1}
                       </td>
                       <td className="px-2.5 py-1.5 print:py-1">
                         <div className="font-bold text-[#111815] leading-snug">{item.label}</div>
@@ -1989,7 +2056,7 @@ export function AgentEstimationStudio({
                         {item.unitRateLabel}
                       </td>
                       <td className="px-2.5 py-1.5 text-right font-bold tabular-nums print:py-1">
-                        {formatNPR(item.amountNPR, { decimals: 2, prefix: "" })}
+                        {formatNPRLocalized(item.amountNPR, lang, { decimals: 2, prefix: "" })}
                       </td>
                     </tr>
                   ))}
@@ -2003,35 +2070,37 @@ export function AgentEstimationStudio({
                       <div className="text-xs space-y-1.5 print:text-[9.5px] print:space-y-1">
                         <div>
                           <span className="font-bold uppercase text-[#111815]">
-                            In Words:{" "}
+                            {tr("In Words: ", "अक्षरेपी: ")}
                           </span>
                           <span className="border-b border-dotted border-[#4a5a51] font-semibold italic">
                             {result.amountInWords}
                           </span>
                         </div>
                         <div className="text-[11px] text-[#2c3a32] print:text-[9.5px]">
-                          <strong>Unit Cost:</strong>{" "}
-                          {formatNPR(result.costPerSqmNPR)}/sq.m ({formatNPR(result.costPerSqftNPR)}/sq.ft) · Validity: 30 days
+                          <strong>{tr("Unit Cost:", "प्रति एकाइ लागत:")}</strong>{" "}
+                          {formatNPRLocalized(result.costPerSqmNPR, lang)}/{tr("sq.m", "व.मि.")} ({formatNPRLocalized(result.costPerSqftNPR, lang)}/{tr("sq.ft", "व.फि.")}) · {tr("Validity: 30 days", "मान्य अवधि: ३० दिन")}
                         </div>
                       </div>
                     </td>
-                    <td className="px-2 py-1.5 text-right font-bold print:py-1">Sub-Total</td>
+                    <td className="px-2 py-1.5 text-right font-bold print:py-1">{tr("Sub-Total", "जम्मा")}</td>
                     <td className="px-2.5 py-1.5 text-right font-bold tabular-nums print:py-1">
-                      {formatNPR(result.subTotalNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(result.subTotalNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-2 py-1.5 text-right font-semibold print:py-1">
-                      VAT ({result.vatEnabled ? `${result.vatRatePercent}%` : "0%"})
+                      {isNe
+                        ? `भ्याट (${result.vatEnabled ? `${toDevanagariDigits(result.vatRatePercent)}%` : "०%"})`
+                        : `VAT (${result.vatEnabled ? `${result.vatRatePercent}%` : "0%"})`}
                     </td>
                     <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums print:py-1">
-                      {formatNPR(result.vatAmountNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(result.vatAmountNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   <tr className="bg-[#eae7da] text-sm font-black text-[#111815] print:text-[11px]">
-                    <td className="px-2 py-2 text-right print:py-1">GRAND TOTAL (NPR)</td>
+                    <td className="px-2 py-2 text-right print:py-1">{tr("GRAND TOTAL (NPR)", "कुल जम्मा (रू.)")}</td>
                     <td className="px-2.5 py-2 text-right tabular-nums underline decoration-double print:py-1">
-                      {formatNPR(result.grandTotalNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(result.grandTotalNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                 </tbody>
@@ -2044,24 +2113,33 @@ export function AgentEstimationStudio({
                 ? "border-[#b45309] bg-[#fffbeb] text-[#78350f]"
                 : "border-[#15803d] bg-[#f0fdf4] text-[#14532d]"
             }`}>
-              <strong>Engineering Screening Status:</strong>{" "}
+              <strong>{tr("Engineering Screening Status:", "संरचनात्मक जाँच अवस्था:")}</strong>{" "}
               {preliminaryCheck.reviewCount > 0
-                ? `REVIEW REQUIRED (${preliminaryCheck.reviewCount} of ${preliminaryCheck.checks.length} preliminary checks flagged · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""} — verify Eng. Package Page 5 before procurement or construction).`
-                : `Preliminary Pass (${preliminaryCheck.passedCount}/${preliminaryCheck.checks.length} · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""}) — Formal NEC-registered engineer review & stamp still required.`}{" "}
+                ? isNe
+                  ? `जाँच आवश्यक (${toDevanagariDigits(preliminaryCheck.checks.length)} मध्ये ${toDevanagariDigits(preliminaryCheck.reviewCount)} बुँदामा ध्यान आवश्यक · Z=${toDevanagariDigits(preliminaryCheck.basis.seismicZoneZ.toFixed(2))}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " इन्जिनियर ओभरराइड" : ""} — निर्माण वा खरिदअघि पाना ५ जाँच गर्नुहोस्)।`
+                  : `REVIEW REQUIRED (${preliminaryCheck.reviewCount} of ${preliminaryCheck.checks.length} preliminary checks flagged · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""} — verify Eng. Package Page 5 before procurement or construction).`
+                : isNe
+                  ? `प्रारम्भिक पास (${toDevanagariDigits(preliminaryCheck.passedCount)}/${toDevanagariDigits(preliminaryCheck.checks.length)} · Z=${toDevanagariDigits(preliminaryCheck.basis.seismicZoneZ.toFixed(2))}) — तैपनि NEC दर्ता इन्जिनियरको जाँच र छाप आवश्यक छ।`
+                  : `Preliminary Pass (${preliminaryCheck.passedCount}/${preliminaryCheck.checks.length} · Z=${preliminaryCheck.basis.seismicZoneZ.toFixed(2)}${preliminaryCheck.basis.seismicSource === "engineer_override" ? " engineer override" : ""}) — Formal NEC-registered engineer review & stamp still required.`}{" "}
               {result.polymerNeedsSeam
-                ? `Film roll warning: ${result.requiredPolymerWidthM}m needed > ${result.polymerRollWidthM}m roll width (detail seam/overlap). `
+                ? isNe
+                  ? `पोलिमर रोल सूचना: ${toDevanagariDigits(result.requiredPolymerWidthM)} मि. चाहिन्छ तर रोल ${toDevanagariDigits(result.polymerRollWidthM)} मि. मात्र छ (जोड्ने/ओभरल्याप विवरण राख्नुहोस्)। `
+                  : `Film roll warning: ${result.requiredPolymerWidthM}m needed > ${result.polymerRollWidthM}m roll width (detail seam/overlap). `
                 : ""}
-              C-profiles, locking wire, clamps, door hardware, gutters &amp; transport require itemized Full BOQ if not included in Lumpsum.
+              {tr(
+                "C-profiles, locking wire, clamps, door hardware, gutters & transport require itemized Full BOQ if not included in Lumpsum.",
+                "सी-प्रोफाइल, जिगज्याग तार, क्ल्याम्प, ढोका हार्डवेयर, गटर र ढुवानी लमसम् मा नपरे पूर्ण BOQ बाट अलग हिसाब गर्नुहोस्।"
+              )}
             </div>
 
             {/* Official Ruled Remarks / कैफियत Block */}
             <div className="mt-3 border border-[#2b3830] bg-[#fcfbf6] px-3 py-2 text-xs text-[#18221d] print:mt-2 print:py-1 print:text-[9.5px] print-avoid-break">
               <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815]">
-                Remarks / कैफियत:
+                {tr("Remarks / कैफियत:", "कैफियत / शर्तहरू:")}
               </p>
-              {billRemarks.trim() ? (
+              {resolvedBillRemarks.trim() ? (
                 <p className="mt-0.5 whitespace-pre-line leading-snug text-[#1f2e26]">
-                  {billRemarks.trim()}
+                  {resolvedBillRemarks.trim()}
                 </p>
               ) : (
                 <div className="mt-1.5 space-y-2 pb-0.5">
@@ -2075,21 +2153,31 @@ export function AgentEstimationStudio({
             <div className="mt-6 grid grid-cols-3 items-end gap-4 pt-2 text-xs text-[#18221d] print:mt-3 print:pt-1 print:text-[10px] print-avoid-break">
               <div>
                 <div className="w-40 border-b border-dotted border-[#1b2821]" />
-                <p className="mt-1 font-bold">Customer&apos;s Signature</p>
+                <p className="mt-1 font-bold">{tr("Customer's Signature", "ग्राहकको दस्तखत")}</p>
               </div>
               <div className="flex justify-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-[#8a948a] text-center text-[8.5px] font-semibold uppercase leading-tight text-[#718073] print:h-11 print:w-11">
-                  Official
-                  <br />
-                  Stamp
+                  {isNe ? (
+                    <>
+                      आधिकारिक
+                      <br />
+                      छाप
+                    </>
+                  ) : (
+                    <>
+                      Official
+                      <br />
+                      Stamp
+                    </>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col items-end text-right">
                 <div className="w-44 border-b border-dotted border-[#1b2821]" />
                 <p className="mt-1 font-bold">
-                  For: {catalog.settings.companyName}
+                  {tr("For:", "तर्फ़बाट:")} {localizedCompanyName}
                 </p>
-                <p className="text-[10.5px] text-[#4a5a51] print:text-[9px]">Authorized Signatory</p>
+                <p className="text-[10.5px] text-[#4a5a51] print:text-[9px]">{tr("Authorized Signatory", "अधिकृत दस्तखत")}</p>
               </div>
             </div>
           </div>
@@ -2108,7 +2196,7 @@ export function AgentEstimationStudio({
           customerPan={customerPan}
           customerPhone={customerPhone}
           district={location}
-          location={displayLocation}
+          location={localizedDisplayLocation}
           lengthM={lengthM}
           widthM={widthM}
           gutterHeightM={gutterHeightM}
@@ -2121,13 +2209,14 @@ export function AgentEstimationStudio({
           includeMotor={includeMotor}
           includeAutoMixture={includeAutoMixture}
           lumpsumNote={lumpsumNote}
-          billRemarks={billRemarks}
+          billRemarks={resolvedBillRemarks}
           settings={catalog.settings}
           result={result}
           captured3DSnapshot={captured3DSnapshot}
           onPrintDocument={handlePrintEngEstimate}
           calcStorageKey={calcStorageKey}
           onCalcOverridesChange={handleCalcOverridesChange}
+          lang={lang}
         />
       )}
     </div>

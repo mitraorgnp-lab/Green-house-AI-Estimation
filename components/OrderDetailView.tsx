@@ -37,7 +37,28 @@ import {
   loadLocalCatalog,
   patchLocalOrder,
 } from "@/lib/local-store";
-import { formatNPR, sqmToKatthaString, sqmToRopaniAanaString } from "@/lib/nepal-format";
+import {
+  amountInNepaliWordsDevanagari,
+  formatDateLocalized,
+  formatNPRLocalized,
+  sqmToKatthaLocalized,
+  sqmToRopaniAanaLocalized,
+  toDevanagariDigits,
+} from "@/lib/nepal-format";
+import {
+  translateBoqLineTitle,
+  translateCatalogItemName,
+  translateCompanyAddress,
+  translateCompanyName,
+  translateDistrictName,
+  translateFieldType,
+  translateOpeningHours,
+  translateOrderStatus,
+  translatePipeMaterial,
+  translateRoofShape,
+  translateUnit,
+} from "@/lib/nepal-i18n";
+import { useLanguage } from "./LanguageProvider";
 import type { StructuralCheckReport } from "@/lib/structural-check";
 import {
   buildEngineerHandoffReadme,
@@ -133,6 +154,7 @@ export function OrderDetailView({
   initialVisuals,
   databaseConnected = true,
 }: OrderDetailViewProps) {
+  const { lang, isNe, tr } = useLanguage();
   const [order, setOrder] = useState(initialOrder);
   const [activeTab, setActiveTab] = useState<OutputTab>("bill");
   const [structureBoq, setStructureBoq] = useState(initialStructureBoq);
@@ -477,6 +499,7 @@ export function OrderDetailView({
       coveringBoq,
       dripBoq,
       summary,
+      lang,
     });
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -692,9 +715,9 @@ export function OrderDetailView({
         <div className="inline-flex rounded-full border border-[#dce4d8] bg-white/85 p-1">
           {(
             [
-              { id: "bill", label: "Paper Bill (Quotation)" },
-              { id: "blueprint", label: "Structural Blueprints" },
-              { id: "ai-visuals", label: `Prompts & Visuals (${visuals.length})` },
+              { id: "bill", label: tr("Paper Bill (Quotation)", "कागजी बिल (कोटेशन)") },
+              { id: "blueprint", label: tr("Structural Blueprints", "संरचनात्मक नक्सा") },
+              { id: "ai-visuals", label: isNe ? `प्रम्प्ट र दृश्य (${toDevanagariDigits(visuals.length)})` : `Prompts & Visuals (${visuals.length})` },
             ] as const
           ).map((t) => (
             <button
@@ -845,12 +868,12 @@ export function OrderDetailView({
           <div className="border border-[#1b2821] p-5 sm:p-8">
             {/* Top Utility Row: Tel + PAN/VAT Boxes */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#2c3a32]">
-              <div>Tel: {settings.companyPhone}</div>
+              <div>{tr("Tel:", "फोन:")} {isNe ? toDevanagariDigits(settings.companyPhone) : settings.companyPhone}</div>
               <div className="rounded border border-[#1b2821] px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#111815]">
-                Quotation / Estimate Bill
+                {tr("Quotation / Estimate Bill", "कोटेशन / अनुमानित बिल")}
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold">PAN/VAT:</span>
+                <span className="font-bold">{tr("PAN/VAT:", "प्यान/भ्याट:")}</span>
                 <PanDigitBoxes pan={settings.companyPanVat} />
               </div>
             </div>
@@ -858,53 +881,49 @@ export function OrderDetailView({
             {/* Traditional Centered Nepali Supplier Letterhead */}
             <div className="mt-4 border-b-4 border-double border-[#1b2821] pb-4 text-center">
               <h1 className="font-serif text-2xl font-black uppercase tracking-[0.06em] text-[#111815] sm:text-3xl">
-                {settings.companyName}
+                {translateCompanyName(settings.companyName, lang)}
               </h1>
               <p className="mt-1 text-sm font-bold text-[#1f2e26]">
-                {settings.companyAddress}
+                {translateCompanyAddress(settings.companyAddress, lang)}
               </p>
               <p className="mt-0.5 text-xs font-medium text-[#37473e]">
-                Phone: <strong>{settings.companyPhone}</strong> &nbsp;|&nbsp; Email:{" "}
+                {tr("Phone:", "फोन:")} <strong>{isNe ? toDevanagariDigits(settings.companyPhone) : settings.companyPhone}</strong> &nbsp;|&nbsp; {tr("Email:", "इमेल:")}{" "}
                 <strong>{settings.companyEmail}</strong>
               </p>
               <p className="mt-0.5 text-xs text-[#4a5a51]">
-                Opening Hours: {openingHours}
+                {tr("Opening Hours:", "खुल्ने समय:")} {translateOpeningHours(openingHours, lang)}
               </p>
             </div>
 
             {/* Bill No & Date Strip */}
             <div className="mt-4 flex flex-wrap items-baseline justify-between gap-4 text-sm">
               <div className="flex items-baseline gap-2">
-                <span className="font-bold text-[#111815]">Bill / Quote No.:</span>
+                <span className="font-bold text-[#111815]">{tr("Bill / Quote No.:", "बिल / कोटेशन नं.:")}</span>
                 <span className="border-b border-dotted border-[#4a5a51] px-2 font-mono font-extrabold text-[#153d2b]">
                   {order.quoteNumber}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-5">
                 <div>
-                  <span className="font-bold text-[#111815]">Date: </span>
+                  <span className="font-bold text-[#111815]">{tr("Date: ", "मिति: ")}</span>
                   <span className="border-b border-dotted border-[#4a5a51] px-2 font-semibold">
-                    {new Date(order.orderDate).toLocaleDateString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatDateLocalized(order.orderDate, lang)}
                   </span>
                 </div>
                 <div>
-                  <span className="font-bold text-[#111815]">Valid Until: </span>
+                  <span className="font-bold text-[#111815]">{tr("Valid Until: ", "मान्य मिति: ")}</span>
                   <span className="border-b border-dotted border-[#4a5a51] px-2 font-semibold">
-                    {validUntilDate}
+                    {isNe ? toDevanagariDigits(order.validityDays) + " दिन" : validUntilDate}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Ruled Customer Details Block (Like Physical Printed Bill Pad) */}
+            {/* Ruled Customer Details Block */}
             <div className="mt-4 space-y-2.5 text-sm">
               <div className="flex items-baseline gap-2">
                 <span className="shrink-0 font-bold text-[#111815]">
-                  M/s (Customer / Farm):
+                  {tr("M/s (Customer / Farm):", "श्री (ग्राहक / फार्म):")}
                 </span>
                 <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 font-bold text-[#111815]">
                   {order.clientName}
@@ -913,13 +932,13 @@ export function OrderDetailView({
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
                 <div className="flex items-baseline gap-2 sm:col-span-7">
-                  <span className="shrink-0 font-bold text-[#111815]">Address:</span>
+                  <span className="shrink-0 font-bold text-[#111815]">{tr("Address:", "ठेगाना:")}</span>
                   <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 text-[#1f2e26]">
-                    {order.clientAddress}, {order.clientDistrict}, Nepal
+                    {order.clientAddress}, {translateDistrictName(order.clientDistrict, lang)}, {tr("Nepal", "नेपाल")}
                   </div>
                 </div>
                 <div className="flex items-baseline gap-2 sm:col-span-5">
-                  <span className="shrink-0 font-bold text-[#111815]">Phone:</span>
+                  <span className="shrink-0 font-bold text-[#111815]">{tr("Phone:", "फोन:")}</span>
                   <div className="flex-1 border-b border-dotted border-[#4a5a51] px-2 font-mono text-[#1f2e26]">
                     {order.clientPhone}
                   </div>
@@ -928,28 +947,29 @@ export function OrderDetailView({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#111815]">Buyer&apos;s PAN:</span>
+                  <span className="font-bold text-[#111815]">{tr("Buyer's PAN:", "खरिदकर्ताको प्यान:")}</span>
                   <PanDigitBoxes pan={order.clientPanNo} />
                 </div>
                 <div className="text-xs font-semibold text-[#2c3a32]">
-                  Site Context: <strong>{order.fieldType}</strong>
+                  {tr("Site Context:", "जग्गा प्रकार:")} <strong>{translateFieldType(order.fieldType, lang)}</strong> ·{" "}
+                  <strong>{translateOrderStatus(order.status, lang)}</strong>
                 </div>
               </div>
             </div>
 
             {/* Technical Spec Box */}
             <div className="mt-4 border border-[#2b3830] bg-[#f7f5ec] px-3.5 py-2 text-xs text-[#18221d]">
-              <strong>Greenhouse Specification:</strong> Size{" "}
+              <strong>{tr("Greenhouse Specification:", "ग्रीनहाउस विवरण:")}</strong> {tr("Size", "नाप")}{" "}
               <strong>
-                {order.lengthM}m × {order.widthM}m ({order.areaSqm} sq.m /{" "}
-                {geometry.areaSqft.toFixed(0)} sq.ft)
+                {isNe
+                  ? `${toDevanagariDigits(order.lengthM)} मि. × ${toDevanagariDigits(order.widthM)} मि. (${toDevanagariDigits(order.areaSqm)} व.मि. / ${toDevanagariDigits(geometry.areaSqft.toFixed(0))} व.फि.)`
+                  : `${order.lengthM}m × ${order.widthM}m (${order.areaSqm} sq.m / ${geometry.areaSqft.toFixed(0)} sq.ft)`}
               </strong>{" "}
-              &nbsp;|&nbsp; Top:{" "}
-              <strong>{order.roofShape === "V" ? "Inverse-V Gable" : "Curved Arch"}</strong>{" "}
-              (Gutter {order.gutterHeightM}m, Ridge {order.ridgeHeightM}m) &nbsp;|&nbsp;
-              Frame: <strong>{order.pipeMaterialType}</strong> ({geometry.totalColumns}{" "}
-              pillars @ {geometry.effectiveBaySpacingM}m) &nbsp;|&nbsp; Cover:{" "}
-              <strong>{order.polymerName}</strong>
+              &nbsp;|&nbsp; {tr("Top:", "छानो:")}{" "}
+              <strong>{translateRoofShape(order.roofShape, lang)}</strong>{" "}
+              ({tr("Gutter", "गटर")} {isNe ? `${toDevanagariDigits(order.gutterHeightM)} मि.` : `${order.gutterHeightM}m`}, {tr("Ridge", "डाँडा")} {isNe ? `${toDevanagariDigits(order.ridgeHeightM)} मि.` : `${order.ridgeHeightM}m`}) &nbsp;|&nbsp;
+              {tr("Frame:", "फ्रेम:")} <strong>{translatePipeMaterial(order.pipeMaterialType, lang)}</strong> &nbsp;|&nbsp; {tr("Cover:", "पोलिमर:")}{" "}
+              <strong>{translateCatalogItemName(order.polymerName, lang)}</strong>
             </div>
 
             {/* Optional Attached Visual */}
@@ -970,22 +990,23 @@ export function OrderDetailView({
               <table className="paper-bill-table text-xs sm:text-[13px]">
                 <thead>
                   <tr className="bg-[#eae7da] text-[#111815] font-bold">
-                    <th className="px-2 py-2 text-center w-10">S.N.</th>
+                    <th className="px-2 py-2 text-center w-10">{tr("S.N.", "सि.नं.")}</th>
                     <th className="px-3 py-2 text-left">
-                      Particulars / Material &amp; Work Description
+                      {tr("Particulars / Material & Work Description", "विवरण (सामग्री तथा काम)")}
                     </th>
-                    <th className="px-2 py-2 text-center w-16">Unit</th>
-                    <th className="px-2.5 py-2 text-right w-20">Qty</th>
-                    <th className="px-2.5 py-2 text-right w-28">Rate (Rs.)</th>
-                    <th className="px-3 py-2 text-right w-32">Amount (Rs.)</th>
+                    <th className="px-2 py-2 text-center w-16">{tr("Unit", "इकाइ")}</th>
+                    <th className="px-2.5 py-2 text-right w-20">{tr("Qty", "परिमाण")}</th>
+                    <th className="px-2.5 py-2 text-right w-28">{tr("Rate (Rs.)", "दर (रू.)")}</th>
+                    <th className="px-3 py-2 text-right w-32">{tr("Amount (Rs.)", "रकम (रू.)")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {/* Section A Header */}
                   <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
                     <td colSpan={6} className="px-3 py-1.5">
-                      A. Structure Steel Pipes ({order.pipeMaterialType} ·{" "}
-                      {summary.totalStandardPipesPcs} pcs / {summary.totalSteelWeightKg} kg)
+                      {isNe
+                        ? `क. स्टिल पाइप संरचना (${translatePipeMaterial(order.pipeMaterialType, lang)} · ${toDevanagariDigits(summary.totalStandardPipesPcs)} थान / ${toDevanagariDigits(summary.totalSteelWeightKg)} के.जी.)`
+                        : `A. Structure Steel Pipes (${order.pipeMaterialType} · ${summary.totalStandardPipesPcs} pcs / ${summary.totalSteelWeightKg} kg)`}
                     </td>
                   </tr>
                   {structureBoq.map((row) => {
@@ -1002,18 +1023,18 @@ export function OrderDetailView({
                         className={row.isOverridden ? "bg-[#fff8e1]" : ""}
                       >
                         <td className="px-2 py-1.5 text-center tabular-nums">
-                          {serialNo}
+                          {isNe ? toDevanagariDigits(serialNo) : serialNo}
                         </td>
                         <td className="px-3 py-1.5">
                           <div className="font-semibold text-[#111815]">
-                            {row.item}
+                            {translateBoqLineTitle(row.id, row.item, lang)}
                             {row.isOverridden ? " *" : ""}
                           </div>
                           <div className="text-[11px] text-[#4a5a51]">
-                            {row.pipeSpec} — {row.qtyMeters.toFixed(1)}m ({row.estimatedWeightKg.toFixed(1)} kg)
+                            {translateCatalogItemName(row.pipeSpec, lang)} — {isNe ? `${toDevanagariDigits(row.qtyMeters.toFixed(1))} मि. (${toDevanagariDigits(row.estimatedWeightKg.toFixed(1))} के.जी.)` : `${row.qtyMeters.toFixed(1)}m (${row.estimatedWeightKg.toFixed(1)} kg)`}
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center">{row.unit}</td>
+                        <td className="px-2 py-1.5 text-center">{translateUnit(row.unit, lang)}</td>
                         <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">
                           {editOverridesMode ? (
                             <input
@@ -1026,7 +1047,7 @@ export function OrderDetailView({
                               }
                             />
                           ) : (
-                            qtyInUnit
+                            isNe ? toDevanagariDigits(qtyInUnit) : qtyInUnit
                           )}
                         </td>
                         <td className="px-2.5 py-1.5 text-right tabular-nums">
@@ -1041,11 +1062,11 @@ export function OrderDetailView({
                               }
                             />
                           ) : (
-                            formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
+                            formatNPRLocalized(row.rateNPR, lang, { decimals: 2, prefix: "" })
                           )}
                         </td>
                         <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                          {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
+                          {formatNPRLocalized(row.amountNPR, lang, { decimals: 2, prefix: "" })}
                         </td>
                       </tr>
                     );
@@ -1054,7 +1075,7 @@ export function OrderDetailView({
                   {/* Section B Header */}
                   <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
                     <td colSpan={6} className="px-3 py-1.5">
-                      B. Polymer Cladding, Sidewall Jali, Hardware &amp; Footing Concrete
+                      {tr("B. Polymer Cladding, Sidewall Jali, Hardware & Footing Concrete", "ख. पोलिमर, साइडवाल जाली, हार्डवेयर र M15 मसला जग")}
                     </td>
                   </tr>
                   {coveringBoq.map((row) => {
@@ -1065,18 +1086,18 @@ export function OrderDetailView({
                         className={row.isOverridden ? "bg-[#fff8e1]" : ""}
                       >
                         <td className="px-2 py-1.5 text-center tabular-nums">
-                          {serialNo}
+                          {isNe ? toDevanagariDigits(serialNo) : serialNo}
                         </td>
                         <td className="px-3 py-1.5">
                           <div className="font-semibold text-[#111815]">
-                            {row.item}
+                            {translateBoqLineTitle(row.id, row.item, lang)}
                             {row.isOverridden ? " *" : ""}
                           </div>
                           <div className="text-[11px] text-[#4a5a51]">
-                            {row.specification}
+                            {translateCatalogItemName(row.specification, lang)}
                           </div>
                         </td>
-                        <td className="px-2 py-1.5 text-center">{row.unit}</td>
+                        <td className="px-2 py-1.5 text-center">{translateUnit(row.unit, lang)}</td>
                         <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">
                           {editOverridesMode ? (
                             <input
@@ -1089,7 +1110,7 @@ export function OrderDetailView({
                               }
                             />
                           ) : (
-                            row.qty
+                            isNe ? toDevanagariDigits(row.qty) : row.qty
                           )}
                         </td>
                         <td className="px-2.5 py-1.5 text-right tabular-nums">
@@ -1104,11 +1125,11 @@ export function OrderDetailView({
                               }
                             />
                           ) : (
-                            formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
+                            formatNPRLocalized(row.rateNPR, lang, { decimals: 2, prefix: "" })
                           )}
                         </td>
                         <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                          {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
+                          {formatNPRLocalized(row.amountNPR, lang, { decimals: 2, prefix: "" })}
                         </td>
                       </tr>
                     );
@@ -1119,8 +1140,9 @@ export function OrderDetailView({
                     <>
                       <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
                         <td colSpan={6} className="px-3 py-1.5">
-                          C. Drip Irrigation &amp; Fertigation ({geometry.numDripBeds} Beds ×{" "}
-                          {order.dripLinesPerBed} Laterals)
+                          {isNe
+                            ? `ग. थोपा सिँचाइ तथा फर्टिगेसन (${toDevanagariDigits(geometry.numDripBeds)} ड्याङ × ${toDevanagariDigits(order.dripLinesPerBed)} लाइन)`
+                            : `C. Drip Irrigation & Fertigation (${geometry.numDripBeds} Beds × ${order.dripLinesPerBed} Laterals)`}
                         </td>
                       </tr>
                       {dripBoq.map((row) => {
@@ -1131,18 +1153,18 @@ export function OrderDetailView({
                             className={row.isOverridden ? "bg-[#fff8e1]" : ""}
                           >
                             <td className="px-2 py-1.5 text-center tabular-nums">
-                              {serialNo}
+                              {isNe ? toDevanagariDigits(serialNo) : serialNo}
                             </td>
                             <td className="px-3 py-1.5">
                               <div className="font-semibold text-[#111815]">
-                                {row.item}
+                                {translateBoqLineTitle(row.id, row.item, lang)}
                                 {row.isOverridden ? " *" : ""}
                               </div>
                               <div className="text-[11px] text-[#4a5a51]">
-                                {row.specification}
+                                {translateCatalogItemName(row.specification, lang)}
                               </div>
                             </td>
-                            <td className="px-2 py-1.5 text-center">{row.unit}</td>
+                            <td className="px-2 py-1.5 text-center">{translateUnit(row.unit, lang)}</td>
                             <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">
                               {editOverridesMode ? (
                                 <input
@@ -1155,7 +1177,7 @@ export function OrderDetailView({
                                   }
                                 />
                               ) : (
-                                row.qty
+                                isNe ? toDevanagariDigits(row.qty) : row.qty
                               )}
                             </td>
                             <td className="px-2.5 py-1.5 text-right tabular-nums">
@@ -1172,11 +1194,11 @@ export function OrderDetailView({
                                   }
                                 />
                               ) : (
-                                formatNPR(row.rateNPR, { decimals: 2, prefix: "" })
+                                formatNPRLocalized(row.rateNPR, lang, { decimals: 2, prefix: "" })
                               )}
                             </td>
                             <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                              {formatNPR(row.amountNPR, { decimals: 2, prefix: "" })}
+                              {formatNPRLocalized(row.amountNPR, lang, { decimals: 2, prefix: "" })}
                             </td>
                           </tr>
                         );
@@ -1187,73 +1209,75 @@ export function OrderDetailView({
                   {/* Section D: Installation, Transport & Insurance */}
                   <tr className="bg-[#f4f2e8] font-bold text-[#153d2b]">
                     <td colSpan={6} className="px-3 py-1.5">
-                      D. Fabrication, Erection &amp; Logistics
+                      {tr("D. Fabrication, Erection & Logistics", "घ. फिटिङ, जडान ज्याला र ढुवानी")}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-2 py-1.5 text-center tabular-nums">
-                      {serialNo + 1}
+                      {isNe ? toDevanagariDigits(serialNo + 1) : serialNo + 1}
                     </td>
                     <td className="px-3 py-1.5">
                       <div className="font-semibold text-[#111815]">
-                        Site Fabrication, Erection &amp; Installation
+                        {tr("Site Fabrication, Erection & Installation", "साइट निर्माण, वेल्डिङ र जडान ज्याला")}
                       </div>
                       <div className="text-[11px] text-[#4a5a51]">
                         {summary.laborDescription}
                       </div>
                     </td>
-                    <td className="px-2 py-1.5 text-center">job</td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums">1</td>
+                    <td className="px-2 py-1.5 text-center">{translateUnit("job", lang)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums">{isNe ? "१" : "1"}</td>
                     <td className="px-2.5 py-1.5 text-right tabular-nums">
-                      {formatNPR(summary.laborCostNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(summary.laborCostNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                     <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                      {formatNPR(summary.laborCostNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(summary.laborCostNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   {summary.transportCostNPR > 0 && (
                     <tr>
                       <td className="px-2 py-1.5 text-center tabular-nums">
-                        {serialNo + 2}
+                        {isNe ? toDevanagariDigits(serialNo + 2) : serialNo + 2}
                       </td>
                       <td className="px-3 py-1.5">
                         <div className="font-semibold text-[#111815]">
-                          Transportation &amp; Site Delivery
+                          {tr("Transportation & Site Delivery", "ढुवानी र साइट डेलिभरी")}
                         </div>
                         <div className="text-[11px] text-[#4a5a51]">
                           {summary.transportDescription}
                         </div>
                       </td>
-                      <td className="px-2 py-1.5 text-center">trip</td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">1</td>
+                      <td className="px-2 py-1.5 text-center">{translateUnit("trip", lang)}</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">{isNe ? "१" : "1"}</td>
                       <td className="px-2.5 py-1.5 text-right tabular-nums">
-                        {formatNPR(summary.transportCostNPR, { decimals: 2, prefix: "" })}
+                        {formatNPRLocalized(summary.transportCostNPR, lang, { decimals: 2, prefix: "" })}
                       </td>
                       <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                        {formatNPR(summary.transportCostNPR, { decimals: 2, prefix: "" })}
+                        {formatNPRLocalized(summary.transportCostNPR, lang, { decimals: 2, prefix: "" })}
                       </td>
                     </tr>
                   )}
                   {summary.insuranceCostNPR > 0 && (
                     <tr>
                       <td className="px-2 py-1.5 text-center tabular-nums">
-                        {serialNo + (summary.transportCostNPR > 0 ? 3 : 2)}
+                        {isNe
+                          ? toDevanagariDigits(serialNo + (summary.transportCostNPR > 0 ? 3 : 2))
+                          : serialNo + (summary.transportCostNPR > 0 ? 3 : 2)}
                       </td>
                       <td className="px-3 py-1.5">
                         <div className="font-semibold text-[#111815]">
-                          Transit &amp; Erection Insurance
+                          {tr("Transit & Erection Insurance", "ढुवानी तथा जडान बीमा")}
                         </div>
                         <div className="text-[11px] text-[#4a5a51]">
                           {summary.insuranceDescription}
                         </div>
                       </td>
-                      <td className="px-2 py-1.5 text-center">lot</td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">1</td>
+                      <td className="px-2 py-1.5 text-center">{translateUnit("lot", lang)}</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">{isNe ? "१" : "1"}</td>
                       <td className="px-2.5 py-1.5 text-right tabular-nums">
-                        {formatNPR(summary.insuranceCostNPR, { decimals: 2, prefix: "" })}
+                        {formatNPRLocalized(summary.insuranceCostNPR, lang, { decimals: 2, prefix: "" })}
                       </td>
                       <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                        {formatNPR(summary.insuranceCostNPR, { decimals: 2, prefix: "" })}
+                        {formatNPRLocalized(summary.insuranceCostNPR, lang, { decimals: 2, prefix: "" })}
                       </td>
                     </tr>
                   )}
@@ -1268,59 +1292,62 @@ export function OrderDetailView({
                       <div className="text-xs space-y-2">
                         <div>
                           <span className="font-bold uppercase text-[#111815]">
-                            In Words:{" "}
+                            {tr("In Words: ", "अक्षरेपी: ")}
                           </span>
                           <span className="border-b border-dotted border-[#4a5a51] font-semibold italic text-[#111815]">
-                            {summary.amountInWords}
+                            {isNe ? amountInNepaliWordsDevanagari(summary.grandTotalNPR) : summary.amountInWords}
                           </span>
                         </div>
                         <div className="pt-1 text-[11.5px] text-[#2c3a32]">
-                          <strong>Unit Rate:</strong> {formatNPR(summary.costPerSqmNPR)}/sq.m
-                          &nbsp;({formatNPR(summary.costPerSqftNPR)}/sq.ft) &nbsp;·&nbsp;{" "}
-                          {sqmToRopaniAanaString(order.areaSqm)} /{" "}
-                          {sqmToKatthaString(order.areaSqm)}
+                          <strong>{tr("Unit Rate:", "प्रति एकाइ दर:")}</strong>{" "}
+                          {formatNPRLocalized(summary.costPerSqmNPR, lang)}/{tr("sq.m", "व.मि.")}
+                          &nbsp;({formatNPRLocalized(summary.costPerSqftNPR, lang)}/{tr("sq.ft", "व.फि.")}) &nbsp;·&nbsp;{" "}
+                          {sqmToRopaniAanaLocalized(order.areaSqm, lang)} /{" "}
+                          {sqmToKatthaLocalized(order.areaSqm, lang)}
                         </div>
                         <div className="pt-1 text-[11px] text-[#4a5a51] space-y-0.5">
-                          <p>1. Payment: 50% advance, 40% on material delivery, 10% on completion.</p>
-                          <p>2. Goods once fabricated to custom size are non-returnable.</p>
+                          <p>{tr("1. Payment: 50% advance, 40% on material delivery, 10% on completion.", "१. भुक्तानी: ५०% पेश्की, ४०% सामान पुग्दा, १०% काम सकिएपछि।")}</p>
+                          <p>{tr("2. Goods once fabricated to custom size are non-returnable.", "२. अर्डरअनुसार कटिङ/निर्माण गरिएको सामान फिर्ता हुँदैन।")}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-2.5 py-1.5 text-right font-bold">Sub-Total</td>
+                    <td className="px-2.5 py-1.5 text-right font-bold">{tr("Sub-Total", "जम्मा")}</td>
                     <td className="px-3 py-1.5 text-right font-bold tabular-nums">
-                      {formatNPR(summary.subTotalNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(summary.subTotalNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   {summary.discountAmountNPR > 0 && (
                     <tr>
                       <td className="px-2.5 py-1.5 text-right font-semibold text-[#7a5415]">
-                        Discount
+                        {tr("Discount", "छुट")}
                       </td>
                       <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-[#7a5415]">
-                        -{formatNPR(summary.discountAmountNPR, { decimals: 2, prefix: "" })}
+                        -{formatNPRLocalized(summary.discountAmountNPR, lang, { decimals: 2, prefix: "" })}
                       </td>
                     </tr>
                   )}
                   <tr>
                     <td className="px-2.5 py-1.5 text-right font-semibold">
-                      Taxable Amount
+                      {tr("Taxable Amount", "करयोग्य रकम")}
                     </td>
                     <td className="px-3 py-1.5 text-right font-semibold tabular-nums">
-                      {formatNPR(summary.taxableAmountNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(summary.taxableAmountNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   <tr>
                     <td className="px-2.5 py-1.5 text-right font-semibold">
-                      VAT ({summary.vatEnabled ? `${summary.vatRatePercent}%` : "0%"})
+                      {isNe
+                        ? `भ्याट (${summary.vatEnabled ? `${toDevanagariDigits(summary.vatRatePercent)}%` : "०%"})`
+                        : `VAT (${summary.vatEnabled ? `${summary.vatRatePercent}%` : "0%"})`}
                     </td>
                     <td className="px-3 py-1.5 text-right font-semibold tabular-nums">
-                      {formatNPR(summary.vatAmountNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(summary.vatAmountNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                   <tr className="bg-[#eae7da] text-sm font-black text-[#111815]">
-                    <td className="px-2.5 py-2.5 text-right">GRAND TOTAL (NPR)</td>
+                    <td className="px-2.5 py-2.5 text-right">{tr("GRAND TOTAL (NPR)", "कुल जम्मा (रू.)")}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums underline decoration-double">
-                      {formatNPR(summary.grandTotalNPR, { decimals: 2, prefix: "" })}
+                      {formatNPRLocalized(summary.grandTotalNPR, lang, { decimals: 2, prefix: "" })}
                     </td>
                   </tr>
                 </tbody>
@@ -1330,7 +1357,7 @@ export function OrderDetailView({
             {/* Official Ruled Remarks / कैफियत Block */}
             <div className="mt-5 border border-[#2b3830] bg-[#fcfbf6] px-3.5 py-2.5 text-xs text-[#18221d] print-avoid-break">
               <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815]">
-                Remarks / कैफियत:
+                {tr("Remarks / कैफियत:", "कैफियत / शर्तहरू:")}
               </p>
               {(remarksDraft || order.notes || "").trim() ? (
                 <p className="mt-1 whitespace-pre-line leading-5 text-[#1f2e26]">
@@ -1348,21 +1375,31 @@ export function OrderDetailView({
             <div className="mt-9 grid grid-cols-3 items-end gap-4 pt-4 text-xs text-[#18221d] print-avoid-break">
               <div>
                 <div className="w-44 border-b border-dotted border-[#1b2821]" />
-                <p className="mt-1.5 font-bold">Customer&apos;s Signature</p>
+                <p className="mt-1.5 font-bold">{tr("Customer's Signature", "ग्राहकको दस्तखत")}</p>
               </div>
 
               <div className="flex justify-center">
                 <div className="flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-[#8a948a] text-center text-[9px] font-semibold uppercase leading-tight text-[#718073]">
-                  Official
-                  <br />
-                  Stamp
+                  {isNe ? (
+                    <>
+                      आधिकारिक
+                      <br />
+                      छाप
+                    </>
+                  ) : (
+                    <>
+                      Official
+                      <br />
+                      Stamp
+                    </>
+                  )}
                 </div>
               </div>
 
               <div className="flex flex-col items-end text-right">
                 <div className="w-48 border-b border-dotted border-[#1b2821]" />
-                <p className="mt-1.5 font-bold">For: {settings.companyName}</p>
-                <p className="text-[11px] text-[#4a5a51]">Authorized Signatory</p>
+                <p className="mt-1.5 font-bold">{tr("For:", "तर्फ़बाट:")} {translateCompanyName(settings.companyName, lang)}</p>
+                <p className="text-[11px] text-[#4a5a51]">{tr("Authorized Signatory", "अधिकृत दस्तखत")}</p>
               </div>
             </div>
           </div>

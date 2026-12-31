@@ -11,7 +11,10 @@ import {
   type BlueprintTitleMeta,
 } from "@/lib/blueprint-geometry";
 import { buildGreenhouseDxf } from "@/lib/dxf-export";
+import { toDevanagariDigits } from "@/lib/nepal-format";
+import { translateCatalogItemName, translatePipeMaterial } from "@/lib/nepal-i18n";
 import type { StructuralGeometry } from "@/lib/types";
+import { useLanguage } from "./LanguageProvider";
 
 interface GreenhouseBlueprintProps {
   geometry: StructuralGeometry;
@@ -122,6 +125,7 @@ export function GreenhouseBlueprint({
   onPrintBlueprints,
   onDownloadBundle,
 }: GreenhouseBlueprintProps) {
+  const { lang, isNe, tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<DrawingTab>("cross-section");
   const crossRef = useRef<SVGSVGElement | null>(null);
   const sideRef = useRef<SVGSVGElement | null>(null);
@@ -865,10 +869,13 @@ export function GreenhouseBlueprint({
         <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#dce4d8] bg-white px-4 py-3 shadow-xs">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-[0.1em] text-[#153d2b]">
-              CAD-Standard Blueprint Set · Uniform Metric Scales
+              {tr("CAD-Standard Blueprint Set · Uniform Metric Scales", "CAD संरचनात्मक नक्सा सेट · समान मेट्रिक स्केल")}
             </p>
             <p className="text-[11px] text-[#526356]">
-              Exact circular arch, structural grid axes, enlarged details (D1–D3), member schedule &amp; NEC stamp block.
+              {tr(
+                "Exact circular arch, structural grid axes, enlarged details (D1–D3), member schedule & NEC stamp block.",
+                "वास्तविक आर्च, ग्रिड एक्सिस, विस्तृत विवरण (D1–D3), पाइप तालिका र NEC छाप ब्लक।"
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -878,7 +885,7 @@ export function GreenhouseBlueprint({
               className="inline-flex items-center gap-1.5 rounded-full border border-[#153d2b] bg-[#eff8f1] px-3.5 py-1.5 text-xs font-bold text-[#153d2b] transition hover:bg-[#dce9d5]"
             >
               <FileCode2 className="h-3.5 w-3.5" />
-              Export AutoCAD .DXF
+              {tr("Export AutoCAD .DXF", "AutoCAD .DXF डाउनलोड")}
             </button>
             {onDownloadBundle && (
               <button
@@ -887,7 +894,7 @@ export function GreenhouseBlueprint({
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#153d2b] bg-[#e4f2e6] px-3.5 py-1.5 text-xs font-bold text-[#153d2b] transition hover:bg-[#cfe7d2]"
               >
                 <FolderArchive className="h-3.5 w-3.5" />
-                Download Bundle (.ZIP)
+                {tr("Download Bundle (.ZIP)", "बन्डल डाउनलोड (.ZIP)")}
               </button>
             )}
             <button
@@ -896,7 +903,7 @@ export function GreenhouseBlueprint({
               className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-white px-3 py-1.5 text-xs font-semibold text-[#244b32] hover:bg-[#f1f5ed]"
             >
               <Download className="h-3.5 w-3.5" />
-              Sec SVG
+              {tr("Sec SVG", "सेक्सन SVG")}
             </button>
             <button
               type="button"
@@ -904,7 +911,7 @@ export function GreenhouseBlueprint({
               className="inline-flex items-center gap-1.5 rounded-full border border-[#cbd9c9] bg-white px-3 py-1.5 text-xs font-semibold text-[#244b32] hover:bg-[#f1f5ed]"
             >
               <Download className="h-3.5 w-3.5" />
-              Plan SVG
+              {tr("Plan SVG", "प्लान SVG")}
             </button>
             {onPrintBlueprints && (
               <button
@@ -913,7 +920,7 @@ export function GreenhouseBlueprint({
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#153d2b] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#287a50]"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print Blueprints
+                {tr("Print Blueprints", "नक्सा प्रिन्ट")}
               </button>
             )}
           </div>
@@ -926,14 +933,14 @@ export function GreenhouseBlueprint({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#153d2b] pb-1.5">
               <div>
                 <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#355c3d]">
-                  Structural Drawing Sheet · SI Units (Meters / Millimeters) · {sheetLabel}
+                  {tr("Structural Drawing Sheet · SI Units (Meters / Millimeters) ·", "संरचनात्मक नक्सा पाना · SI एकाइ (मिटर / मि.मि.) ·")} {sheetLabel}
                 </p>
                 <h2 className="text-sm font-black uppercase tracking-tight text-[#111815]">
                   {meta.projectName}
                 </h2>
               </div>
               <span className="rounded border border-[#b45309] bg-[#fffbeb] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#92400e]">
-                Preliminary — Requires NEC Engineer Review &amp; Stamp
+                {tr("Preliminary — Requires NEC Engineer Review & Stamp", "प्रारम्भिक — NEC इन्जिनियर जाँच र छाप आवश्यक")}
               </span>
             </div>
 
@@ -955,10 +962,10 @@ export function GreenhouseBlueprint({
                 <table className="paper-bill-table text-[9px]">
                   <thead>
                     <tr className="bg-[#153d2b] text-white">
-                      <th className="px-2 py-1 text-center w-11 whitespace-nowrap">Tag</th>
-                      <th className="px-2 py-1 text-left">Member Role</th>
-                      <th className="px-2 py-1 text-left">Section / Specification</th>
-                      <th className="px-2 py-1 text-left">Standard</th>
+                      <th className="px-2 py-1 text-center w-11 whitespace-nowrap">{tr("Tag", "ट्याग")}</th>
+                      <th className="px-2 py-1 text-left">{tr("Member Role", "भाग / भूमिका")}</th>
+                      <th className="px-2 py-1 text-left">{tr("Section / Specification", "पाइप साइज / विवरण")}</th>
+                      <th className="px-2 py-1 text-left">{tr("Standard", "मापदण्ड")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -967,8 +974,18 @@ export function GreenhouseBlueprint({
                         <td className="px-2 py-1 text-center font-mono font-bold text-[#153d2b] whitespace-nowrap">
                           {m.tag}
                         </td>
-                        <td className="px-2 py-1 font-semibold">{m.role}</td>
-                        <td className="px-2 py-1 font-mono">{m.spec}</td>
+                        <td className="px-2 py-1 font-semibold">
+                          {isNe
+                            ? m.role
+                                .replace("Main Column", "मुख्य पिलर")
+                                .replace("Arch / Rafter", "आर्च / र्‍याफ्टर")
+                                .replace("Tie Chord / King Post", "टाइ बिम / किङ पोस्ट")
+                                .replace("Longitudinal Purlin", "लामो पर्लिन")
+                                .replace("Wind Bracing", "हावा ब्रेसिङ")
+                                .replace("Door Frame", "ढोका फ्रेम")
+                            : m.role}
+                        </td>
+                        <td className="px-2 py-1 font-mono">{isNe ? toDevanagariDigits(m.spec) : m.spec}</td>
                         <td className="px-2 py-1 text-[#415b4a]">{m.standard}</td>
                       </tr>
                     ))}
@@ -978,14 +995,14 @@ export function GreenhouseBlueprint({
 
               <div className="lg:col-span-5 border border-[#2b3830] bg-[#fcfbf6] p-2 text-[8.5px] leading-[1.35] text-[#1f2e26]">
                 <p className="font-extrabold uppercase tracking-[0.06em] text-[#111815] mb-1">
-                  General Structural Notes
+                  {tr("General Structural Notes", "सामान्य संरचनात्मक टिप्पणीहरू")}
                 </p>
                 <ol className="list-decimal pl-3.5 space-y-0.5">
-                  <li>All dimensions in meters unless noted; verify site layout prior to excavation.</li>
-                  <li>Concrete: M15 (1:2:4) PCC with 20mm down aggregate; cure min. 7 days.</li>
-                  <li>Steel: {pipeMaterialType} per IS 1161 / NS; weld joints cold-galv/primer coated.</li>
-                  <li>Cladding: {polymerName}{hasJali ? `; ${meshName}` : ""}.</li>
-                  <li>Do NOT scale drawings; follow figured dimensions and NEC engineer instructions.</li>
+                  <li>{tr("All dimensions in meters unless noted; verify site layout prior to excavation.", "अन्यथा उल्लेख नभएमा सबै नाप मिटरमा छन्; खाल्डो खन्नुअघि साइट लेआउट जाँच गर्नुहोस्।")}</li>
+                  <li>{tr("Concrete: M15 (1:2:4) PCC with 20mm down aggregate; cure min. 7 days.", "ढलान: M15 (१:२:४) मसला, २० मि.मि. गिट्टी सहित; कम्तीमा ७ दिन पानीले भिजाउनुहोस्।")}</li>
+                  <li>{tr(`Steel: ${pipeMaterialType} per IS 1161 / NS; weld joints cold-galv/primer coated.`, `स्टिल: ${translatePipeMaterial(pipeMaterialType, lang)} (IS 1161 / NS); वेल्ड जोइन्टमा प्राइमर/कोल्ड-ग्याल्भ लगाउनुहोस्।`)}</li>
+                  <li>{tr(`Cladding: ${polymerName}${hasJali ? `; ${meshName}` : ""}.`, `छोप्ने सामग्री: ${translateCatalogItemName(polymerName, lang)}${hasJali ? `; ${translateCatalogItemName(meshName, lang)}` : ""}।`)}</li>
+                  <li>{tr("Do NOT scale drawings; follow figured dimensions and NEC engineer instructions.", "नक्सा स्केल नगर्नुहोस्; लेखिएको नाप र NEC इन्जिनियरको निर्देशन पालना गर्नुहोस्।")}</li>
                 </ol>
               </div>
             </div>
@@ -994,24 +1011,24 @@ export function GreenhouseBlueprint({
             <table className="paper-bill-table text-[9px] print-avoid-break">
               <tbody>
                 <tr>
-                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold w-[14%]">Contractor</td>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold w-[14%]">{tr("Contractor", "निर्माणकर्ता")}</td>
                   <td className="px-2 py-1 font-bold w-[36%]">
                     {meta.companyName} · {meta.companyAddress}
                   </td>
-                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold w-[13%]">Drawing No.</td>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold w-[13%]">{tr("Drawing No.", "नक्सा नं.")}</td>
                   <td className="px-2 py-1 font-mono font-bold w-[37%]">
                     {meta.docNumber} · {meta.revision} · {meta.date}
                     {meta.revisionNote?.trim() ? ` (${meta.revisionNote.trim()})` : ""}
                   </td>
                 </tr>
                 <tr>
-                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold">Client / Site</td>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold">{tr("Client / Site", "ग्राहक / साइट")}</td>
                   <td className="px-2 py-1">
                     {meta.clientName} — {meta.siteLocation} ({meta.district})
                   </td>
-                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold">Approvals</td>
+                  <td className="bg-[#f0f6f1] px-2 py-1 font-bold">{tr("Approvals", "स्वीकृति")}</td>
                   <td className="px-2 py-1">
-                    Prepared: {meta.preparedBy?.trim() || "________"} &nbsp; Checked: {meta.checkedBy?.trim() || "________"} &nbsp; <strong>NEC Eng. / Stamp:</strong> {meta.necRegNo?.trim() || "____________"}
+                    {tr("Prepared:", "तयार:")} {meta.preparedBy?.trim() || "________"} &nbsp; {tr("Checked:", "जाँच:")} {meta.checkedBy?.trim() || "________"} &nbsp; <strong>{tr("NEC Eng. / Stamp:", "NEC इन्जिनियर / छाप:")}</strong> {meta.necRegNo?.trim() || "____________"}
                   </td>
                 </tr>
               </tbody>
@@ -1024,12 +1041,12 @@ export function GreenhouseBlueprint({
 
   return (
     <div className="space-y-3">
-      <div className="ae-modes" role="group" aria-label="Drawing view">
+      <div className="ae-modes" role="group" aria-label={tr("Drawing view", "नक्सा दृश्य")}>
         {(
           [
-            { id: "cross-section", label: "Section A–A" },
-            { id: "side-elevation", label: "Elevation B–B" },
-            { id: "floor-plan", label: "Grid Plan" },
+            { id: "cross-section", label: tr("Section A–A", "सेक्सन A–A") },
+            { id: "side-elevation", label: tr("Elevation B–B", "एलिभेसन B–B") },
+            { id: "floor-plan", label: tr("Grid Plan", "ग्रिड प्लान") },
           ] as const
         ).map((tab) => (
           <button

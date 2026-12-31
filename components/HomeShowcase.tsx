@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { buildWhatsAppUrl, FloatingWhatsApp } from "./FloatingWhatsApp";
+import { useLanguage } from "./LanguageProvider";
 
 type Lang = "en" | "ne";
 type MaterialCategory = "all" | "greenhouse" | "irrigation" | "automation" | "water";
@@ -355,7 +356,7 @@ function CategoryIcon({ icon }: { icon: MaterialItem["icon"] }) {
 }
 
 export function HomeShowcase() {
-  const [lang, setLang] = useState<Lang>("en");
+  const { lang, setLang } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<MaterialCategory>("all");
@@ -377,17 +378,6 @@ export function HomeShowcase() {
   }, [heroIdx]);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
-      if (saved === "ne" || saved === "en") {
-        setLang(saved);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
     if (carouselPaused) return;
     const timer = window.setInterval(() => {
       setHeroIdx((prev) => (prev + 1) % HERO_SLIDES.length);
@@ -399,11 +389,6 @@ export function HomeShowcase() {
 
   const switchLang = (next: Lang) => {
     setLang(next);
-    try {
-      window.localStorage.setItem(LANG_STORAGE_KEY, next);
-    } catch {
-      // ignore
-    }
   };
 
   const filteredMaterials = useMemo(() => {
