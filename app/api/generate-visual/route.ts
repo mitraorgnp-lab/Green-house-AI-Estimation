@@ -3,12 +3,12 @@ import {
   buildGreenhouseVisualPrompt,
   generateParametricArchitecturalRenderSvg,
   type VisualSpecInput,
-  type VisualViewType,
 } from "@/lib/ai-visuals";
 import { computeStructuralGeometry } from "@/lib/calculator";
 import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-data";
 import { prisma } from "@/lib/prisma";
 import type { RoofShape } from "@/lib/types";
+import { generateVisualSchema } from "@/lib/validation";
 
 async function tryGeminiImagen(prompt: string): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -79,26 +79,24 @@ async function tryOpenAiImages(prompt: string): Promise<string | null> {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const orderId = String(body.orderId || "").trim();
-    const viewType: VisualViewType =
-      body.viewType === "interior-drip" || body.viewType === "aerial-site"
-        ? body.viewType
-        : "exterior-cutaway";
-
-    if (!orderId) {
-      return NextResponse.json({ error: "orderId is required" }, { status: 400 });
+    const rawBody = await req.json();
+    const parsed = generateVisualSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
+    const { orderId, viewType, customPrompt, stateless, orderSpec } = parsed.data;
+
     // Support stateless / local browser workspace mode without DB lookup
-    if (body.stateless && body.orderSpec) {
+    if (stateless && orderSpec) {
       const spec: VisualSpecInput = {
-        ...body.orderSpec,
+        ...orderSpec,
         viewType,
       };
-      const prompt = body.customPrompt?.trim()
-        ? String(body.customPrompt).trim()
-        : buildGreenhouseVisualPrompt(spec);
+      const prompt = customPrompt ? customPrompt : buildGreenhouseVisualPrompt(spec);
 
       let imageUrl: string | null = await tryGeminiImagen(prompt);
       let provider = "architectural-fallback";
@@ -170,9 +168,7 @@ export async function POST(req: NextRequest) {
       viewType,
     };
 
-    const prompt = body.customPrompt?.trim()
-      ? String(body.customPrompt).trim()
-      : buildGreenhouseVisualPrompt(spec);
+    const prompt = customPrompt ? customPrompt : buildGreenhouseVisualPrompt(spec);
 
     let imageUrl: string | null = null;
     let provider = "architectural-fallback";

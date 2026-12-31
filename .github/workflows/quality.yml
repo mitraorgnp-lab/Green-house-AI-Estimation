@@ -3,9 +3,11 @@ name: Quality Checks
 on:
   push:
     branches:
+      - main
       - aagami/phase-1-foundation
   pull_request:
     branches:
+      - main
       - aagami/phase-1-foundation
 
 permissions:

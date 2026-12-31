@@ -225,6 +225,65 @@ export const greenhouseOrderSchema = z
   .refine((data) => data.sidewallVentHeightM + data.apronHeightM <= data.gutterHeightM + 0.3, {
     message: "Sidewall ventilation height + apron height should not exceed gutter height",
     path: ["sidewallVentHeightM"],
+  })
+  .refine((data) => !(data.discountMode === "PERCENT" && data.discountValue > 100), {
+    message: "Percentage discount cannot exceed 100%",
+    path: ["discountValue"],
+  })
+  .refine((data) => !Number.isNaN(Date.parse(data.orderDate)), {
+    message: "Valid order date is required",
+    path: ["orderDate"],
   });
+
+export const quickOrderPatchSchema = z.object({
+  _patchMode: z.literal("quick"),
+  status: z.enum(["Draft", "Quoted", "Approved"]).optional(),
+  selectedVisualId: z.string().trim().max(120).nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+  vatEnabled: z.boolean().optional(),
+  overrides: z
+    .record(
+      z.string().max(100),
+      z.object({
+        qty: z.number().finite().nonnegative().optional(),
+        rateNPR: z.number().finite().nonnegative().optional(),
+        note: z.string().max(500).optional(),
+      })
+    )
+    .optional(),
+});
+
+export const generateVisualSchema = z.object({
+  orderId: z.string().trim().min(1, "orderId is required").max(120),
+  viewType: z
+    .enum(["exterior-cutaway", "interior-drip", "aerial-site"])
+    .optional()
+    .default("exterior-cutaway"),
+  customPrompt: z.string().trim().max(2000).optional(),
+  stateless: z.boolean().optional().default(false),
+  orderSpec: z
+    .object({
+      quoteNumber: z.string().max(100),
+      clientName: z.string().max(200),
+      clientDistrict: z.string().max(100),
+      fieldType: z.string().max(100),
+      lengthM: z.number().finite().positive().max(200),
+      widthM: z.number().finite().positive().max(100),
+      areaSqm: z.number().finite().positive().max(20000),
+      gutterHeightM: z.number().finite().positive().max(10),
+      ridgeHeightM: z.number().finite().positive().max(15),
+      roofShape: z.enum(["V", "Curve"]),
+      columnSpacingM: z.number().finite().positive().max(10),
+      numBaysLength: z.number().int().positive().max(200),
+      numSpansWidth: z.number().int().positive().max(50),
+      pipeMaterialType: z.string().max(50),
+      polymerName: z.string().max(200),
+      meshName: z.string().max(200),
+      includeDrip: z.boolean(),
+      numDripBeds: z.number().int().nonnegative().max(200),
+      dripLinesPerBed: z.number().int().nonnegative().max(10),
+    })
+    .optional(),
+});
 
 export type GreenhouseOrderFormValues = z.infer<typeof greenhouseOrderSchema>;

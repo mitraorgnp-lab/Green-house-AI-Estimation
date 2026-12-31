@@ -3,7 +3,7 @@ import { calculateGreenhouseEstimate } from "@/lib/calculator";
 import { getMasterCatalog, orderRecordToCalculationInput } from "@/lib/master-data";
 import { prisma } from "@/lib/prisma";
 import type { OverridesMap } from "@/lib/types";
-import { greenhouseOrderSchema } from "@/lib/validation";
+import { greenhouseOrderSchema, quickOrderPatchSchema } from "@/lib/validation";
 
 export async function GET(
   _req: NextRequest,
@@ -42,41 +42,49 @@ export async function PUT(
 
     const body = await req.json();
 
-    // Lightweight patch mode: status / selectedVisualId / overrides / vatEnabled / discount
-    if (body._patchMode === "quick") {
-      const updates: Record<string, unknown> = {};
-      if (body.status && ["Draft", "Quoted", "Approved"].includes(body.status)) {
-        updates.status = body.status;
+    // Lightweight patch mode: status / selectedVisualId / overrides / vatEnabled / notes
+    if (body && body._patchMode === "quick") {
+      const parsedPatch = quickOrderPatchSchema.safeParse(body);
+      if (!parsedPatch.success) {
+        return NextResponse.json(
+          { error: "Validation failed", details: parsedPatch.error.flatten() },
+          { status: 400 }
+        );
       }
-      if ("selectedVisualId" in body) {
-        updates.selectedVisualId = body.selectedVisualId || null;
+      const patch = parsedPatch.data;
+      const updates: Record<string, unknown> = {};
+      if (patch.status) {
+        updates.status = patch.status;
+      }
+      if ("selectedVisualId" in patch) {
+        updates.selectedVisualId = patch.selectedVisualId || null;
         await prisma.orderVisual.updateMany({
           where: { orderId: id },
           data: { isSelected: false },
         });
-        if (body.selectedVisualId) {
+        if (patch.selectedVisualId) {
           await prisma.orderVisual.updateMany({
-            where: { id: body.selectedVisualId, orderId: id },
+            where: { id: patch.selectedVisualId, orderId: id },
             data: { isSelected: true },
           });
         }
       }
-      if ("notes" in body) {
-        updates.notes = body.notes ?? null;
+      if ("notes" in patch) {
+        updates.notes = patch.notes ?? null;
       }
 
-      if (body.overrides !== undefined || body.vatEnabled !== undefined) {
+      if (patch.overrides !== undefined || patch.vatEnabled !== undefined) {
         const catalog = await getMasterCatalog();
         const nextOverrides: OverridesMap =
-          body.overrides !== undefined
-            ? body.overrides
+          patch.overrides !== undefined
+            ? patch.overrides
             : JSON.parse(existing.overridesJson || "{}");
 
         const calcInput = orderRecordToCalculationInput(
           {
             ...existing,
             vatEnabled:
-              body.vatEnabled !== undefined ? Boolean(body.vatEnabled) : existing.vatEnabled,
+              patch.vatEnabled !== undefined ? patch.vatEnabled : existing.vatEnabled,
           },
           nextOverrides
         );
@@ -241,6 +249,13 @@ export async function DELETE(
     return NextResponse.json({ deleted: true });
   } catch (error) {
     console.error("DELETE /api/orders/[id] error:", error);
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    if (code === "P2025") {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
     return NextResponse.json({ error: "Failed to delete order" }, { status: 400 });
   }
 }
