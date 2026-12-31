@@ -56,6 +56,7 @@ export interface StructuralCheckInput {
 
   // Site / Load Basis (overridable by engineer)
   district: string;
+  siteLocality?: string;
   fieldType?: string;
   hasSidewallCladding: boolean;
   basicWindSpeedMs?: number;
@@ -64,6 +65,7 @@ export interface StructuralCheckInput {
   topographyK3?: number;
   cropLiveLoadKpa?: number;
   soilBearingKpa?: number;
+  soilSkinFrictionKpa?: number;
   steelFyMpa?: number;
   seismicZoneZ?: number;
   snowLoadKpa?: number;
@@ -102,6 +104,7 @@ export interface StructuralCheckReport {
     designWindSpeedMs: number;
     designWindPressureKpa: number;
     soilBearingKpa: number;
+    soilSkinFrictionKpa: number;
     pierSizeM: number;
     pitSizeM: number;
     foundationDepthM: number;
@@ -150,6 +153,39 @@ const HIGH_WIND_DISTRICTS = new Set([
   "sankhuwasabha",
 ]);
 
+const VERY_HIGH_SEISMIC_DISTRICTS = new Set([
+  "chitwan",
+  "makwanpur",
+  "kailali",
+  "kanchanpur",
+  "banke",
+  "surkhet",
+  "dang",
+  "rupandehi",
+  "nawalpur",
+  "parasi",
+  "kapilvastu",
+  "bardiya",
+  "darchula",
+  "baitadi",
+  "dadeldhura",
+  "bajhang",
+  "bajura",
+  "doti",
+  "achham",
+  "jumla",
+  "humla",
+  "mugu",
+  "dolpa",
+  "kalikot",
+  "dailekh",
+  "jajarkot",
+  "eastern rukum",
+  "western rukum",
+  "rukum east",
+  "rukum west",
+]);
+
 const HIGH_SEISMIC_DISTRICTS = new Set([
   "kathmandu",
   "lalitpur",
@@ -163,30 +199,14 @@ const HIGH_SEISMIC_DISTRICTS = new Set([
   "rasuwa",
   "nuwakot",
   "kavrepalanchok",
-  "jumla",
-  "humla",
-  "mugu",
-  "dolpa",
-  "bajhang",
-  "bajura",
-  "darchula",
-  "baitadi",
-  "dadeldhura",
-  "doti",
-  "achham",
-  "kalikot",
-  "dailekh",
-  "jajarkot",
-  "eastern rukum",
-  "western rukum",
-  "rukum east",
-  "rukum west",
   "myagdi",
   "baglung",
   "parbat",
   "mustang",
   "manang",
 ]);
+
+const KASKI_LOWER_SEISMIC_LOCALITIES = ["annapurna", "machhapuchchhre", "machhapuchhre", "madi"];
 
 const SNOW_LOAD_DISTRICTS = new Set([
   "mustang",
@@ -203,6 +223,10 @@ const SNOW_LOAD_DISTRICTS = new Set([
   "gorkha",
   "bajhang",
   "darchula",
+  "sindhupalchok",
+  "bajura",
+  "kalikot",
+  "eastern rukum",
 ]);
 
 function r2(n: number): number {
@@ -214,25 +238,34 @@ function r3(n: number): number {
 }
 
 /**
- * Default district basic wind speed (Vb) in m/s per NBC 104 / IS 875 Zone IV
- * baseline, elevated for exposed high-altitude Himalayan valley/ridge districts.
+ * Default district basic wind speed (Vb) in m/s per NBC 104 (§§5.3.1–5.3.3):
+ * 47 m/s general Nepal baseline, 55 m/s for high-wind Himalayan / Kali Gandaki districts.
  */
 export function getDefaultDistrictWindSpeedMs(district: string): number {
   const normalized = (district || "").trim().toLowerCase();
-  return HIGH_WIND_DISTRICTS.has(normalized) ? 50 : 47;
+  return HIGH_WIND_DISTRICTS.has(normalized) ? 55 : 47;
 }
 
 /**
- * Default NBC 105:2020 seismic zone factor Z (PGA/g baseline for 475-yr return).
+ * Default NBC 105:2025 seismic zone factor Z (Annex C local-unit screening baseline).
+ * Always verify the exact municipality/rural-municipality entry in NBC 105:2025 Annex C.
  */
-export function getDefaultDistrictSeismicZoneZ(district: string): number {
+export function getDefaultDistrictSeismicZoneZ(
+  district: string,
+  siteLocality?: string
+): number {
   const normalized = (district || "").trim().toLowerCase();
+  const loc = (siteLocality || "").trim().toLowerCase();
+  if (normalized === "kaski" && KASKI_LOWER_SEISMIC_LOCALITIES.some((k) => loc.includes(k))) {
+    return 0.30;
+  }
+  if (VERY_HIGH_SEISMIC_DISTRICTS.has(normalized)) return 0.40;
   return HIGH_SEISMIC_DISTRICTS.has(normalized) ? 0.35 : 0.30;
 }
 
 /**
- * Default ground snow load S0 (kPa) per IS 875 (Part 4) screening baseline
- * for exposed high-altitude Himalayan districts.
+ * Default ground snow load S0 (kPa) per NBC 106 / IS 875 (Part 4) screening baseline.
+ * Actual snow load depends strongly on site elevation and locality.
  */
 export function getDefaultDistrictSnowLoadKpa(district: string): number {
   const normalized = (district || "").trim().toLowerCase();
@@ -356,10 +389,10 @@ export function runPreliminaryStructuralChecks(
     roofSlopeDeg <= 30 ? 0.8 : Math.max(0, (0.8 * (60 - roofSlopeDeg)) / 30);
   const roofSnowLoadKpa = snowLoadKpa * snowShapeFactor;
 
-  // Seismic basis (NBC 105:2020 Cl. 6.1 equivalent static)
+  // Seismic basis (NBC 105:2025 Cl. 6.1 equivalent static screening)
   const seismicZoneZ = Math.max(
     0.1,
-    input.seismicZoneZ ?? getDefaultDistrictSeismicZoneZ(input.district)
+    input.seismicZoneZ ?? getDefaultDistrictSeismicZoneZ(input.district, input.siteLocality)
   );
   const seismicCoeffCd = (seismicZoneZ * 1.0 * 2.5) / (2.0 * 1.5); // I=1.0, C(T)=2.5, Rμ=2.0, Ωu=1.5
 
@@ -488,14 +521,15 @@ export function runPreliminaryStructuralChecks(
     0.01,
     (windRoofUpliftKpa - 0.9 * deadLoadKpa) * tributaryAreaM2
   );
-  const soilSkinFrictionKpa = 15; // conservative assumed skin friction in ordinary soil
-  const upliftResistKn =
-    pierWeightKn + 4 * pierSizeM * foundationDepthM * soilSkinFrictionKpa;
+  const soilSkinFrictionKpa = Math.max(0, input.soilSkinFrictionKpa ?? 10);
+  const skinFrictionResistKn = 4 * pierSizeM * foundationDepthM * soilSkinFrictionKpa;
+  const upliftResistKn = pierWeightKn + skinFrictionResistKn;
+  const deadWtPct = Math.round((pierWeightKn / Math.max(0.01, upliftResistKn)) * 100);
   const upliftFs = upliftResistKn / netUpliftKn;
   const chk05Pass = upliftFs >= 1.5;
 
   // -------------------------------------------------------------------------
-  // CHK-06: Seismic Base Shear & Column Lateral Flexure (NBC 105:2020 Cl. 6.1)
+  // CHK-06: Seismic Base Shear & Column Lateral Flexure (NBC 105:2025 Cl. 6.1)
   // -------------------------------------------------------------------------
   const numBaysEst = Math.max(1, Math.round(lengthM / effectiveBaySpacingM));
   const numCols = (numSpansWidth + 1) * (numBaysEst + 1);
@@ -614,20 +648,20 @@ export function runPreliminaryStructuralChecks(
       standardRef: "IS 875 (Part 3) Net Uplift",
       formula: "FS = (W_pier + 4·B·D·f_s) / T_uplift ≥ 1.50",
       demandLabel: `T_uplift=${r2(netUpliftKn)} kN (service)`,
-      capacityLabel: `R_resist=${r2(upliftResistKn)} kN (fs=15 kPa)`,
+      capacityLabel: `R=${r2(upliftResistKn)} kN (W_pier=${r2(pierWeightKn)} kN [${deadWtPct}%] + skin fs=${r2(soilSkinFrictionKpa)} kPa)`,
       ratio: r2(upliftFs),
       ratioKind: "FS",
       limitLabel: "≥ 1.50",
       status: chk05Pass ? "PASS" : "REVIEW_REQUIRED",
       recommendation: chk05Pass
         ? undefined
-        : "Deepen footing to ≥ 0.75–0.90m, widen concrete pier to 0.45×0.45m+, or add base anchor/deadman steel bars.",
+        : "Deepen footing to ≥ 0.75–1.00m, widen concrete pier (or 45cm dia NCPVS 2081 Annex 3), or add base anchor/deadman steel bars.",
     },
     {
       id: "chk-seismic",
       code: "CHK-06",
       title: "Seismic Base Shear & Column Lateral Flexure",
-      standardRef: "NBC 105:2020 Cl. 6.1",
+      standardRef: "NBC 105:2025 Cl. 6.1",
       formula: "V = Cd·W (Cd = Z·I·C/(Rμ·Ωu)); M_seis = (V/N)·H ≤ Md",
       demandLabel: `Vb=${r2(seismicBaseShearKn)} kN, Ms=${r2(colSeismicMomentKnm)} kN·m`,
       capacityLabel: `Md=${r2(colMdKnm)} kN·m (${numCols} cols, Z=${r2(seismicZoneZ)})`,
@@ -691,6 +725,7 @@ export function runPreliminaryStructuralChecks(
       designWindSpeedMs: r2(designWindSpeedMs),
       designWindPressureKpa: r3(designWindPressureKpa),
       soilBearingKpa: r2(soilBearingKpa),
+      soilSkinFrictionKpa: r2(soilSkinFrictionKpa),
       pierSizeM: r2(pierSizeM),
       pitSizeM: r2(pitSizeM),
       foundationDepthM: r2(foundationDepthM),
@@ -725,8 +760,8 @@ export function runPreliminaryStructuralChecks(
     overallStatus: reviewCount === 0 ? "PRELIMINARY_PASS" : "REVIEW_REQUIRED",
     disclaimers: [
       "PRELIMINARY SCREENING ONLY — Does not replace full 3D finite-element analysis, detailed gusset/weld design, or geotechnical soil testing.",
-      "Must be verified, adjusted for local site exposure, seismic detailing (NBC 105:2020), and snow loads (IS 875 Part 4), and formally stamped by a licensed NEC-registered Civil/Structural Engineer prior to construction or municipal/DoA submission.",
-      "Assumed IS 1161 YSt-210 steel grade (fy = 210 MPa), ordinary soil bearing (100 kPa), Grade 4.6 eave bolts, site fillet welds (fu = 330 MPa, γmw = 1.50), and skin friction (15 kPa) unless overridden above.",
+      "Verify exact municipality seismic Z in NBC 105:2025 Annex C, wind zone/exposure in NBC 104 (47 vs 55 m/s, incl. Kali Gandaki valley), and locality snow in NBC 106 / IS 875 Pt 4. Formal stamp by a licensed NEC-registered Civil/Structural Engineer is required before construction.",
+      "Assumed IS 1161 YSt-210 steel grade (fy = 210 MPa), soil bearing (100 kPa), Grade 4.6 eave bolts, site fillet welds (fu = 330 MPa, γmw = 1.50), and uplift soil skin friction (default 10 kPa; set to 0 for dead-weight-only check). Standard tunnel footing (30cm×60cm) differs from NCPVS 2081 Annex 3 Naturally Ventilated Greenhouse norms (45cm dia × 75–100cm pier + 0.8–1.0m top vent).",
     ],
   };
 }

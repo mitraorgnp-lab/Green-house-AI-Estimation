@@ -10,6 +10,7 @@ export interface StructuralOverrideState {
   windSpeedMs: number;
   terrainCategory: 1 | 2 | 3;
   soilBearingKpa: number;
+  soilSkinFrictionKpa: number;
   cropLiveLoadKpa: number;
   steelFyMpa: number;
   seismicZoneZ: number;
