@@ -544,7 +544,7 @@ export function calculateGreenhouseEstimate(
       id: "cov-polymer",
       section: "covering",
       item: `Roof UV Polymer Film — ${polymer.name}`,
-      specification: `${polymer.thicknessMicron} micron, ${polymer.rollWidthM}m roll width (${polymer.warrantyYears} yr warranty)`,
+      specification: `${polymer.specValue ?? polymer.thicknessMicron} ${polymer.specUnit ?? "micron"}, ${polymer.rollWidthM}m roll width (${polymer.warrantyYears} yr warranty)`,
       unit: "sq.m",
       qty: grossRoofPolymerSqm,
       rateNPR: polymer.ratePerSqmNPR,

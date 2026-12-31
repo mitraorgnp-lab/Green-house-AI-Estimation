@@ -174,6 +174,7 @@ export interface AgentEstimationResult {
     longitudinalPurlinNetM: number;
     endWallGirtsNetM: number;
     bracingNetM: number;
+    doorFrameNetM: number;
     pipeWastagePct: number;
     effectivePolymerAllowancePct: number;
     jaliSidewallNetM2: number;
@@ -302,6 +303,8 @@ export function calculateAgentEstimation(
   const braceNetM =
     4 * Math.hypot(effectiveBaySpacingM, gutterHeightM) +
     4 * numSpansWidth * Math.hypot(effectiveBaySpacingM, roofSpanArcOrSlopeM / 2);
+  const numDoors = areaSqm > 500 ? 2 : 1;
+  const doorFrameNetM = numDoors * 14.0;
 
   const pipePieceCost = (pipe: typeof colPipe, netM: number) => {
     const stdLen = pipe?.standardLengthM || 6.0;
@@ -320,14 +323,15 @@ export function calculateAgentEstimation(
   const archCalc = pipePieceCost(archPipe, archNetM);
   const purlinCalc = pipePieceCost(purlinPipe, purlinNetM);
   const braceCalc = pipePieceCost(bracePipe, braceNetM);
+  const doorCalc = pipePieceCost(doorPipe, doorFrameNetM);
 
   const totalPipes6mPcs =
-    colCalc.pcs + archCalc.pcs + purlinCalc.pcs + braceCalc.pcs;
+    colCalc.pcs + archCalc.pcs + purlinCalc.pcs + braceCalc.pcs + doorCalc.pcs;
   const totalPipeLengthM = round2(
-    colCalc.meters + archCalc.meters + purlinCalc.meters + braceCalc.meters
+    colCalc.meters + archCalc.meters + purlinCalc.meters + braceCalc.meters + doorCalc.meters
   );
   const pipesCostNPR = round2(
-    colCalc.cost + archCalc.cost + purlinCalc.cost + braceCalc.cost
+    colCalc.cost + archCalc.cost + purlinCalc.cost + braceCalc.cost + doorCalc.cost
   );
 
   // M15 मसला (1:2:4 Concrete mix for column footings: 0.30m x 0.30m x 0.60m = 0.054 m³ per pit)
@@ -591,8 +595,11 @@ export function calculateAgentEstimation(
     id: "installation",
     label: "Installation, Fabrication & Erection",
     detail: `Complete site installation for ${areaSqm} sq.m greenhouse`,
-    qtyLabel: `${areaSqm} sq.m`,
-    unitRateLabel: `${formatNPR(installationRatePerSqmNPR, { decimals: 0 })}/sq.m`,
+    qtyLabel: catalog.settings.laborMode === "FLAT" ? "1 L.S." : `${areaSqm} sq.m`,
+    unitRateLabel:
+      catalog.settings.laborMode === "FLAT"
+        ? "Lump sum"
+        : `${formatNPR(installationRatePerSqmNPR, { decimals: 0 })}/sq.m`,
     amountNPR: installationCostNPR,
   });
 
@@ -685,6 +692,7 @@ export function calculateAgentEstimation(
       longitudinalPurlinNetM: round2(longitudinalPurlinNetM),
       endWallGirtsNetM: round2(endWallGirtsNetM),
       bracingNetM: round2(braceNetM),
+      doorFrameNetM: round2(doorFrameNetM),
       pipeWastagePct,
       effectivePolymerAllowancePct,
       jaliSidewallNetM2,

@@ -64,6 +64,12 @@ const STEPS = [
   { id: 3, num: "04", title: "Commercial & VAT" },
 ] as const;
 
+function finiteOr(value: unknown, fallback: number): number {
+  if (value === "" || value === null || value === undefined) return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 const FIELD_CARDS: Array<{
   type: FieldType;
   badge: string;
@@ -302,12 +308,12 @@ export function OrderWizardForm({
           polymerId: values.polymerId,
           meshId: values.meshId,
           sidewallVentHeightM: Number(values.sidewallVentHeightM) || 1.8,
-          apronHeightM: Number(values.apronHeightM) || 0.7,
+          apronHeightM: finiteOr(values.apronHeightM, 0.7),
           includeDrip: Boolean(values.includeDrip),
           bedSpacingM: Number(values.bedSpacingM) || 1.2,
           dripLinesPerBed: Number(values.dripLinesPerBed) || 2,
           dripLateralId: values.dripLateralId,
-          mainlineDistanceM: Number(values.mainlineDistanceM) || 10,
+          mainlineDistanceM: finiteOr(values.mainlineDistanceM, 10),
           includeFertigation: Boolean(values.includeFertigation),
           includeWaterTank: Boolean(values.includeWaterTank),
           transportEnabled: Boolean(values.transportEnabled),
@@ -321,7 +327,7 @@ export function OrderWizardForm({
           discountMode: values.discountMode,
           discountValue: Number(values.discountValue) || 0,
           vatEnabled: Boolean(values.vatEnabled),
-          vatRatePercent: Number(values.vatRatePercent) || 13,
+          vatRatePercent: finiteOr(values.vatRatePercent, 13),
           overrides: values.overrides,
         },
         catalog
@@ -1385,7 +1391,7 @@ export function OrderWizardForm({
                 geometry={liveCalc.result.geometry}
                 pipeMaterialType={values.pipeMaterialType}
                 sidewallVentHeightM={Number(values.sidewallVentHeightM) || 1.8}
-                apronHeightM={Number(values.apronHeightM) || 0.7}
+                apronHeightM={finiteOr(values.apronHeightM, 0.7)}
                 includeDrip={Boolean(values.includeDrip)}
                 dripLinesPerBed={Number(values.dripLinesPerBed) || 2}
                 bedSpacingM={Number(values.bedSpacingM) || 1.2}

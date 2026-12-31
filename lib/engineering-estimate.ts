@@ -77,7 +77,6 @@ export function buildEngineeringEstimatePackage(params: {
     lengthM,
     widthM,
     gutterHeightM,
-    ridgeHeightM,
     pipeMaterialType,
     sidewallNetHeightM,
     includeIrrigation,
@@ -121,6 +120,9 @@ export function buildEngineeringEstimatePackage(params: {
   // =========================================================================
   // 1. MEASUREMENT BOOK (MB) ROWS — Traceable SI Engineering Formulas
   // =========================================================================
+  const endAxisLetter = String.fromCharCode(
+    65 + Math.min(25, Math.max(1, result.numSpansWidth))
+  );
   const mbRows: MeasurementBookRow[] = [];
   let mbSn = 1;
 
@@ -129,7 +131,7 @@ export function buildEngineeringEstimatePackage(params: {
     itemCode: "EW-01",
     description:
       "Earthwork in excavation for column foundation pits in ordinary/medium soil including dressing & disposal",
-    location: `Grid A–B (All ${result.m15FootingsCount} column footings)`,
+    location: `Grid A–${endAxisLetter} (All ${result.m15FootingsCount} column footings)`,
     nos: result.m15FootingsCount,
     lengthM: t.pitLengthM,
     breadthM: t.pitBreadthM,
@@ -145,7 +147,7 @@ export function buildEngineeringEstimatePackage(params: {
     itemCode: "CC-01",
     description:
       "Providing & laying M15 (1:2:4) Plain Cement Concrete (मसला) in column foundation piers with 20mm down aggregate",
-    location: `Grid A–B (${result.m15FootingsCount} piers @ ≤${result.effectiveBaySpacingM}m c/c)`,
+    location: `Grid A–${endAxisLetter} (${result.m15FootingsCount} piers @ ≤${result.effectiveBaySpacingM}m c/c)`,
     nos: result.m15FootingsCount,
     lengthM: t.pierLengthM,
     breadthM: t.pierBreadthM,
@@ -186,7 +188,7 @@ export function buildEngineeringEstimatePackage(params: {
       result.topShape === "InverseV"
         ? "N_f×N_s × (2√((S/2)²+h²) + S + h)"
         : "N_f×N_s × (Arc(S,h) + S + h)",
-    remarks: `${t.numFrames} frames × ${result.numSpansWidth} span(s); Ridge ${ridgeHeightM}m, Rise ${result.roofRiseM}m`,
+    remarks: `${t.numFrames} frames × ${result.numSpansWidth} span(s); Ridge ${result.effectiveRidgeHeightM}m, Rise ${result.roofRiseM}m`,
   });
 
   mbRows.push({
@@ -207,7 +209,7 @@ export function buildEngineeringEstimatePackage(params: {
   mbRows.push({
     sn: mbSn++,
     itemCode: "ST-04",
-    description: `End-wall girts (${t.endWallGirtsNetM}m), diagonal wind bracing (${t.bracingNetM}m), ${t.pipeWastagePct}% wastage & 6m pipe rounding (${result.totalPipes6mPcs} std 6m pcs)`,
+    description: `End-wall girts (${t.endWallGirtsNetM}m), diagonal wind bracing (${t.bracingNetM}m), door frame (${t.doorFrameNetM}m), ${t.pipeWastagePct}% wastage & 6m pipe rounding (${result.totalPipes6mPcs} std 6m pcs)`,
     location: "Front/rear gables & corner bays",
     nos: 1,
     lengthM: st04NetM,
@@ -496,15 +498,16 @@ export function buildEngineeringEstimatePackage(params: {
     });
   }
 
+  const isFlatLabor = settings.laborMode === "FLAT";
   estimateRows.push({
     sn: estSn++,
     part: "E",
     itemCode: "IN-01",
     description: `Site fabrication, welding/clamping, steel erection, polymer tensioning & commissioning (${result.areaSqm} m²)`,
-    mbRef: "Full Footprint",
-    quantity: result.areaSqm,
-    unit: "m²",
-    rateNPR: result.installationRatePerSqmNPR,
+    mbRef: isFlatLabor ? "Lumpsum Contract" : "Full Footprint",
+    quantity: isFlatLabor ? 1 : result.areaSqm,
+    unit: isFlatLabor ? "L.S." : "m²",
+    rateNPR: isFlatLabor ? result.installationCostNPR : result.installationRatePerSqmNPR,
     amountNPR: result.installationCostNPR,
     basis: "Calculated",
   });
