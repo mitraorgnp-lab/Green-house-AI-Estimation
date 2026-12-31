@@ -259,6 +259,7 @@ export interface StandardBoqItem {
 export interface EstimateSummary {
   structureSubtotalNPR: number;
   totalSteelWeightKg: number;
+  installedSteelWeightKg?: number;
   totalStandardPipesPcs: number;
   coveringSubtotalNPR: number;
   dripSubtotalNPR: number;

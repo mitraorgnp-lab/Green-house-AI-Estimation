@@ -48,10 +48,12 @@ export interface EngineeringEstimatePackage {
 }
 
 function r2(n: number): number {
-  return Math.round(n * 100) / 100;
+  return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100;
 }
 
 export function buildEngineeringEstimatePackage(params: {
+  projectId?: string;
+  district?: string;
   customerName: string;
   customerPhone: string;
   location: string;
@@ -100,6 +102,9 @@ export function buildEngineeringEstimatePackage(params: {
       ? "Inverse-V Gable Truss"
       : "Curved Arch Tunnel";
   const docCodeSuffix = `${Math.round(lengthM)}X${Math.round(widthM)}`;
+  const docInstanceId = params.projectId
+    ? params.projectId.replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase().slice(0, 8) || "01"
+    : "01";
 
   const t = result.structuralTakeoff;
   const excavationVolM3 = r2(
@@ -108,7 +113,8 @@ export function buildEngineeringEstimatePackage(params: {
   const concreteVolM3 = result.m15ConcreteVolumeM3;
   const colTotalLenM = r2(gutterHeightM + t.pitDepthM); // includes concrete embedment
   const colPipeTotalM = t.columnPipeNetM;
-  const archFrameLenM = r2(t.roofSpanArcOrSlopeM + result.spanWidthM + result.roofRiseM);
+  const archFrameCount = Math.max(1, t.numFrames * result.numSpansWidth);
+  const archFrameLenM = r2(t.archAndTrussNetM / archFrameCount);
   const archTotalM = t.archAndTrussNetM;
   const purlinTotalM = t.longitudinalPurlinNetM;
   const st04NetM = Math.max(
@@ -186,9 +192,9 @@ export function buildEngineeringEstimatePackage(params: {
     unit: "m",
     formula:
       result.topShape === "InverseV"
-        ? "N_f×N_s × (2√((S/2)²+h²) + S + h)"
+        ? "N_f×N_s × (2√((S/2)²+h²) + S + h + 2√((S/4)²+(h/2)²))"
         : "N_f×N_s × (Arc(S,h) + S + h)",
-    remarks: `${t.numFrames} frames × ${result.numSpansWidth} span(s); Ridge ${result.effectiveRidgeHeightM}m, Rise ${result.roofRiseM}m`,
+    remarks: `${t.numFrames} frames × ${result.numSpansWidth} span(s); Ridge ${result.effectiveRidgeHeightM}m, Rise ${result.roofRiseM}m${t.trussWebsNetM > 0 ? `, incl. ${t.trussWebsNetM}m gable webs` : ""}`,
   });
 
   mbRows.push({
@@ -239,7 +245,7 @@ export function buildEngineeringEstimatePackage(params: {
     quantity: result.totalPolymerAreaSqm,
     unit: "m²",
     formula: "L × W_roof × (1 + extra%)",
-    remarks: `Net ${result.netPolymerAreaSqm} m² + ${result.extraBendingTighteningSqm} m² extra (min ${result.extraAllowancePct}% or physical tucking)`,
+    remarks: `Net ${result.netPolymerAreaSqm} m² + ${result.extraBendingTighteningSqm} m² extra (min ${result.extraAllowancePct}% or physical tucking)${result.polymerNeedsSeam ? ` · WARN: ${result.requiredPolymerWidthM}m needed > ${result.polymerRollWidthM}m roll — detail longitudinal seam/overlap` : ""}`,
   });
 
   if (result.hasJali) {
@@ -378,19 +384,23 @@ export function buildEngineeringEstimatePackage(params: {
     basis: "Assumed Prelim.",
   });
 
-  // Part B: Structural Steel Works
-  estimateRows.push({
-    sn: estSn++,
-    part: "B",
-    itemCode: "ST-01–04",
-    description: `Supply of ${pipeMaterialType} structural framing (Columns, ${roofLabel} hoops/rafters, purlins, wind bracing & door frame — ${result.totalPipeLengthM}m total)`,
-    mbRef: "MB ST-01 to ST-04",
-    quantity: result.totalPipes6mPcs,
-    unit: "pcs (6m)",
-    rateNPR: r2(result.pipesCostNPR / Math.max(1, result.totalPipes6mPcs)),
-    amountNPR: result.pipesCostNPR,
-    basis: "Calculated",
-  });
+  // Part B: Structural Steel Works — Itemized per catalog pipe group (exact qty × rate = amount)
+  for (const grp of t.pipeGroups) {
+    const qty =
+      grp.unit === "pcs" ? grp.pcs : grp.unit === "meter" ? grp.meters : grp.weightKg;
+    estimateRows.push({
+      sn: estSn++,
+      part: "B",
+      itemCode: grp.code,
+      description: `${grp.label} — ${grp.note}`,
+      mbRef: `MB ${grp.code === "ST-05" ? "ST-04" : grp.code}`,
+      quantity: qty,
+      unit: grp.unit === "pcs" ? "pcs (6m)" : grp.unit,
+      rateNPR: grp.rateNPR,
+      amountNPR: grp.amountNPR,
+      basis: "Calculated",
+    });
+  }
 
   // Part C: Cladding, Polymer & Sidewall Jali
   estimateRows.push({
@@ -421,17 +431,17 @@ export function buildEngineeringEstimatePackage(params: {
     });
   }
 
-  // Part D: Irrigation, Headworks & Sensors
+  // Part D: Irrigation, Headworks & Sensors (package line avoids blended-rate rounding)
   if (includeIrrigation && result.irrigationCostNPR > 0) {
     estimateRows.push({
       sn: estSn++,
       part: "D",
       itemCode: "IR-02",
-      description: `Complete drip irrigation network for ${result.numDams} dams (${dripLinesPerDam} laterals/dam, sub-main, filter & fittings)`,
+      description: `Complete drip irrigation package for ${result.numDams} dams (${dripLinesPerDam} laterals/dam, ${result.dripLateralMeters}m lateral, sub-main, 10m mainline, filter & fittings)`,
       mbRef: "MB IR-01 / IR-02",
-      quantity: result.dripLateralMeters,
-      unit: "m",
-      rateNPR: r2(result.irrigationCostNPR / Math.max(1, result.dripLateralMeters)),
+      quantity: 1,
+      unit: "set",
+      rateNPR: result.irrigationCostNPR,
       amountNPR: result.irrigationCostNPR,
       basis: "Calculated",
     });
@@ -524,8 +534,8 @@ export function buildEngineeringEstimatePackage(params: {
   });
 
   return {
-    docNumber: `AAG-EST-${year}-${docCodeSuffix}-01`,
-    mbNumber: `AAG-MB-${year}-${docCodeSuffix}-01`,
+    docNumber: `AAG-EST-${year}-${docCodeSuffix}-${docInstanceId}`,
+    mbNumber: `AAG-MB-${year}-${docCodeSuffix}-${docInstanceId}`,
     revision: "Rev. 00 (Preliminary)",
     preparationDate: dateStr,
     projectName: `Proposed Construction of ${lengthM}m × ${widthM}m (${result.areaSqm} m²) ${roofLabel} Agricultural Greenhouse`,

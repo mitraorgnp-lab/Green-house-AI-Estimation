@@ -58,7 +58,7 @@ export const FIELD_ENGINEERING_PROFILES: Record<FieldType, FieldEngineeringProfi
 };
 
 function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+  return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100;
 }
 
 export function validateCalculationInput(input: CalculationInput): void {
@@ -134,15 +134,26 @@ export function computeStructuralGeometry(input: CalculationInput): StructuralGe
     gableAreaPerSpanM2 = round2(0.5 * spanWidthM * archRiseM);
     roofSlopeAngleDeg = round2((Math.atan2(archRiseM, halfSpan) * 180) / Math.PI);
   } else {
-    // Curved Arch (Tunnel) roof geometry using exact circular segment arc length:
-    // R = h/2 + c^2/(8h), central angle theta = 4 * atan(2h/c), arc = R * theta
+    // Curved Arch (Tunnel) roof geometry:
+    // Circular segment when rise <= halfSpan; semi-ellipse (matching CAD) when rise > halfSpan
     const c = spanWidthM;
     const h = archRiseM;
-    const R = h / 2 + (c * c) / (8 * h);
-    const theta = 4 * Math.atan((2 * h) / c);
-    archRadiusM = round2(R);
-    roofSpanSurfaceLengthM = round2(R * theta);
-    gableAreaPerSpanM2 = round2(0.5 * R * R * (theta - Math.sin(theta)));
+    const half = c / 2;
+    if (h <= half) {
+      const R = h / 2 + (c * c) / (8 * h);
+      const theta = 4 * Math.atan((2 * h) / c);
+      archRadiusM = round2(R);
+      roofSpanSurfaceLengthM = round2(R * theta);
+      gableAreaPerSpanM2 = round2(0.5 * R * R * (theta - Math.sin(theta)));
+    } else {
+      const a = half;
+      const b = h;
+      const ellipseSemiPerimeter =
+        (Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)))) / 2;
+      archRadiusM = null;
+      roofSpanSurfaceLengthM = round2(ellipseSemiPerimeter);
+      gableAreaPerSpanM2 = round2((Math.PI * a * b) / 2);
+    }
   }
 
   const totalRoofSurfaceWidthM = round2(roofSpanSurfaceLengthM * numSpansWidth);
@@ -218,11 +229,41 @@ function buildStructureLine(params: {
   pipeWastagePercent: number;
   formulaNote: string;
   overrides?: OverridesMap;
+  discretePieceLengthM?: number;
+  discretePieceCount?: number;
 }): StructureBoqItem {
-  const { id, item, pipe, netLengthM, pipeWastagePercent, formulaNote, overrides } = params;
+  const {
+    id,
+    item,
+    pipe,
+    netLengthM,
+    pipeWastagePercent,
+    formulaNote,
+    overrides,
+    discretePieceLengthM,
+    discretePieceCount,
+  } = params;
   const stdLen = pipe.standardLengthM > 0 ? pipe.standardLengthM : 6.0;
-  const withWastageM = netLengthM * (1 + pipeWastagePercent / 100);
-  const autoPieces = Math.max(1, Math.ceil(withWastageM / stdLen));
+  let autoPieces: number;
+  let resolvedNote = formulaNote;
+  if (
+    discretePieceLengthM !== undefined &&
+    discretePieceCount !== undefined &&
+    discretePieceLengthM > 0 &&
+    discretePieceCount > 0 &&
+    discretePieceLengthM <= stdLen + 1e-6
+  ) {
+    const pcsPerStock = Math.max(1, Math.floor((stdLen + 1e-6) / discretePieceLengthM));
+    autoPieces = Math.max(1, Math.ceil(discretePieceCount / pcsPerStock));
+    const offcutM = round2(stdLen - pcsPerStock * discretePieceLengthM);
+    resolvedNote = `${formulaNote} · unspliced stock: ${pcsPerStock} pc(s)/${stdLen}m tube → ${autoPieces} pcs (${offcutM.toFixed(2)}m offcut/tube)`;
+  } else {
+    const withWastageM = netLengthM * (1 + pipeWastagePercent / 100);
+    autoPieces = Math.max(1, Math.ceil(withWastageM / stdLen));
+    if (discretePieceLengthM !== undefined && discretePieceLengthM > stdLen) {
+      resolvedNote = `${formulaNote} · requires engineered splice/sleeve or >${stdLen}m mill length`;
+    }
+  }
   const autoQtyMeters = round2(autoPieces * stdLen);
   const autoWeightKg = round2(autoQtyMeters * pipe.weightPerMeterKg);
   const autoRate = pipe.rateNPR;
@@ -285,7 +326,7 @@ function buildStructureLine(params: {
     estimatedWeightKg: finalWeightKg,
     rateNPR: finalRate,
     amountNPR,
-    formulaNote,
+    formulaNote: resolvedNote,
     isOverridden,
     originalQty: isOverridden ? originalQtyInUnit : undefined,
     originalRateNPR: isOverridden ? autoRate : undefined,
@@ -392,11 +433,29 @@ export function calculateGreenhouseEstimate(
   const singleColumnLengthM = geometry.gutterHeightM + geometry.foundationDepthM;
   const totalColumnsNetM = geometry.totalColumns * singleColumnLengthM;
 
+  // Unrounded exact roof span length (prevents intermediate-rounding film underestimates)
+  let roofSpanExactM: number;
+  if (geometry.roofShape === "V") {
+    roofSpanExactM = 2 * Math.hypot(geometry.spanWidthM / 2, geometry.archRiseM);
+  } else if (geometry.archRiseM <= geometry.spanWidthM / 2) {
+    const c = geometry.spanWidthM;
+    const h = geometry.archRiseM;
+    const R = h / 2 + (c * c) / (8 * h);
+    const theta = 4 * Math.atan((2 * h) / c);
+    roofSpanExactM = R * theta;
+  } else {
+    const a = geometry.spanWidthM / 2;
+    const b = geometry.archRiseM;
+    roofSpanExactM =
+      (Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)))) / 2;
+  }
+  const totalRoofSurfaceExactM = roofSpanExactM * geometry.numSpansWidth;
+
   // 1b. Roof Rafters (V-Shape) or Curved Arches (Curve)
   const totalRoofArchesNetM =
     geometry.numPillarLinesLength *
     geometry.numSpansWidth *
-    geometry.roofSpanSurfaceLengthM;
+    roofSpanExactM;
 
   // 1c. Horizontal Truss Tie Beams, King Posts & Web Struts
   let trussWebsPerSpanFrameM: number;
@@ -456,6 +515,8 @@ export function calculateGreenhouseEstimate(
       pipeWastagePercent,
       formulaNote: `${geometry.totalColumns} cols (${geometry.numPillarLinesLength} lines @ ${geometry.effectiveBaySpacingM}m × ${geometry.numPillarLinesWidth} rows) × (${geometry.gutterHeightM}m + ${geometry.foundationDepthM}m footing)`,
       overrides,
+      discretePieceLengthM: singleColumnLengthM,
+      discretePieceCount: geometry.totalColumns,
     }),
     buildStructureLine({
       id: "struct-roof-arches",
@@ -469,8 +530,12 @@ export function calculateGreenhouseEstimate(
       formulaNote:
         geometry.roofShape === "V"
           ? `${geometry.numPillarLinesLength} frames × ${geometry.numSpansWidth} span(s) × ${geometry.roofSpanSurfaceLengthM}m (2 × √[(${round2(geometry.spanWidthM / 2)})² + (${geometry.archRiseM})²])`
-          : `${geometry.numPillarLinesLength} arches × ${geometry.numSpansWidth} span(s) × ${geometry.roofSpanSurfaceLengthM}m arc (R=${geometry.archRadiusM}m, rise=${geometry.archRiseM}m)`,
+          : geometry.archRadiusM !== null
+            ? `${geometry.numPillarLinesLength} arches × ${geometry.numSpansWidth} span(s) × ${geometry.roofSpanSurfaceLengthM}m arc (R=${geometry.archRadiusM}m, rise=${geometry.archRiseM}m)`
+            : `${geometry.numPillarLinesLength} arches × ${geometry.numSpansWidth} span(s) × ${geometry.roofSpanSurfaceLengthM}m semi-ellipse (rise=${geometry.archRiseM}m)`,
       overrides,
+      discretePieceLengthM: roofSpanExactM,
+      discretePieceCount: geometry.numPillarLinesLength * geometry.numSpansWidth,
     }),
     buildStructureLine({
       id: "struct-truss-ties",
@@ -534,8 +599,8 @@ export function calculateGreenhouseEstimate(
 
   const coveringBoq: StandardBoqItem[] = [];
 
-  // 2a. Roof UV Polymer Film
-  const netRoofPolymerSqm = geometry.totalRoofSurfaceWidthM * (geometry.lengthM + 1.0);
+  // 2a. Roof UV Polymer Film (unrounded roof span before final ceil)
+  const netRoofPolymerSqm = totalRoofSurfaceExactM * (geometry.lengthM + 1.0);
   const grossRoofPolymerSqm = Math.ceil(
     netRoofPolymerSqm * (1 + filmWastagePercent / 100)
   );
@@ -989,6 +1054,13 @@ export function calculateGreenhouseEstimate(
   const totalSteelWeightKg = round2(
     structureBoq.reduce((sum, item) => sum + item.estimatedWeightKg, 0)
   );
+  const pipeWeightMap = new Map(catalog.pipes.map((p) => [p.id, p.weightPerMeterKg]));
+  const installedSteelWeightKg = round2(
+    structureBoq.reduce(
+      (sum, item) => sum + item.netLengthM * (pipeWeightMap.get(item.pipeId) ?? 0),
+      0
+    )
+  );
   const totalStandardPipesPcs = structureBoq.reduce(
     (sum, item) => sum + item.pieces6m,
     0
@@ -1087,6 +1159,7 @@ export function calculateGreenhouseEstimate(
   const summary: EstimateSummary = {
     structureSubtotalNPR,
     totalSteelWeightKg,
+    installedSteelWeightKg,
     totalStandardPipesPcs,
     coveringSubtotalNPR,
     dripSubtotalNPR,

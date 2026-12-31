@@ -58,6 +58,19 @@ export interface AgentLineBreakdown {
   amountNPR: number;
 }
 
+export interface AgentPipeGroupBreakdown {
+  code: "ST-01" | "ST-02" | "ST-03" | "ST-04" | "ST-05";
+  label: string;
+  pipeName: string;
+  unit: string;
+  pcs: number;
+  meters: number;
+  weightKg: number;
+  rateNPR: number;
+  amountNPR: number;
+  note: string;
+}
+
 export interface AgentEstimationResult {
   // Area & Dams
   areaSqm: number;
@@ -68,6 +81,7 @@ export interface AgentEstimationResult {
   damLengthM: number;
   totalDamAreaSqm: number;
   effectivePlantingPct: number;
+  bedFitWarning?: string;
 
   // Structure: Pipes + M15 मसला
   numBaysLength: number;
@@ -97,6 +111,9 @@ export interface AgentEstimationResult {
   polymerCategory: string; // "Seal Polymer" | "UV Polymer"
   polymerSpecLabel: string; // e.g. "200 GSM" or "200 micron"
   polymerRatePerSqmNPR: number;
+  polymerRollWidthM: number;
+  requiredPolymerWidthM: number;
+  polymerNeedsSeam: boolean;
   polymerCostNPR: number;
 
   // Jali / Insect or Shade Net (optional)
@@ -175,6 +192,9 @@ export interface AgentEstimationResult {
     endWallGirtsNetM: number;
     bracingNetM: number;
     doorFrameNetM: number;
+    trussWebsNetM: number;
+    installedSteelWeightKg: number;
+    pipeGroups: AgentPipeGroupBreakdown[];
     pipeWastagePct: number;
     effectivePolymerAllowancePct: number;
     jaliSidewallNetM2: number;
@@ -185,7 +205,7 @@ export interface AgentEstimationResult {
 }
 
 function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+  return Math.round((n + (n >= 0 ? 1e-9 : -1e-9)) * 100) / 100;
 }
 
 export function calculateAgentEstimation(
@@ -202,14 +222,21 @@ export function calculateAgentEstimation(
   const perimeterM = round2(2 * (lengthM + widthM));
 
   // =========================================================================
-  // 1. DAMS (Raised Crop Beds / ड्याङ) & GAP AUTO-CALCULATION
+  // 1. DAMS (Raised Crop Beds / ड्याङ) & GAP AUTO-CALCULATION (Integer mm)
   // =========================================================================
   const damWidthM = Math.max(0.4, Number(input.damWidthM) || 1.0);
   const damGapCm = Math.max(15, Number(input.damGapCm) || 40);
-  const damGapM = damGapCm / 100;
+  const widthMm = Math.round(widthM * 1000);
+  const damWidthMm = Math.round(damWidthM * 1000);
+  const damGapMm = Math.round(damGapCm * 10);
 
   // N dams + (N + 1) gaps (including walkway gap along outer walls) <= widthM
-  const numDams = Math.max(1, Math.floor((widthM - damGapM) / (damWidthM + damGapM)));
+  const rawDams = Math.floor((widthMm - damGapMm) / (damWidthMm + damGapMm));
+  const numDams = Math.max(0, rawDams);
+  const bedFitWarning =
+    numDams === 0
+      ? `Bed width (${damWidthM.toFixed(2)}m) + 2× walkway (${((2 * damGapCm) / 100).toFixed(2)}m) exceeds greenhouse width (${widthM.toFixed(2)}m). Reduce bed width or gap.`
+      : undefined;
   const damLengthM = round2(Math.max(1, lengthM - 1.0)); // 0.5m turning space each end
   const totalDamAreaSqm = round2(numDams * damWidthM * damLengthM);
   const effectivePlantingPct = round2(Math.min(100, (totalDamAreaSqm / areaSqm) * 100));
@@ -225,49 +252,68 @@ export function calculateAgentEstimation(
   const totalColumns = numPillarLinesLength * (numSpansWidth + 1);
 
   const halfSpan = spanWidthM / 2;
+  let riseExactM: number;
   let riseM: number;
   let effectiveRidgeHeightM: number;
   let roofSlopeDeg: number;
+  let roofSpanExactM: number;
   let roofSpanArcOrSlopeM: number;
-  let gableAreaPerSpanM2: number;
+  let gableAreaPerSpanExactM2: number;
 
   if (input.roofSlopeDeg && input.roofSlopeDeg > 0 && input.roofSlopeDeg < 75) {
     // 45° (or specified angle) slope drives rise, ridge height, pipes, polymer & gable area
     roofSlopeDeg = round2(input.roofSlopeDeg);
     const rad = (roofSlopeDeg * Math.PI) / 180;
     if (input.topShape === "InverseV") {
-      riseM = round2(halfSpan * Math.tan(rad));
-      effectiveRidgeHeightM = round2(gutterHeightM + riseM);
-      roofSpanArcOrSlopeM = round2(2 * Math.hypot(halfSpan, riseM));
-      gableAreaPerSpanM2 = round2(0.5 * spanWidthM * riseM);
+      riseExactM = halfSpan * Math.tan(rad);
+      riseM = round2(riseExactM);
+      effectiveRidgeHeightM = round2(gutterHeightM + riseExactM);
+      roofSpanExactM = 2 * Math.hypot(halfSpan, riseExactM);
+      roofSpanArcOrSlopeM = round2(roofSpanExactM);
+      gableAreaPerSpanExactM2 = 0.5 * spanWidthM * riseExactM;
     } else {
       // Circular arch with exact eave tangent slope = roofSlopeDeg (central angle = 2 * rad)
       const R = halfSpan / Math.sin(rad);
       const theta = 2 * rad;
-      riseM = round2(R * (1 - Math.cos(rad)));
-      effectiveRidgeHeightM = round2(gutterHeightM + riseM);
-      roofSpanArcOrSlopeM = round2(R * theta);
-      gableAreaPerSpanM2 = round2(0.5 * R * R * (theta - Math.sin(theta)));
+      riseExactM = R * (1 - Math.cos(rad));
+      riseM = round2(riseExactM);
+      effectiveRidgeHeightM = round2(gutterHeightM + riseExactM);
+      roofSpanExactM = R * theta;
+      roofSpanArcOrSlopeM = round2(roofSpanExactM);
+      gableAreaPerSpanExactM2 = 0.5 * R * R * (theta - Math.sin(theta));
     }
   } else {
     const manualRidge = Math.max(gutterHeightM + 0.5, Number(input.ridgeHeightM) || 4.5);
     effectiveRidgeHeightM = round2(manualRidge);
-    riseM = round2(effectiveRidgeHeightM - gutterHeightM);
+    riseExactM = effectiveRidgeHeightM - gutterHeightM;
+    riseM = round2(riseExactM);
     if (input.topShape === "InverseV") {
-      roofSlopeDeg = round2((Math.atan2(riseM, halfSpan) * 180) / Math.PI);
-      roofSpanArcOrSlopeM = round2(2 * Math.hypot(halfSpan, riseM));
-      gableAreaPerSpanM2 = round2(0.5 * spanWidthM * riseM);
-    } else {
+      roofSlopeDeg = round2((Math.atan2(riseExactM, halfSpan) * 180) / Math.PI);
+      roofSpanExactM = 2 * Math.hypot(halfSpan, riseExactM);
+      roofSpanArcOrSlopeM = round2(roofSpanExactM);
+      gableAreaPerSpanExactM2 = 0.5 * spanWidthM * riseExactM;
+    } else if (riseExactM <= halfSpan) {
       const c = spanWidthM;
-      const h = riseM;
+      const h = riseExactM;
       const R = h / 2 + (c * c) / (8 * h);
       const theta = 4 * Math.atan((2 * h) / c);
       roofSlopeDeg = round2(((theta / 2) * 180) / Math.PI);
-      roofSpanArcOrSlopeM = round2(R * theta);
-      gableAreaPerSpanM2 = round2(0.5 * R * R * (theta - Math.sin(theta)));
+      roofSpanExactM = R * theta;
+      roofSpanArcOrSlopeM = round2(roofSpanExactM);
+      gableAreaPerSpanExactM2 = 0.5 * R * R * (theta - Math.sin(theta));
+    } else {
+      // Tall arch (> semicircular rise): semi-ellipse matching CAD drawing
+      const a = halfSpan;
+      const b = riseExactM;
+      roofSlopeDeg = 90;
+      roofSpanExactM =
+        (Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)))) / 2;
+      roofSpanArcOrSlopeM = round2(roofSpanExactM);
+      gableAreaPerSpanExactM2 = (Math.PI * a * b) / 2;
     }
   }
-  const roofSurfaceWidthM = round2(roofSpanArcOrSlopeM * numSpansWidth);
+  const roofSurfaceWidthExactM = roofSpanExactM * numSpansWidth;
+  const roofSurfaceWidthM = round2(roofSurfaceWidthExactM);
 
   const pickPipe = (role: string) =>
     catalog.pipes.find(
@@ -291,39 +337,139 @@ export function calculateAgentEstimation(
   const pipeWastagePct = catalog.settings.pipeWastagePercent ?? 5;
   const wastageMul = 1 + pipeWastagePct / 100;
 
-  const colNetM = totalColumns * (gutterHeightM + 0.6);
+  const singleColLenM = gutterHeightM + pitDepthM;
+  const colNetM = totalColumns * singleColLenM;
+  const diagonalWebsPerFrameM =
+    input.topShape === "InverseV" ? 2 * Math.hypot(spanWidthM / 4, riseExactM / 2) : 0;
+  const trussWebsNetM = numPillarLinesLength * numSpansWidth * diagonalWebsPerFrameM;
   const archNetM =
     numPillarLinesLength *
     numSpansWidth *
-    (roofSpanArcOrSlopeM + spanWidthM + riseM);
+    (roofSpanExactM + spanWidthM + riseExactM + diagonalWebsPerFrameM);
   const purlinLines = numSpansWidth + (numSpansWidth + 1) + numSpansWidth * 2;
   const longitudinalPurlinNetM = purlinLines * lengthM;
   const endWallGirtsNetM = 2 * widthM * 2;
   const purlinNetM = longitudinalPurlinNetM + endWallGirtsNetM;
   const braceNetM =
     4 * Math.hypot(effectiveBaySpacingM, gutterHeightM) +
-    4 * numSpansWidth * Math.hypot(effectiveBaySpacingM, roofSpanArcOrSlopeM / 2);
+    4 * numSpansWidth * Math.hypot(effectiveBaySpacingM, roofSpanExactM / 2);
   const numDoors = areaSqm > 500 ? 2 : 1;
   const doorFrameNetM = numDoors * 14.0;
 
-  const pipePieceCost = (pipe: typeof colPipe, netM: number) => {
+  const pipePieceCost = (
+    pipe: typeof colPipe,
+    netM: number,
+    discreteLenM?: number,
+    discreteCount?: number
+  ) => {
     const stdLen = pipe?.standardLengthM || 6.0;
-    const pcs = Math.max(1, Math.ceil((netM * wastageMul) / stdLen));
+    let pcs: number;
+    let noteSuffix = "";
+    if (
+      discreteLenM !== undefined &&
+      discreteCount !== undefined &&
+      discreteLenM > 0 &&
+      discreteCount > 0 &&
+      discreteLenM <= stdLen + 1e-6
+    ) {
+      const perStock = Math.max(1, Math.floor((stdLen + 1e-6) / discreteLenM));
+      pcs = Math.max(1, Math.ceil(discreteCount / perStock));
+      const offcut = round2(stdLen - perStock * discreteLenM);
+      noteSuffix = `unspliced: ${perStock} pc/${stdLen}m (${offcut.toFixed(2)}m offcut/tube)`;
+    } else {
+      pcs = Math.max(1, Math.ceil((netM * wastageMul) / stdLen));
+      if (discreteLenM !== undefined && discreteLenM > stdLen) {
+        noteSuffix = `requires splice/sleeve or >${stdLen}m stock`;
+      }
+    }
     const meters = round2(pcs * stdLen);
+    const weightKg = round2(meters * (pipe?.weightPerMeterKg ?? 0));
+    const rateNPR = pipe?.rateNPR ?? 0;
     let cost = 0;
     if (pipe) {
       if (pipe.unit === "pcs") cost = pcs * pipe.rateNPR;
       else if (pipe.unit === "meter") cost = meters * pipe.rateNPR;
-      else cost = meters * pipe.weightPerMeterKg * pipe.rateNPR;
+      else cost = weightKg * pipe.rateNPR;
     }
-    return { pcs, meters, cost: round2(cost) };
+    return { pcs, meters, weightKg, rateNPR, cost: round2(cost), noteSuffix };
   };
 
-  const colCalc = pipePieceCost(colPipe, colNetM);
-  const archCalc = pipePieceCost(archPipe, archNetM);
+  const colCalc = pipePieceCost(colPipe, colNetM, singleColLenM, totalColumns);
+  const archCalc = pipePieceCost(archPipe, archNetM, roofSpanExactM, numPillarLinesLength * numSpansWidth);
   const purlinCalc = pipePieceCost(purlinPipe, purlinNetM);
   const braceCalc = pipePieceCost(bracePipe, braceNetM);
   const doorCalc = pipePieceCost(doorPipe, doorFrameNetM);
+
+  const installedSteelWeightKg = round2(
+    colNetM * (colPipe?.weightPerMeterKg ?? 0) +
+      archNetM * (archPipe?.weightPerMeterKg ?? 0) +
+      purlinNetM * (purlinPipe?.weightPerMeterKg ?? 0) +
+      braceNetM * (bracePipe?.weightPerMeterKg ?? 0) +
+      doorFrameNetM * (doorPipe?.weightPerMeterKg ?? 0)
+  );
+
+  const pipeGroups: AgentPipeGroupBreakdown[] = [
+    {
+      code: "ST-01",
+      label: `Main Columns (${colPipe?.name ?? `${input.pipeMaterialType} 60mm`})`,
+      pipeName: colPipe?.name ?? `${input.pipeMaterialType} 60mm OD`,
+      unit: colPipe?.unit ?? "pcs",
+      pcs: colCalc.pcs,
+      meters: colCalc.meters,
+      weightKg: colCalc.weightKg,
+      rateNPR: colCalc.rateNPR,
+      amountNPR: colCalc.cost,
+      note: colCalc.noteSuffix || `${totalColumns} cols × ${round2(singleColLenM)}m`,
+    },
+    {
+      code: "ST-02",
+      label: `${input.topShape === "InverseV" ? "Gable Rafters, Ties, King Posts & Webs" : "Arch Hoops, Ties & Struts"} (${archPipe?.name ?? `${input.pipeMaterialType} 48mm`})`,
+      pipeName: archPipe?.name ?? `${input.pipeMaterialType} 48mm OD`,
+      unit: archPipe?.unit ?? "pcs",
+      pcs: archCalc.pcs,
+      meters: archCalc.meters,
+      weightKg: archCalc.weightKg,
+      rateNPR: archCalc.rateNPR,
+      amountNPR: archCalc.cost,
+      note: archCalc.noteSuffix || `${round2(archNetM)}m net incl. truss webs`,
+    },
+    {
+      code: "ST-03",
+      label: `Purlins & End-Wall Girts (${purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm`})`,
+      pipeName: purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm OD`,
+      unit: purlinPipe?.unit ?? "pcs",
+      pcs: purlinCalc.pcs,
+      meters: purlinCalc.meters,
+      weightKg: purlinCalc.weightKg,
+      rateNPR: purlinCalc.rateNPR,
+      amountNPR: purlinCalc.cost,
+      note: `${purlinLines} longitudinal runs + end girts (${round2(purlinNetM)}m net)`,
+    },
+    {
+      code: "ST-04",
+      label: `Diagonal Wind Bracing (${bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm`})`,
+      pipeName: bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm OD`,
+      unit: bracePipe?.unit ?? "pcs",
+      pcs: braceCalc.pcs,
+      meters: braceCalc.meters,
+      weightKg: braceCalc.weightKg,
+      rateNPR: braceCalc.rateNPR,
+      amountNPR: braceCalc.cost,
+      note: `Corner wall & roof X-bracing (${round2(braceNetM)}m net)`,
+    },
+    {
+      code: "ST-05",
+      label: `Door Frame (${numDoors} unit${numDoors > 1 ? "s" : ""}, ${doorPipe?.name ?? `${input.pipeMaterialType} 40mm`})`,
+      pipeName: doorPipe?.name ?? `${input.pipeMaterialType} 40mm Square`,
+      unit: doorPipe?.unit ?? "pcs",
+      pcs: doorCalc.pcs,
+      meters: doorCalc.meters,
+      weightKg: doorCalc.weightKg,
+      rateNPR: doorCalc.rateNPR,
+      amountNPR: doorCalc.cost,
+      note: `${numDoors} × 14.0m entry frame`,
+    },
+  ];
 
   const totalPipes6mPcs =
     colCalc.pcs + archCalc.pcs + purlinCalc.pcs + braceCalc.pcs + doorCalc.pcs;
@@ -344,7 +490,7 @@ export function calculateAgentEstimation(
   const m15CostNPR = round2(m15FootingsCount * m15RatePerFooting);
 
   // =========================================================================
-  // 3. TOP POLYMER AREA (+ BENDING, TIGHTENING & ANCHORING EXTRA)
+  // 3. TOP POLYMER AREA (unrounded geometry before final ceil)
   // =========================================================================
   const polymer =
     catalog.polymers.find((p) => p.id === input.polymerId) ?? catalog.polymers[0];
@@ -353,22 +499,24 @@ export function calculateAgentEstimation(
     catalog.settings.polymerExtraAllowancePct ??
     12.0;
 
-  const netPolymerAreaSqm = round2(roofSurfaceWidthM * lengthM);
+  const netPolymerExactSqm = roofSurfaceWidthExactM * lengthM;
+  const netPolymerAreaSqm = round2(netPolymerExactSqm);
   // Extra physical margin for side C-profile bending/tucking (+0.8m across width) & gable tightening (+1.0m length) + configured %
-  const physicalTighteningSqm =
-    (roofSurfaceWidthM + 0.8 * numSpansWidth) * (lengthM + 1.0) - netPolymerAreaSqm;
-  const percentAllowanceSqm = netPolymerAreaSqm * (extraAllowancePct / 100);
-  const extraBendingTighteningSqm = round2(
-    Math.max(physicalTighteningSqm, percentAllowanceSqm)
-  );
-  const totalPolymerAreaSqm = Math.ceil(
-    netPolymerAreaSqm + extraBendingTighteningSqm
-  );
+  const physicalTighteningExactSqm =
+    (roofSurfaceWidthExactM + 0.8 * numSpansWidth) * (lengthM + 1.0) - netPolymerExactSqm;
+  const percentAllowanceExactSqm = netPolymerExactSqm * (extraAllowancePct / 100);
+  const extraExactSqm = Math.max(physicalTighteningExactSqm, percentAllowanceExactSqm);
+  const extraBendingTighteningSqm = round2(extraExactSqm);
+  const totalPolymerAreaSqm = Math.ceil(netPolymerExactSqm + extraExactSqm);
 
   const effectivePolymerAllowancePct =
-    netPolymerAreaSqm > 0
-      ? round2((extraBendingTighteningSqm / netPolymerAreaSqm) * 100)
+    netPolymerExactSqm > 0
+      ? round2((extraExactSqm / netPolymerExactSqm) * 100)
       : extraAllowancePct;
+
+  const polymerRollWidthM = polymer?.rollWidthM ?? 9.0;
+  const requiredPolymerWidthM = round2(roofSpanExactM + 0.8);
+  const polymerNeedsSeam = requiredPolymerWidthM > polymerRollWidthM + 1e-6;
 
   const polymerCategory = polymer?.polymerCategory || "UV Polymer";
   const polymerSpecVal = polymer?.specValue ?? polymer?.thicknessMicron ?? 200;
@@ -399,9 +547,9 @@ export function calculateAgentEstimation(
       Math.max(0.5, input.sidewallNetHeightM || 2.0)
     );
     jaliSidewallNetM2 = round2(perimeterM * effectiveSidewallNetHeightM);
-    jaliGableNetM2 = round2(2 * numSpansWidth * gableAreaPerSpanM2);
+    jaliGableNetM2 = round2(2 * numSpansWidth * gableAreaPerSpanExactM2);
     jaliAreaSqm = Math.ceil(
-      (perimeterM * effectiveSidewallNetHeightM + 2 * numSpansWidth * gableAreaPerSpanM2) *
+      (perimeterM * effectiveSidewallNetHeightM + 2 * numSpansWidth * gableAreaPerSpanExactM2) *
         (1 + jaliOverlapPct / 100)
     );
     jaliRatePerSqmNPR = mesh.ratePerSqmNPR;
@@ -612,6 +760,7 @@ export function calculateAgentEstimation(
     damLengthM,
     totalDamAreaSqm,
     effectivePlantingPct,
+    bedFitWarning,
     numBaysLength,
     effectiveBaySpacingM,
     numSpansWidth,
@@ -637,6 +786,9 @@ export function calculateAgentEstimation(
     polymerCategory,
     polymerSpecLabel,
     polymerRatePerSqmNPR,
+    polymerRollWidthM,
+    requiredPolymerWidthM,
+    polymerNeedsSeam,
     polymerCostNPR,
     hasJali: Boolean(mesh),
     jaliName: mesh?.name ?? "None",
@@ -693,6 +845,9 @@ export function calculateAgentEstimation(
       endWallGirtsNetM: round2(endWallGirtsNetM),
       bracingNetM: round2(braceNetM),
       doorFrameNetM: round2(doorFrameNetM),
+      trussWebsNetM: round2(trussWebsNetM),
+      installedSteelWeightKg,
+      pipeGroups,
       pipeWastagePct,
       effectivePolymerAllowancePct,
       jaliSidewallNetM2,
