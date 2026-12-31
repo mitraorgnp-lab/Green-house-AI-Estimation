@@ -1442,8 +1442,12 @@ export function OrderDetailView({
                 numSpansWidth: geometry.numSpansWidth,
                 spanWidthM: geometry.spanWidthM,
                 roofSpanSurfaceLengthM: geometry.roofSpanSurfaceLengthM,
+                purlinLinesPerSpan: Math.round(
+                  (geometry.numSpansWidth + (geometry.numSpansWidth + 1) + geometry.numSpansWidth * 2) /
+                    Math.max(1, geometry.numSpansWidth)
+                ),
                 foundationDepthM: geometry.foundationDepthM,
-                totalSteelWeightKg: summary.totalSteelWeightKg,
+                totalSteelWeightKg: summary.installedSteelWeightKg ?? summary.totalSteelWeightKg,
                 columnPipe: {
                   name: blueprintMembers[0].spec,
                   odMm: blueprintMembers[0].odMm ?? 60.3,
@@ -1461,6 +1465,7 @@ export function OrderDetailView({
                 },
                 pipeMaterialType: order.pipeMaterialType,
                 district: order.clientDistrict,
+                siteLocality: order.clientAddress,
                 fieldType: order.fieldType,
                 hasSidewallCladding: Boolean(order.meshName),
               }}
@@ -1469,6 +1474,7 @@ export function OrderDetailView({
               clientName={order.clientName}
               companyName={settings.companyName}
               sheetLabel="Sheet 2 of 2"
+              siteLocality={order.clientAddress}
               storageKey={`order:${order.id}`}
               onOverridesChange={handleOverridesChange}
             />

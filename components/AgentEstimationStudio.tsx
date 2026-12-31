@@ -46,6 +46,7 @@ import {
   sqmToKatthaString,
   sqmToRopaniAanaString,
 } from "@/lib/nepal-format";
+import { runPreliminaryStructuralChecks } from "@/lib/structural-check";
 import type { MasterCatalog, PipeMaterialType } from "@/lib/types";
 import { AgentGreenhouseVisual } from "./AgentGreenhouseVisual";
 import { EngineeringEstimate3Page } from "./EngineeringEstimate3Page";
@@ -182,14 +183,15 @@ export function AgentEstimationStudio({
     setCatalog(loadLocalCatalog(initialCatalog));
   }, [databaseConnected, initialCatalog]);
 
-  // Customer & Site Details (Practical for immediate field paper bill)
+  // Customer & Site Details (Unique projectId prevents cross-customer setting bleed)
+  const [projectId, setProjectId] = useState("01");
   const [customerName, setCustomerName] = useState("");
   const [customerPan, setCustomerPan] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [location, setLocation] = useState("Kaski");
   const [siteLocality, setSiteLocality] = useState("Pokhara-17, Birauta");
   const [billRemarks, setBillRemarks] = useState(
-    "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Civil pit digging & power supply by client."
+    "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Foundation pit excavation & M15 concrete included per CC-01 unless excluded in writing; electric power supply & site leveling by client. Verify Nepal IRD VAT applicability before issuing tax invoice."
   );
 
   // Dimensions & Dams
@@ -289,6 +291,18 @@ export function AgentEstimationStudio({
   };
 
   const applyAreaPreset = (targetSqm: number) => {
+    const exactPresets: Record<number, [number, number]> = {
+      100: [20, 5],
+      200: [25, 8],
+      300: [30, 10],
+      500: [25, 20],
+    };
+    const match = exactPresets[targetSqm];
+    if (match) {
+      setLengthM(match[0]);
+      setWidthM(match[1]);
+      return;
+    }
     const w = targetSqm <= 120 ? 6 : targetSqm >= 400 ? 16 : 8;
     const l = Math.max(6, Math.round(targetSqm / w));
     setWidthM(w);
@@ -352,6 +366,53 @@ export function AgentEstimationStudio({
       catalog,
     ]
   );
+
+  const preliminaryCheck = useMemo(() => {
+    const t = result.structuralTakeoff;
+    return runPreliminaryStructuralChecks({
+      lengthM,
+      widthM,
+      gutterHeightM,
+      ridgeHeightM: result.effectiveRidgeHeightM,
+      roofShape: result.topShape === "InverseV" ? "V" : "Curve",
+      effectiveBaySpacingM: result.effectiveBaySpacingM,
+      numSpansWidth: result.numSpansWidth,
+      spanWidthM: result.spanWidthM,
+      roofSpanSurfaceLengthM: t.roofSpanArcOrSlopeM,
+      purlinLinesPerSpan: Math.round(t.purlinLinesCount / Math.max(1, result.numSpansWidth)),
+      foundationDepthM: t.pitDepthM,
+      pierSizeM: t.pierLengthM,
+      pitSizeM: t.pitLengthM,
+      totalSteelWeightKg: t.installedSteelWeightKg,
+      columnPipe: {
+        name: t.columnPipeName,
+        odMm: t.columnPipeOdMm,
+        thicknessMm: t.columnPipeThicknessMm,
+      },
+      trussPipe: {
+        name: t.trussPipeName,
+        odMm: t.trussPipeOdMm,
+        thicknessMm: t.trussPipeThicknessMm,
+      },
+      purlinPipe: {
+        name: t.purlinPipeName,
+        odMm: t.purlinPipeOdMm,
+        thicknessMm: t.purlinPipeThicknessMm,
+      },
+      pipeMaterialType,
+      district: location,
+      siteLocality,
+      hasSidewallCladding: result.hasJali,
+    });
+  }, [
+    result,
+    lengthM,
+    widthM,
+    gutterHeightM,
+    pipeMaterialType,
+    location,
+    siteLocality,
+  ]);
 
   const handleSaveAdminQuickRates = async () => {
     setSavingAdmin(true);
@@ -1456,6 +1517,21 @@ export function AgentEstimationStudio({
               <div className="ae-site">
                 <MapPin size={15} /><span>{displayLocation}</span><b>{result.areaSqm} m²</b>
               </div>
+              {preliminaryCheck.reviewCount > 0 && (
+                <div className="my-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] leading-snug text-[#92400e]">
+                  <strong>Budget Estimate — {preliminaryCheck.reviewCount}/{preliminaryCheck.checks.length} structural checks flagged:</strong> Review Page 5 calc sheet &amp; NEC engineer before fixed-price supply or construction.
+                </div>
+              )}
+              {result.polymerNeedsSeam && (
+                <div className="my-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-2.5 py-1.5 text-[11px] leading-snug text-[#92400e]">
+                  <strong>Film Width Notice:</strong> Needs {result.requiredPolymerWidthM}m across span, selected roll is {result.polymerRollWidthM}m wide — specify seam/overlap or wider film.
+                </div>
+              )}
+              {result.bedFitWarning && (
+                <div className="my-2 rounded-lg border border-[#b91c1c] bg-[#fef2f2] px-2.5 py-1.5 text-[11px] leading-snug text-[#991b1b]">
+                  <strong>Bed Layout Error:</strong> {result.bedFitWarning}
+                </div>
+              )}
               {result.lineItems.map((line) => (
                 <div key={line.id} className="ae-line">
                   <div>
@@ -1480,20 +1556,39 @@ export function AgentEstimationStudio({
                 <button
                   type="button"
                   onClick={() => {
+                    const nextId = Math.random().toString(36).slice(2, 6).toUpperCase();
+                    setProjectId(nextId);
+                    setCustomerName("");
+                    setCustomerPan("");
+                    setCustomerPhone("");
+                    setLocation("Kaski");
+                    setSiteLocality("");
+                    setBillRemarks(
+                      "50% advance with order confirmation, 40% upon material delivery at site, 10% after completion. Foundation pit excavation & M15 concrete included per CC-01 unless excluded in writing; electric power supply & site leveling by client. Verify Nepal IRD VAT applicability before issuing tax invoice."
+                    );
                     setLengthM(24);
                     setWidthM(8);
-                    setDamWidthM(1.0);
-                    setDamGapCm(40);
+                    setGutterHeightM(3.0);
+                    setUseSlope45(true);
+                    setRidgeHeightM(4.66);
+                    setColumnSpacingM(3.0);
+                    setDamWidthM(initialCatalog.settings.defaultDamWidthM ?? 1.0);
+                    setDamGapCm(initialCatalog.settings.defaultDamGapCm ?? 40);
                     setTopShape("Curve");
+                    setPipeMaterialType("GI Pipe");
                     setJaliId("NONE");
+                    setIncludeIrrigation(true);
+                    setDripLinesPerDam(2);
                     setSelectedSensors([]);
                     setLumpsumNPR(10000);
                     setIncludeMotor(false);
                     setIncludeAutoMixture(false);
+                    setIncludeVat(initialCatalog.settings.vatEnabledByDefault ?? true);
+                    setCaptured3DSnapshot(null);
                   }}
                   className="ae-button"
                 >
-                  <RotateCcw size={15} /> Reset
+                  <RotateCcw size={15} /> New Quote / Reset
                 </button>
               </div>
             </section>
@@ -1545,8 +1640,8 @@ export function AgentEstimationStudio({
             {/* Top Utility Row */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#2c3a32] print:text-[10px]">
               <div>Tel: {catalog.settings.companyPhone}</div>
-              <div className="rounded border border-[#1b2821] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#111815] print:text-[9.5px]">
-                Estimate / Quotation Bill
+              <div className="rounded border border-[#1b2821] px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[#111815] print:text-[9px]">
+                Preliminary Budget Estimate — Subject to Site Survey &amp; NEC Review
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold">Company PAN:</span>
@@ -1573,7 +1668,7 @@ export function AgentEstimationStudio({
               <div>
                 <span className="font-bold text-[#111815]">Estimate Ref.: </span>
                 <span className="border-b border-dotted border-[#4a5a51] px-2 font-mono font-bold">
-                  AG-{new Date().getFullYear()}-{lengthM}X{widthM}
+                  AG-{new Date().getFullYear()}-{lengthM}X{widthM}-{projectId}
                 </span>
               </div>
               <div>
@@ -1712,6 +1807,22 @@ export function AgentEstimationStudio({
               </table>
             </div>
 
+            {/* Preliminary Engineering & Scope Status Strip */}
+            <div className={`mt-3 border px-3 py-1.5 text-[10.5px] leading-snug print:mt-1.5 print:py-1 print:text-[8.5px] print-avoid-break ${
+              preliminaryCheck.reviewCount > 0
+                ? "border-[#b45309] bg-[#fffbeb] text-[#78350f]"
+                : "border-[#15803d] bg-[#f0fdf4] text-[#14532d]"
+            }`}>
+              <strong>Engineering Screening Status:</strong>{" "}
+              {preliminaryCheck.reviewCount > 0
+                ? `REVIEW REQUIRED (${preliminaryCheck.reviewCount} of ${preliminaryCheck.checks.length} preliminary checks flagged — verify Eng. Package Page 5 before procurement or construction).`
+                : `Preliminary Pass (${preliminaryCheck.passedCount}/${preliminaryCheck.checks.length}) — Formal NEC-registered engineer review & stamp still required.`}{" "}
+              {result.polymerNeedsSeam
+                ? `Film roll warning: ${result.requiredPolymerWidthM}m needed > ${result.polymerRollWidthM}m roll width (detail seam/overlap). `
+                : ""}
+              C-profiles, locking wire, clamps, door hardware, gutters &amp; transport require itemized Full BOQ if not included in Lumpsum.
+            </div>
+
             {/* Official Ruled Remarks / कैफियत Block */}
             <div className="mt-3 border border-[#2b3830] bg-[#fcfbf6] px-3 py-2 text-xs text-[#18221d] print:mt-2 print:py-1 print:text-[9.5px] print-avoid-break">
               <p className="font-extrabold uppercase tracking-[0.08em] text-[#111815]">
@@ -1759,6 +1870,8 @@ export function AgentEstimationStudio({
       {/* ================================================================= */}
       {viewMode === "eng-estimate" && (
         <EngineeringEstimate3Page
+          projectId={projectId}
+          siteLocality={siteLocality}
           customerName={customerName}
           customerPan={customerPan}
           customerPhone={customerPhone}

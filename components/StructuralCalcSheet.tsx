@@ -33,6 +33,7 @@ interface StructuralCalcSheetProps {
   companyName: string;
   sheetLabel?: string;
   storageKey?: string;
+  siteLocality?: string;
   onOverridesChange?: (
     state: StructuralOverrideState,
     report: StructuralCheckReport
@@ -47,12 +48,14 @@ export function StructuralCalcSheet({
   companyName,
   sheetLabel = "Sheet 5 of 5",
   storageKey,
+  siteLocality,
   onOverridesChange,
 }: StructuralCalcSheetProps) {
   const effectiveStorageKey = storageKey || docNumber;
+  const resolvedLocality = siteLocality ?? input.siteLocality;
 
   const defaultWind = getDefaultDistrictWindSpeedMs(input.district);
-  const defaultSeismicZ = getDefaultDistrictSeismicZoneZ(input.district);
+  const defaultSeismicZ = getDefaultDistrictSeismicZoneZ(input.district, resolvedLocality);
   const defaultSnow = getDefaultDistrictSnowLoadKpa(input.district);
   const defaultCropLL =
     input.cropLiveLoadKpa ?? (input.fieldType === "Nursery / Seedling" ? 0.15 : 0.25);
@@ -65,6 +68,9 @@ export function StructuralCalcSheet({
   );
   const [soilBearingKpa, setSoilBearingKpa] = useState<number>(
     input.soilBearingKpa ?? 100
+  );
+  const [soilSkinFrictionKpa, setSoilSkinFrictionKpa] = useState<number>(
+    input.soilSkinFrictionKpa ?? 10
   );
   const [cropLiveLoadKpa, setCropLiveLoadKpa] = useState<number>(defaultCropLL);
   const [steelFyMpa, setSteelFyMpa] = useState<number>(input.steelFyMpa ?? 210);
@@ -94,49 +100,83 @@ export function StructuralCalcSheet({
   const [hasLocalChanges, setHasLocalChanges] = useState<boolean>(false);
   const hydratedKeyRef = useRef<string | null>(null);
 
-  // Hydrate persisted overrides once per storage key (client-only, SSR-safe)
+  // Hydrate persisted overrides per storage key; reset to site defaults when key changes
   useEffect(() => {
     if (hydratedKeyRef.current === effectiveStorageKey) return;
     hydratedKeyRef.current = effectiveStorageKey;
     const saved = loadStructuralOverrides(effectiveStorageKey);
     if (saved) {
-      if (typeof saved.windSpeedMs === "number") setWindSpeedMs(saved.windSpeedMs);
-      if (
-        saved.terrainCategory === 1 ||
-        saved.terrainCategory === 2 ||
-        saved.terrainCategory === 3
-      ) {
-        setTerrainCategory(saved.terrainCategory);
-      }
-      if (typeof saved.soilBearingKpa === "number") setSoilBearingKpa(saved.soilBearingKpa);
-      if (typeof saved.cropLiveLoadKpa === "number") setCropLiveLoadKpa(saved.cropLiveLoadKpa);
-      if (typeof saved.steelFyMpa === "number") setSteelFyMpa(saved.steelFyMpa);
-      if (typeof saved.seismicZoneZ === "number") setSeismicZoneZ(saved.seismicZoneZ);
-      if (typeof saved.snowLoadKpa === "number") setSnowLoadKpa(saved.snowLoadKpa);
-      if (
-        saved.boltDiameterMm === 10 ||
-        saved.boltDiameterMm === 12 ||
-        saved.boltDiameterMm === 16
-      ) {
-        setBoltDiameterMm(saved.boltDiameterMm);
-      }
-      if (typeof saved.boltsPerJoint === "number") setBoltsPerJoint(saved.boltsPerJoint);
-      if (typeof saved.weldLegMm === "number") setWeldLegMm(saved.weldLegMm);
-      if (typeof saved.revision === "string") setRevision(saved.revision);
-      if (typeof saved.revisionNote === "string") setRevisionNote(saved.revisionNote);
-      if (typeof saved.preparedBy === "string") setPreparedBy(saved.preparedBy);
-      if (typeof saved.checkedBy === "string") setCheckedBy(saved.checkedBy);
-      if (typeof saved.necRegNo === "string") setNecRegNo(saved.necRegNo);
+      setWindSpeedMs(typeof saved.windSpeedMs === "number" ? saved.windSpeedMs : (input.basicWindSpeedMs ?? defaultWind));
+      setTerrainCategory(
+        saved.terrainCategory === 1 || saved.terrainCategory === 2 || saved.terrainCategory === 3
+          ? saved.terrainCategory
+          : (input.terrainCategory ?? 2)
+      );
+      setSoilBearingKpa(typeof saved.soilBearingKpa === "number" ? saved.soilBearingKpa : (input.soilBearingKpa ?? 100));
+      setSoilSkinFrictionKpa(typeof saved.soilSkinFrictionKpa === "number" ? saved.soilSkinFrictionKpa : (input.soilSkinFrictionKpa ?? 10));
+      setCropLiveLoadKpa(typeof saved.cropLiveLoadKpa === "number" ? saved.cropLiveLoadKpa : defaultCropLL);
+      setSteelFyMpa(typeof saved.steelFyMpa === "number" ? saved.steelFyMpa : (input.steelFyMpa ?? 210));
+      setSeismicZoneZ(typeof saved.seismicZoneZ === "number" ? saved.seismicZoneZ : (input.seismicZoneZ ?? defaultSeismicZ));
+      setSnowLoadKpa(typeof saved.snowLoadKpa === "number" ? saved.snowLoadKpa : (input.snowLoadKpa ?? defaultSnow));
+      setBoltDiameterMm(
+        saved.boltDiameterMm === 10 || saved.boltDiameterMm === 12 || saved.boltDiameterMm === 16
+          ? saved.boltDiameterMm
+          : (input.boltDiameterMm ?? 10)
+      );
+      setBoltsPerJoint(typeof saved.boltsPerJoint === "number" ? saved.boltsPerJoint : (input.boltsPerJoint ?? 2));
+      setWeldLegMm(typeof saved.weldLegMm === "number" ? saved.weldLegMm : (input.weldLegMm ?? 3));
+      setRevision(typeof saved.revision === "string" ? saved.revision : "Rev. 00 (Preliminary)");
+      setRevisionNote(typeof saved.revisionNote === "string" ? saved.revisionNote : "");
+      setPreparedBy(typeof saved.preparedBy === "string" ? saved.preparedBy : "");
+      setCheckedBy(typeof saved.checkedBy === "string" ? saved.checkedBy : "");
+      setNecRegNo(typeof saved.necRegNo === "string" ? saved.necRegNo : "");
       setSavedLocally(true);
+      setHasLocalChanges(false);
+    } else {
+      setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
+      setTerrainCategory(input.terrainCategory ?? 2);
+      setSoilBearingKpa(input.soilBearingKpa ?? 100);
+      setSoilSkinFrictionKpa(input.soilSkinFrictionKpa ?? 10);
+      setCropLiveLoadKpa(defaultCropLL);
+      setSteelFyMpa(input.steelFyMpa ?? 210);
+      setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
+      setSnowLoadKpa(input.snowLoadKpa ?? defaultSnow);
+      setBoltDiameterMm(input.boltDiameterMm ?? 10);
+      setBoltsPerJoint(input.boltsPerJoint ?? 2);
+      setWeldLegMm(input.weldLegMm ?? 3);
+      setRevision("Rev. 00 (Preliminary)");
+      setRevisionNote("");
+      setPreparedBy("");
+      setCheckedBy("");
+      setNecRegNo("");
+      setSavedLocally(false);
+      setHasLocalChanges(false);
     }
     setHydrated(true);
-  }, [effectiveStorageKey]);
+  }, [
+    effectiveStorageKey,
+    defaultWind,
+    defaultSeismicZ,
+    defaultSnow,
+    defaultCropLL,
+    input.basicWindSpeedMs,
+    input.terrainCategory,
+    input.soilBearingKpa,
+    input.soilSkinFrictionKpa,
+    input.steelFyMpa,
+    input.seismicZoneZ,
+    input.snowLoadKpa,
+    input.boltDiameterMm,
+    input.boltsPerJoint,
+    input.weldLegMm,
+  ]);
 
   const overrideState: StructuralOverrideState = useMemo(
     () => ({
       windSpeedMs,
       terrainCategory,
       soilBearingKpa,
+      soilSkinFrictionKpa,
       cropLiveLoadKpa,
       steelFyMpa,
       seismicZoneZ,
@@ -155,6 +195,7 @@ export function StructuralCalcSheet({
       windSpeedMs,
       terrainCategory,
       soilBearingKpa,
+      soilSkinFrictionKpa,
       cropLiveLoadKpa,
       steelFyMpa,
       seismicZoneZ,
@@ -174,9 +215,11 @@ export function StructuralCalcSheet({
     () =>
       runPreliminaryStructuralChecks({
         ...input,
+        siteLocality: resolvedLocality,
         basicWindSpeedMs: windSpeedMs,
         terrainCategory,
         soilBearingKpa,
+        soilSkinFrictionKpa,
         cropLiveLoadKpa,
         steelFyMpa,
         seismicZoneZ,
@@ -187,9 +230,11 @@ export function StructuralCalcSheet({
       }),
     [
       input,
+      resolvedLocality,
       windSpeedMs,
       terrainCategory,
       soilBearingKpa,
+      soilSkinFrictionKpa,
       cropLiveLoadKpa,
       steelFyMpa,
       seismicZoneZ,
@@ -217,6 +262,7 @@ export function StructuralCalcSheet({
     setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
     setTerrainCategory(input.terrainCategory ?? 2);
     setSoilBearingKpa(input.soilBearingKpa ?? 100);
+    setSoilSkinFrictionKpa(input.soilSkinFrictionKpa ?? 10);
     setCropLiveLoadKpa(defaultCropLL);
     setSteelFyMpa(input.steelFyMpa ?? 210);
     setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
@@ -260,7 +306,7 @@ export function StructuralCalcSheet({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <p className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#355c3d]">
-              Preliminary Structural Calculations · IS 875 (Pt 1–4) / IS 800:2007 / IS 456:2000 / NBC 105:2020
+              Preliminary Structural Calculations · NBC 104 / NBC 105:2025 / NBC 106 / IS 875 / IS 800:2007 / IS 456:2000
             </p>
             <h2 className="text-base font-black uppercase tracking-tight text-[#111815]">
               Structural Design Basis &amp; Load Check Sheet
@@ -401,11 +447,11 @@ export function StructuralCalcSheet({
           </label>
         </div>
 
-        {/* Row 2: Seismic Zone Z, Snow S0, Bolt Size, Bolts/Joint, Revision */}
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        {/* Row 2: Seismic Zone Z, Snow S0, Skin Friction, Bolt Size, Bolts/Joint, Revision */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-6">
           <label className="space-y-1">
             <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-              Seismic Zone Z
+              Seismic Z
             </span>
             <select
               value={seismicZoneZ}
@@ -413,8 +459,9 @@ export function StructuralCalcSheet({
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2 py-1 text-xs font-bold tabular-nums"
             >
               <option value={0.25}>0.25 (Low)</option>
-              <option value={0.3}>0.30 (Terai/East)</option>
+              <option value={0.3}>0.30 (East/Lower)</option>
               <option value={0.35}>0.35 (High/Hill)</option>
+              <option value={0.4}>0.40 (Very High)</option>
             </select>
           </label>
           <label className="space-y-1">
@@ -428,6 +475,24 @@ export function StructuralCalcSheet({
               max={3.0}
               value={snowLoadKpa}
               onChange={(e) => { setHasLocalChanges(true); setSnowLoadKpa(Math.max(0, Number(e.target.value) || 0)); }}
+              className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+              Skin fs (kPa)
+            </span>
+            <input
+              type="number"
+              step="1"
+              min={0}
+              max={50}
+              value={soilSkinFrictionKpa}
+              onChange={(e) => {
+                setHasLocalChanges(true);
+                const val = Number(e.target.value);
+                setSoilSkinFrictionKpa(Number.isFinite(val) ? Math.max(0, val) : 0);
+              }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
           </label>
@@ -556,7 +621,7 @@ export function StructuralCalcSheet({
               </td>
             </tr>
             <tr>
-              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Seismic (NBC 105)</td>
+              <td className="bg-[#eef6f0] px-2 py-1 font-bold">Seismic (NBC 105:2025)</td>
               <td className="px-2 py-1 font-mono">
                 Z={report.basis.seismicZoneZ} · Cd={report.basis.seismicCoeffCd} · Vb=<strong>{report.loads.seismicBaseShearKn} kN</strong>
               </td>

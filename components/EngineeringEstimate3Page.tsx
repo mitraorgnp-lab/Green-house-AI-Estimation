@@ -27,6 +27,8 @@ import { GreenhouseBlueprint } from "./GreenhouseBlueprint";
 import { StructuralCalcSheet } from "./StructuralCalcSheet";
 
 interface EngineeringEstimate3PageProps {
+  projectId?: string;
+  siteLocality?: string;
   customerName: string;
   customerPan?: string;
   customerPhone: string;
@@ -136,6 +138,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
   );
 
   const pkg = buildEngineeringEstimatePackage({
+    projectId: props.projectId,
+    district: props.district,
     customerName: props.customerName,
     customerPhone: props.customerPhone,
     location: props.location,
@@ -814,7 +818,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
               7. Applicable Standards &amp; Norms
             </p>
             <ul className="list-disc pl-4 space-y-1 text-[#2c3a32]">
-              <li>Nepal National Building Code (NBC) wind &amp; seismic guidance.</li>
+              <li>Nepal National Building Code (NBC 104 wind, NBC 105:2025 seismic, NBC 106 snow).</li>
+              <li>NCPVS 2081 Annex 3 (Naturally Ventilated Greenhouse norms differ from standard low-cost tunnels: 45cm dia × 75–100cm pier + 0.8–1.0m top vent).</li>
               <li>IS 1161 / NS standard for structural GI/MS hollow steel tubes.</li>
               <li>IS 456 M15 (1:2:4) PCC mixing, compaction &amp; 7-day curing.</li>
               <li>DoA Nepal Protected Cultivation / Polyhouse technical norms.</li>
@@ -885,10 +890,11 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             numSpansWidth: result.numSpansWidth,
             spanWidthM: result.spanWidthM,
             roofSpanSurfaceLengthM: t.roofSpanArcOrSlopeM,
-            purlinLinesPerSpan: Math.max(4, Math.ceil(t.purlinLinesCount / Math.max(1, result.numSpansWidth))),
+            purlinLinesPerSpan: Math.round(t.purlinLinesCount / Math.max(1, result.numSpansWidth)),
             foundationDepthM: t.pitDepthM,
             pierSizeM: t.pierLengthM,
             pitSizeM: t.pitLengthM,
+            totalSteelWeightKg: t.installedSteelWeightKg,
             columnPipe: {
               name: t.columnPipeName,
               odMm: t.columnPipeOdMm,
@@ -906,6 +912,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             },
             pipeMaterialType,
             district: derivedDistrict,
+            siteLocality: props.siteLocality,
             hasSidewallCladding: result.hasJali,
           }}
           docNumber={pkg.docNumber}
@@ -913,7 +920,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           clientName={pkg.clientName}
           companyName={pkg.contractorName}
           sheetLabel="Page 5 of 5"
-          storageKey={`agent:${pkg.docNumber}`}
+          siteLocality={props.siteLocality}
+          storageKey={`agent:${props.projectId || pkg.docNumber}:${derivedDistrict}`}
           onOverridesChange={handleOverridesChange}
         />
       </div>
