@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  extractHydratedSnowState,
+  resolveSnowOverrideInput,
+} from "../lib/calc-overrides";
+import {
   getLocalUnitsForDistrict,
   lookupNbc105SeismicZoneZ,
   NBC105_2025_LOCAL_UNITS,
@@ -529,5 +533,123 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     });
     expect(highAlt.basis.snowLoadKpa).toBe(0.75);
     expect(highAlt.basis.snowSource).toBe("elevation_screening");
+  });
+
+  it("reverts Mustang snow load to 0.75 kPa when trial elevation 1500m is deleted and self-heals legacy saved 0 kPa", () => {
+    const defaultSnow = getDefaultDistrictSnowLoadKpa("Mustang");
+    expect(defaultSnow).toBe(0.75);
+
+    const mustangBase = {
+      lengthM: 20,
+      widthM: 4,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 3.83,
+      roofShape: "Curve" as const,
+      effectiveBaySpacingM: 2.0,
+      numSpansWidth: 1,
+      spanWidthM: 4.0,
+      roofSpanSurfaceLengthM: 4.44,
+      purlinLinesPerSpan: 5,
+      foundationDepthM: 0.6,
+      pierShape: "square" as const,
+      pierSizeM: 0.3,
+      columnPipe: { name: 'GI 2"', odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1"', odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe" as const,
+      district: "Mustang",
+      localUnit: "",
+      hasSidewallCladding: false,
+    };
+
+    // 1. Initial estimate (empty elevation, no manual snow override)
+    const step1 = resolveSnowOverrideInput({
+      manualSnowLoadKpa: null,
+      siteElevationM: "",
+      defaultSnowKpa: defaultSnow,
+      getElevationSnowKpa: getElevationSnowLoadKpa,
+    });
+    expect(step1.parsedElevationM).toBeUndefined();
+    expect(step1.effectiveSnowLoadKpa).toBe(0.75);
+    expect(step1.snowLoadOverride).toBeUndefined();
+    const report1 = runPreliminaryStructuralChecks({
+      ...mustangBase,
+      snowLoadKpa: step1.snowLoadOverride,
+      siteElevationM: step1.parsedElevationM,
+    });
+    expect(report1.basis.snowLoadKpa).toBe(0.75);
+    expect(report1.basis.snowSource).toBe("district_baseline");
+    expect(report1.reviewCount).toBeGreaterThan(0);
+
+    // 2. Enter trial elevation of 1,500 m -> 0 kPa elevation screening
+    const step2 = resolveSnowOverrideInput({
+      manualSnowLoadKpa: null,
+      siteElevationM: "1500",
+      defaultSnowKpa: defaultSnow,
+      getElevationSnowKpa: getElevationSnowLoadKpa,
+    });
+    expect(step2.parsedElevationM).toBe(1500);
+    expect(step2.effectiveSnowLoadKpa).toBe(0);
+    expect(step2.snowLoadOverride).toBeUndefined();
+    const report2 = runPreliminaryStructuralChecks({
+      ...mustangBase,
+      snowLoadKpa: step2.snowLoadOverride,
+      siteElevationM: step2.parsedElevationM,
+    });
+    expect(report2.basis.snowLoadKpa).toBe(0);
+    expect(report2.basis.snowSource).toBe("elevation_screening");
+    expect(report2.passedCount).toBe(8);
+
+    // 3. Delete elevation ("") -> must immediately revert to Mustang 0.75 kPa baseline
+    const step3 = resolveSnowOverrideInput({
+      manualSnowLoadKpa: null,
+      siteElevationM: "",
+      defaultSnowKpa: defaultSnow,
+      getElevationSnowKpa: getElevationSnowLoadKpa,
+    });
+    expect(step3.parsedElevationM).toBeUndefined();
+    expect(step3.effectiveSnowLoadKpa).toBe(0.75);
+    expect(step3.snowLoadOverride).toBeUndefined();
+    const report3 = runPreliminaryStructuralChecks({
+      ...mustangBase,
+      snowLoadKpa: step3.snowLoadOverride,
+      siteElevationM: step3.parsedElevationM,
+    });
+    expect(report3.basis.snowLoadKpa).toBe(0.75);
+    expect(report3.basis.snowSource).toBe("district_baseline");
+    expect(report3.reviewCount).toBe(report1.reviewCount);
+
+    // 4. Reopening persisted state (new format + legacy corrupt 0 kPa) restores 0.75 kPa
+    const reopenedNew = extractHydratedSnowState({
+      saved: { siteElevationM: null, snowLoadManual: false, snowLoadKpa: 0.75 },
+      defaultSnowKpa: defaultSnow,
+    });
+    expect(reopenedNew).toEqual({ siteElevationM: "", manualSnowLoadKpa: null });
+
+    const reopenedLegacyCorrupt = extractHydratedSnowState({
+      saved: { siteElevationM: null, snowLoadKpa: 0 },
+      defaultSnowKpa: defaultSnow,
+    });
+    expect(reopenedLegacyCorrupt).toEqual({ siteElevationM: "", manualSnowLoadKpa: null });
+
+    // 5. Explicit manual overrides (including explicit 0 kPa) remain honored
+    const reopenedManualZero = extractHydratedSnowState({
+      saved: { siteElevationM: null, snowLoadManual: true, snowLoadKpa: 0 },
+      defaultSnowKpa: defaultSnow,
+    });
+    expect(reopenedManualZero).toEqual({ siteElevationM: "", manualSnowLoadKpa: 0 });
+    const manualZeroResolved = resolveSnowOverrideInput({
+      ...reopenedManualZero,
+      defaultSnowKpa: defaultSnow,
+      getElevationSnowKpa: getElevationSnowLoadKpa,
+    });
+    expect(manualZeroResolved.snowLoadOverride).toBe(0);
+    expect(manualZeroResolved.effectiveSnowLoadKpa).toBe(0);
+
+    const reopenedManualHigh = extractHydratedSnowState({
+      saved: { siteElevationM: null, snowLoadManual: true, snowLoadKpa: 1.25 },
+      defaultSnowKpa: defaultSnow,
+    });
+    expect(reopenedManualHigh).toEqual({ siteElevationM: "", manualSnowLoadKpa: 1.25 });
   });
 });

@@ -12,7 +12,9 @@ import {
 import {
   buildStructuralCalcExportJson,
   clearStructuralOverrides,
+  extractHydratedSnowState,
   loadStructuralOverrides,
+  resolveSnowOverrideInput,
   saveStructuralOverrides,
   type StructuralOverrideState,
 } from "@/lib/calc-overrides";
@@ -94,8 +96,10 @@ export function StructuralCalcSheet({
   const [seismicZoneZ, setSeismicZoneZ] = useState<number>(
     input.seismicZoneZ ?? defaultSeismicZ
   );
-  const [snowLoadKpa, setSnowLoadKpa] = useState<number>(
-    input.snowLoadKpa ?? defaultSnow
+  const [manualSnowLoadKpa, setManualSnowLoadKpa] = useState<number | null>(
+    typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa)
+      ? Math.max(0, input.snowLoadKpa)
+      : null
   );
   const [boltDiameterMm, setBoltDiameterMm] = useState<10 | 12 | 16>(
     input.boltDiameterMm ?? 10
@@ -147,7 +151,13 @@ export function StructuralCalcSheet({
       setCropLiveLoadKpa(typeof saved.cropLiveLoadKpa === "number" ? saved.cropLiveLoadKpa : defaultCropLL);
       setSteelFyMpa(typeof saved.steelFyMpa === "number" ? saved.steelFyMpa : (input.steelFyMpa ?? 210));
       setSeismicZoneZ(typeof saved.seismicZoneZ === "number" ? saved.seismicZoneZ : (input.seismicZoneZ ?? defaultSeismicZ));
-      setSnowLoadKpa(typeof saved.snowLoadKpa === "number" ? saved.snowLoadKpa : (input.snowLoadKpa ?? defaultSnow));
+      const hydratedSnow = extractHydratedSnowState({
+        saved,
+        defaultSnowKpa: defaultSnow,
+        inputSnowKpa: input.snowLoadKpa,
+        inputElevationM: input.siteElevationM,
+      });
+      setManualSnowLoadKpa(hydratedSnow.manualSnowLoadKpa);
       setBoltDiameterMm(
         saved.boltDiameterMm === 10 || saved.boltDiameterMm === 12 || saved.boltDiameterMm === 16
           ? saved.boltDiameterMm
@@ -166,11 +176,7 @@ export function StructuralCalcSheet({
       setDuctilityFactorRmu(
         typeof saved.ductilityFactorRmu === "number" ? saved.ductilityFactorRmu : (input.ductilityFactorRmu ?? 2.0)
       );
-      setSiteElevationM(
-        typeof saved.siteElevationM === "number" && saved.siteElevationM > 0
-          ? String(saved.siteElevationM)
-          : (input.siteElevationM ? String(input.siteElevationM) : "")
-      );
+      setSiteElevationM(hydratedSnow.siteElevationM);
       setCropLoadOnPurlins(
         typeof saved.cropLoadOnPurlins === "boolean" ? saved.cropLoadOnPurlins : Boolean(input.cropLoadOnPurlins)
       );
@@ -189,7 +195,11 @@ export function StructuralCalcSheet({
       setCropLiveLoadKpa(defaultCropLL);
       setSteelFyMpa(input.steelFyMpa ?? 210);
       setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
-      setSnowLoadKpa(input.snowLoadKpa ?? defaultSnow);
+      setManualSnowLoadKpa(
+        typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa)
+          ? Math.max(0, input.snowLoadKpa)
+          : null
+      );
       setBoltDiameterMm(input.boltDiameterMm ?? 10);
       setBoltsPerJoint(input.boltsPerJoint ?? 2);
       setWeldLegMm(input.weldLegMm ?? 3);
@@ -225,6 +235,17 @@ export function StructuralCalcSheet({
     input.weldLegMm,
   ]);
 
+  const { parsedElevationM, effectiveSnowLoadKpa, snowLoadOverride } = useMemo(
+    () =>
+      resolveSnowOverrideInput({
+        manualSnowLoadKpa,
+        siteElevationM,
+        defaultSnowKpa: defaultSnow,
+        getElevationSnowKpa: getElevationSnowLoadKpa,
+      }),
+    [manualSnowLoadKpa, siteElevationM, defaultSnow]
+  );
+
   const overrideState: StructuralOverrideState = useMemo(
     () => ({
       windSpeedMs,
@@ -234,14 +255,15 @@ export function StructuralCalcSheet({
       cropLiveLoadKpa,
       steelFyMpa,
       seismicZoneZ,
-      snowLoadKpa,
+      snowLoadKpa: effectiveSnowLoadKpa,
+      snowLoadManual: manualSnowLoadKpa !== null,
       boltDiameterMm,
       boltsPerJoint,
       weldLegMm,
       soilType,
       importanceFactorI,
       ductilityFactorRmu,
-      siteElevationM: siteElevationM.trim() ? Number(siteElevationM) : null,
+      siteElevationM: parsedElevationM ?? null,
       cropLoadOnPurlins,
       revision,
       revisionNote,
@@ -258,14 +280,15 @@ export function StructuralCalcSheet({
       cropLiveLoadKpa,
       steelFyMpa,
       seismicZoneZ,
-      snowLoadKpa,
+      effectiveSnowLoadKpa,
+      manualSnowLoadKpa,
       boltDiameterMm,
       boltsPerJoint,
       weldLegMm,
       soilType,
       importanceFactorI,
       ductilityFactorRmu,
-      siteElevationM,
+      parsedElevationM,
       cropLoadOnPurlins,
       revision,
       revisionNote,
@@ -291,8 +314,8 @@ export function StructuralCalcSheet({
         soilType,
         importanceFactorI,
         ductilityFactorRmu,
-        snowLoadKpa,
-        siteElevationM: siteElevationM.trim() ? Number(siteElevationM) : undefined,
+        snowLoadKpa: snowLoadOverride,
+        siteElevationM: parsedElevationM,
         cropLoadOnPurlins,
         boltDiameterMm,
         boltsPerJoint,
@@ -312,8 +335,8 @@ export function StructuralCalcSheet({
       soilType,
       importanceFactorI,
       ductilityFactorRmu,
-      snowLoadKpa,
-      siteElevationM,
+      snowLoadOverride,
+      parsedElevationM,
       cropLoadOnPurlins,
       boltDiameterMm,
       boltsPerJoint,
@@ -326,7 +349,11 @@ export function StructuralCalcSheet({
     if (!hydrated || hasLocalChanges || savedLocally) return;
     setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
     setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
-    setSnowLoadKpa(input.snowLoadKpa ?? defaultSnow);
+    setManualSnowLoadKpa(
+      typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa)
+        ? Math.max(0, input.snowLoadKpa)
+        : null
+    );
     setCropLiveLoadKpa(defaultCropLL);
   }, [
     hydrated,
@@ -362,7 +389,11 @@ export function StructuralCalcSheet({
     setCropLiveLoadKpa(defaultCropLL);
     setSteelFyMpa(input.steelFyMpa ?? 210);
     setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
-    setSnowLoadKpa(input.snowLoadKpa ?? defaultSnow);
+    setManualSnowLoadKpa(
+      typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa)
+        ? Math.max(0, input.snowLoadKpa)
+        : null
+    );
     setBoltDiameterMm(input.boltDiameterMm ?? 10);
     setBoltsPerJoint(input.boltsPerJoint ?? 2);
     setWeldLegMm(input.weldLegMm ?? 3);
@@ -584,8 +615,19 @@ export function StructuralCalcSheet({
               step="0.05"
               min={0}
               max={3.0}
-              value={snowLoadKpa}
-              onChange={(e) => { setHasLocalChanges(true); setSnowLoadKpa(Math.max(0, Number(e.target.value) || 0)); }}
+              value={effectiveSnowLoadKpa}
+              onChange={(e) => {
+                setHasLocalChanges(true);
+                const raw = e.target.value;
+                if (raw.trim() === "") {
+                  setManualSnowLoadKpa(null);
+                  return;
+                }
+                const num = Number(raw);
+                if (Number.isFinite(num)) {
+                  setManualSnowLoadKpa(Math.max(0, num));
+                }
+              }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
           </label>
@@ -706,12 +748,8 @@ export function StructuralCalcSheet({
               placeholder="Optional"
               onChange={(e) => {
                 setHasLocalChanges(true);
-                const val = e.target.value;
-                setSiteElevationM(val);
-                const el = Number(val);
-                if (val.trim() && Number.isFinite(el) && el > 0) {
-                  setSnowLoadKpa(getElevationSnowLoadKpa(el));
-                }
+                setSiteElevationM(e.target.value);
+                setManualSnowLoadKpa(null);
               }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
@@ -825,11 +863,15 @@ export function StructuralCalcSheet({
               <td className="bg-[#eef6f0] px-2 py-1 font-bold">Snow (NBC 106 / IS 875)</td>
               <td className="px-2 py-1 font-mono">
                 S0={report.basis.snowLoadKpa} kPa · μ={report.basis.snowShapeFactor} · S_roof=<strong>{report.loads.roofSnowLoadKpa} kPa</strong>
-                {report.basis.siteElevationM ? (
-                  <div className="font-sans text-[8.5px] text-[#415b4a]">
-                    Elevation: {report.basis.siteElevationM} m a.s.l. ({report.basis.snowSource})
-                  </div>
-                ) : null}
+                <div className="font-sans text-[8.5px] text-[#415b4a]">
+                  {report.basis.snowSource === "engineer_override"
+                    ? report.basis.siteElevationM
+                      ? `Manual engineer override · Elevation: ${report.basis.siteElevationM} m a.s.l.`
+                      : "Manual engineer override"
+                    : report.basis.snowSource === "elevation_screening" && report.basis.siteElevationM
+                      ? `Elevation: ${report.basis.siteElevationM} m a.s.l. (elevation screening)`
+                      : "District baseline"}
+                </div>
               </td>
             </tr>
             <tr>

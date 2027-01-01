@@ -15,6 +15,7 @@ export interface StructuralOverrideState {
   steelFyMpa: number;
   seismicZoneZ: number;
   snowLoadKpa: number;
+  snowLoadManual?: boolean;
   boltDiameterMm: 10 | 12 | 16;
   boltsPerJoint: number;
   weldLegMm: number;
@@ -76,6 +77,91 @@ export function clearStructuralOverrides(docKey: string): void {
   } catch {
     // ignore storage errors
   }
+}
+
+export function resolveSnowOverrideInput(params: {
+  manualSnowLoadKpa: number | null;
+  siteElevationM: string | number | null | undefined;
+  defaultSnowKpa: number;
+  getElevationSnowKpa: (elevationM: number) => number;
+}): {
+  parsedElevationM: number | undefined;
+  effectiveSnowLoadKpa: number;
+  snowLoadOverride: number | undefined;
+} {
+  const rawEl =
+    typeof params.siteElevationM === "string"
+      ? params.siteElevationM.trim()
+      : params.siteElevationM;
+  const elNum = rawEl === "" || rawEl === null || rawEl === undefined ? NaN : Number(rawEl);
+  const parsedElevationM =
+    Number.isFinite(elNum) && elNum > 0 ? Math.round(elNum) : undefined;
+
+  if (params.manualSnowLoadKpa !== null && Number.isFinite(params.manualSnowLoadKpa)) {
+    const clamped = Math.max(0, params.manualSnowLoadKpa);
+    return {
+      parsedElevationM,
+      effectiveSnowLoadKpa: clamped,
+      snowLoadOverride: clamped,
+    };
+  }
+
+  const effectiveSnowLoadKpa =
+    parsedElevationM !== undefined
+      ? params.getElevationSnowKpa(parsedElevationM)
+      : Math.max(0, params.defaultSnowKpa);
+  return {
+    parsedElevationM,
+    effectiveSnowLoadKpa,
+    snowLoadOverride: undefined,
+  };
+}
+
+export function extractHydratedSnowState(params: {
+  saved: Partial<StructuralOverrideState>;
+  defaultSnowKpa: number;
+  inputSnowKpa?: number;
+  inputElevationM?: number;
+}): {
+  siteElevationM: string;
+  manualSnowLoadKpa: number | null;
+} {
+  const { saved, defaultSnowKpa, inputSnowKpa, inputElevationM } = params;
+  const siteElevationM =
+    typeof saved.siteElevationM === "number" && saved.siteElevationM > 0
+      ? String(saved.siteElevationM)
+      : inputElevationM && inputElevationM > 0
+        ? String(inputElevationM)
+        : "";
+
+  let manualSnowLoadKpa: number | null;
+  if (
+    saved.snowLoadManual === true &&
+    typeof saved.snowLoadKpa === "number" &&
+    Number.isFinite(saved.snowLoadKpa)
+  ) {
+    manualSnowLoadKpa = Math.max(0, saved.snowLoadKpa);
+  } else if (saved.snowLoadManual === false) {
+    manualSnowLoadKpa = null;
+  } else if (siteElevationM !== "") {
+    manualSnowLoadKpa = null;
+  } else if (typeof saved.snowLoadKpa === "number" && Number.isFinite(saved.snowLoadKpa)) {
+    if (saved.snowLoadKpa === 0 && defaultSnowKpa > 0) {
+      // Self-heal stale 0 kPa left by older elevation-clear bug in snow-prone districts
+      manualSnowLoadKpa = null;
+    } else if (Math.abs(saved.snowLoadKpa - defaultSnowKpa) > 1e-6) {
+      manualSnowLoadKpa = Math.max(0, saved.snowLoadKpa);
+    } else {
+      manualSnowLoadKpa = null;
+    }
+  } else {
+    manualSnowLoadKpa =
+      typeof inputSnowKpa === "number" && Number.isFinite(inputSnowKpa)
+        ? Math.max(0, inputSnowKpa)
+        : null;
+  }
+
+  return { siteElevationM, manualSnowLoadKpa };
 }
 
 export function buildStructuralCalcExportJson(params: {
