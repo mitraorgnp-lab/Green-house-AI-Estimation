@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   extractHydratedSnowState,
+  extractHydratedWindState,
   resolveSnowOverrideInput,
+  resolveWindOverrideInput,
 } from "../lib/calc-overrides";
 import {
   getLocalUnitsForDistrict,
@@ -14,6 +16,7 @@ import {
   getDefaultDistrictSeismicZoneZ,
   getDefaultDistrictSnowLoadKpa,
   getDefaultDistrictWindSpeedMs,
+  getDefaultWindSpeedForSiteMs,
   getElevationSnowLoadKpa,
   runPreliminaryStructuralChecks,
 } from "../lib/structural-check";
@@ -651,5 +654,154 @@ describe("Preliminary Structural Design Basis & Checks", () => {
       defaultSnowKpa: defaultSnow,
     });
     expect(reopenedManualHigh).toEqual({ siteElevationM: "", manualSnowLoadKpa: 1.25 });
+  });
+
+  it("preserves manual snow load across elevation edits (2600m -> 2601m) until explicitly reset to Auto", () => {
+    const defaultSnow = getDefaultDistrictSnowLoadKpa("Mustang");
+
+    // Manual 1.75 kPa snow load entered at 2,600 m
+    const at2600 = resolveSnowOverrideInput({
+      manualSnowLoadKpa: 1.75,
+      siteElevationM: "2600",
+      defaultSnowKpa: defaultSnow,
+      getElevationSnowKpa: getElevationSnowLoadKpa,
+    });
+    expect(at2600.parsedElevationM).toBe(2600);
+    expect(at2600.effectiveSnowLoadKpa).toBe(1.75);
+    expect(at2600.snowLoadOverride).toBe(1.75);
+
+    // Changing elevation by 1 m (2600 -> 2601) keeps manualSnowLoadKpa = 1.75 intact
+    const at2601 = resolveSnowOverrideInput({
+      manualSnowLoadKpa: 1.75,
+      siteElevationM: "2601",
+      defaultSnowKpa: defaultSnow,
+      getElevationSnowKpa: getElevationSnowLoadKpa,
+    });
+    expect(at2601.parsedElevationM).toBe(2601);
+    expect(at2601.effectiveSnowLoadKpa).toBe(1.75);
+    expect(at2601.snowLoadOverride).toBe(1.75);
+
+    const reportManual = runPreliminaryStructuralChecks({
+      lengthM: 20,
+      widthM: 4,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 3.83,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 2.0,
+      numSpansWidth: 1,
+      spanWidthM: 4.0,
+      roofSpanSurfaceLengthM: 4.44,
+      purlinLinesPerSpan: 5,
+      foundationDepthM: 0.9,
+      pierShape: "circular",
+      pierSizeM: 0.45,
+      columnPipe: { name: 'GI 2.5"', odMm: 76.1, thicknessMm: 2.0 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      bottomChordPipe: { name: 'GI 2"', odMm: 60.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      bracingPipe: { name: 'GI 1"', odMm: 33.7, thicknessMm: 2.0 },
+      pipeMaterialType: "GI Pipe",
+      district: "Mustang",
+      localUnit: "",
+      hasSidewallCladding: true,
+      snowLoadKpa: at2601.snowLoadOverride,
+      siteElevationM: at2601.parsedElevationM,
+    });
+    expect(reportManual.basis.snowLoadKpa).toBe(1.75);
+    expect(reportManual.basis.snowSource).toBe("engineer_override");
+    expect(reportManual.reviewCount).toBeGreaterThan(0);
+
+    // Explicit Auto reset (manualSnowLoadKpa = null) returns to 2,601 m screening (0.75 kPa)
+    const afterAuto = resolveSnowOverrideInput({
+      manualSnowLoadKpa: null,
+      siteElevationM: "2601",
+      defaultSnowKpa: defaultSnow,
+      getElevationSnowKpa: getElevationSnowLoadKpa,
+    });
+    expect(afterAuto.effectiveSnowLoadKpa).toBe(0.75);
+    expect(afterAuto.snowLoadOverride).toBeUndefined();
+  });
+
+  it("upgrades wind to 55 m/s mountain zone above 3,000 m (NBC 104) and flags conflicting manual wind speed", () => {
+    const gorkhaBase = {
+      lengthM: 20,
+      widthM: 3.5,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.75,
+      roofShape: "V" as const,
+      effectiveBaySpacingM: 2.5,
+      numSpansWidth: 1,
+      spanWidthM: 3.5,
+      roofSpanSurfaceLengthM: 4.95,
+      purlinLinesPerSpan: 5,
+      foundationDepthM: 0.9,
+      pierShape: "circular" as const,
+      pierSizeM: 0.45,
+      columnPipe: { name: 'GI 2.5"', odMm: 76.1, thicknessMm: 2.0 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      bottomChordPipe: { name: 'GI 2"', odMm: 60.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      bracingPipe: { name: 'GI 1"', odMm: 33.7, thicknessMm: 2.0 },
+      pipeMaterialType: "GI Pipe" as const,
+      district: "Gorkha",
+      localUnit: "",
+      hasSidewallCladding: true,
+    };
+
+    // Baseline district wind without elevation -> 47 m/s
+    expect(getDefaultWindSpeedForSiteMs("Gorkha", undefined)).toBe(47);
+    const lowElevReport = runPreliminaryStructuralChecks({ ...gorkhaBase });
+    expect(lowElevReport.basis.basicWindSpeedMs).toBe(47);
+    expect(lowElevReport.basis.windSource).toBe("district_baseline");
+    expect(lowElevReport.basis.windElevationConflict).toBe(false);
+    expect(lowElevReport.checks.find((c) => c.code === "CHK-01")!.status).toBe("PASS");
+
+    // 3,200 m elevation in Gorkha -> auto upgrades to 55 m/s mountain wind zone
+    expect(getDefaultWindSpeedForSiteMs("Gorkha", 3200)).toBe(55);
+    const autoHigh = resolveWindOverrideInput({
+      manualWindSpeedMs: null,
+      siteElevationM: "3200",
+      district: "Gorkha",
+      getSiteWindSpeedMs: getDefaultWindSpeedForSiteMs,
+    });
+    expect(autoHigh.effectiveWindSpeedMs).toBe(55);
+    const highElevReport = runPreliminaryStructuralChecks({
+      ...gorkhaBase,
+      siteElevationM: autoHigh.parsedElevationM,
+      basicWindSpeedMs: autoHigh.windSpeedOverride,
+    });
+    expect(highElevReport.basis.basicWindSpeedMs).toBe(55);
+    expect(highElevReport.basis.windSource).toBe("elevation_mountain_zone");
+    expect(highElevReport.basis.windElevationConflict).toBe(false);
+    expect(highElevReport.basis.designWindPressureKpa).toBeCloseTo(1.22, 2);
+    expect(highElevReport.checks.find((c) => c.code === "CHK-01")!.status).toBe("REVIEW_REQUIRED");
+
+    // Manual override 47 m/s at 3,200 m flags conflict in basis + disclaimer
+    const conflictReport = runPreliminaryStructuralChecks({
+      ...gorkhaBase,
+      siteElevationM: 3200,
+      basicWindSpeedMs: 47,
+    });
+    expect(conflictReport.basis.windSource).toBe("engineer_override");
+    expect(conflictReport.basis.windElevationConflict).toBe(true);
+    expect(conflictReport.disclaimers[0]).toContain("NBC 104 Wind/Elevation Conflict");
+
+    // Legacy saved 47 m/s at > 3,000 m self-heals to null (auto 55 m/s)
+    expect(
+      extractHydratedWindState({
+        saved: { windSpeedMs: 47 },
+        defaultWindSpeedMs: 55,
+        siteElevationM: "3200",
+      })
+    ).toBeNull();
+
+    // Clearing elevation reverts auto wind back to Gorkha district baseline (47 m/s)
+    const cleared = resolveWindOverrideInput({
+      manualWindSpeedMs: null,
+      siteElevationM: "",
+      district: "Gorkha",
+      getSiteWindSpeedMs: getDefaultWindSpeedForSiteMs,
+    });
+    expect(cleared.effectiveWindSpeedMs).toBe(47);
   });
 });

@@ -400,7 +400,10 @@ describe("Engineering Estimate & Measurement Book (MB) Consistency", () => {
       const mbCv03 = pkg.mbRows.find((r) => r.itemCode === "CV-03")!;
       const estCv02 = pkg.estimateRows.find((r) => r.itemCode === "CV-02");
       const estCv03 = pkg.estimateRows.find((r) => r.itemCode === "CV-03")!;
+      const estSt02b = pkg.estimateRows.find((r) => r.itemCode === "ST-02b");
 
+      expect(estSt02b).toBeDefined();
+      expect(estSt02b!.mbRef).toBe("MB ST-02");
       expect(mbCv02.quantity + mbCv03.quantity).toBe(result.jaliAreaSqm);
       expect(estCv03.quantity).toBe(mbCv03.quantity);
       if (jaliId === "NONE") {

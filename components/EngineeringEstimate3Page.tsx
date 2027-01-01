@@ -214,7 +214,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
   const blueprintMembers: BlueprintMember[] = [
     { tag: "C1", role: "Main Column", spec: `${t.columnPipeName} (${t.columnPipeOdMm}×${t.columnPipeThicknessMm}mm)`, odMm: t.columnPipeOdMm, thicknessMm: t.columnPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
     { tag: "R1", role: "Arch / Rafter", spec: `${t.trussPipeName} (${t.trussPipeOdMm}×${t.trussPipeThicknessMm}mm)`, odMm: t.trussPipeOdMm, thicknessMm: t.trussPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
-    { tag: "T1", role: "Tie Chord / King Post", spec: `${t.trussPipeName} (${t.trussPipeOdMm}×${t.trussPipeThicknessMm}mm)`, odMm: t.trussPipeOdMm, thicknessMm: t.trussPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
+    { tag: "T1", role: "Tie Chord / King Post", spec: `${t.bottomChordPipeName} (${t.bottomChordPipeOdMm}×${t.bottomChordPipeThicknessMm}mm)`, odMm: t.bottomChordPipeOdMm, thicknessMm: t.bottomChordPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
     { tag: "P1", role: "Longitudinal Purlin", spec: `${t.purlinPipeName} (${t.purlinPipeOdMm}×${t.purlinPipeThicknessMm}mm)`, odMm: t.purlinPipeOdMm, thicknessMm: t.purlinPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
     { tag: "B1", role: "Wind Bracing", spec: `${t.bracingPipeName} (${t.bracingPipeOdMm}×${t.bracingPipeThicknessMm}mm)`, odMm: t.bracingPipeOdMm, thicknessMm: t.bracingPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
     { tag: "D1", role: "Door Frame", spec: `${t.doorPipeName} (${t.doorPipeOdMm}×${t.doorPipeThicknessMm}mm)`, odMm: t.doorPipeOdMm, thicknessMm: t.doorPipeThicknessMm, material: pipeMaterialType, standard: stdLabel },
@@ -995,10 +995,20 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
               odMm: t.trussPipeOdMm,
               thicknessMm: t.trussPipeThicknessMm,
             },
+            bottomChordPipe: {
+              name: t.bottomChordPipeName,
+              odMm: t.bottomChordPipeOdMm,
+              thicknessMm: t.bottomChordPipeThicknessMm,
+            },
             purlinPipe: {
               name: t.purlinPipeName,
               odMm: t.purlinPipeOdMm,
               thicknessMm: t.purlinPipeThicknessMm,
+            },
+            bracingPipe: {
+              name: t.bracingPipeName,
+              odMm: t.bracingPipeOdMm,
+              thicknessMm: t.bracingPipeThicknessMm,
             },
             pipeMaterialType,
             district: derivedDistrict,

@@ -13,8 +13,10 @@ import {
   buildStructuralCalcExportJson,
   clearStructuralOverrides,
   extractHydratedSnowState,
+  extractHydratedWindState,
   loadStructuralOverrides,
   resolveSnowOverrideInput,
+  resolveWindOverrideInput,
   saveStructuralOverrides,
   type StructuralOverrideState,
 } from "@/lib/calc-overrides";
@@ -28,6 +30,7 @@ import {
   getDefaultDistrictSeismicZoneZ,
   getDefaultDistrictSnowLoadKpa,
   getDefaultDistrictWindSpeedMs,
+  getDefaultWindSpeedForSiteMs,
   getElevationSnowLoadKpa,
   runPreliminaryStructuralChecks,
   type Nbc105SoilType,
@@ -79,8 +82,10 @@ export function StructuralCalcSheet({
   const defaultCropLL =
     input.cropLiveLoadKpa ?? (input.fieldType === "Nursery / Seedling" ? 0.15 : 0.25);
 
-  const [windSpeedMs, setWindSpeedMs] = useState<number>(
-    input.basicWindSpeedMs ?? defaultWind
+  const [manualWindSpeedMs, setManualWindSpeedMs] = useState<number | null>(
+    typeof input.basicWindSpeedMs === "number" && Number.isFinite(input.basicWindSpeedMs)
+      ? Math.max(20, input.basicWindSpeedMs)
+      : null
   );
   const [terrainCategory, setTerrainCategory] = useState<1 | 2 | 3>(
     input.terrainCategory ?? 2
@@ -140,7 +145,22 @@ export function StructuralCalcSheet({
     hydratedKeyRef.current = effectiveStorageKey;
     const saved = loadStructuralOverrides(effectiveStorageKey);
     if (saved) {
-      setWindSpeedMs(typeof saved.windSpeedMs === "number" ? saved.windSpeedMs : (input.basicWindSpeedMs ?? defaultWind));
+      const hydratedSnow = extractHydratedSnowState({
+        saved,
+        defaultSnowKpa: defaultSnow,
+        inputSnowKpa: input.snowLoadKpa,
+        inputElevationM: input.siteElevationM,
+      });
+      const hydratedManualWind = extractHydratedWindState({
+        saved,
+        defaultWindSpeedMs: getDefaultWindSpeedForSiteMs(
+          input.district,
+          hydratedSnow.siteElevationM ? Number(hydratedSnow.siteElevationM) : undefined
+        ),
+        inputWindSpeedMs: input.basicWindSpeedMs,
+        siteElevationM: hydratedSnow.siteElevationM,
+      });
+      setManualWindSpeedMs(hydratedManualWind);
       setTerrainCategory(
         saved.terrainCategory === 1 || saved.terrainCategory === 2 || saved.terrainCategory === 3
           ? saved.terrainCategory
@@ -151,12 +171,6 @@ export function StructuralCalcSheet({
       setCropLiveLoadKpa(typeof saved.cropLiveLoadKpa === "number" ? saved.cropLiveLoadKpa : defaultCropLL);
       setSteelFyMpa(typeof saved.steelFyMpa === "number" ? saved.steelFyMpa : (input.steelFyMpa ?? 210));
       setSeismicZoneZ(typeof saved.seismicZoneZ === "number" ? saved.seismicZoneZ : (input.seismicZoneZ ?? defaultSeismicZ));
-      const hydratedSnow = extractHydratedSnowState({
-        saved,
-        defaultSnowKpa: defaultSnow,
-        inputSnowKpa: input.snowLoadKpa,
-        inputElevationM: input.siteElevationM,
-      });
       setManualSnowLoadKpa(hydratedSnow.manualSnowLoadKpa);
       setBoltDiameterMm(
         saved.boltDiameterMm === 10 || saved.boltDiameterMm === 12 || saved.boltDiameterMm === 16
@@ -188,7 +202,11 @@ export function StructuralCalcSheet({
       setSavedLocally(true);
       setHasLocalChanges(false);
     } else {
-      setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
+      setManualWindSpeedMs(
+        typeof input.basicWindSpeedMs === "number" && Number.isFinite(input.basicWindSpeedMs)
+          ? Math.max(20, input.basicWindSpeedMs)
+          : null
+      );
       setTerrainCategory(input.terrainCategory ?? 2);
       setSoilBearingKpa(input.soilBearingKpa ?? 100);
       setSoilSkinFrictionKpa(input.soilSkinFrictionKpa ?? 10);
@@ -246,9 +264,21 @@ export function StructuralCalcSheet({
     [manualSnowLoadKpa, siteElevationM, defaultSnow]
   );
 
+  const { effectiveWindSpeedMs, windSpeedOverride } = useMemo(
+    () =>
+      resolveWindOverrideInput({
+        manualWindSpeedMs,
+        siteElevationM,
+        district: input.district,
+        getSiteWindSpeedMs: getDefaultWindSpeedForSiteMs,
+      }),
+    [manualWindSpeedMs, siteElevationM, input.district]
+  );
+
   const overrideState: StructuralOverrideState = useMemo(
     () => ({
-      windSpeedMs,
+      windSpeedMs: effectiveWindSpeedMs,
+      windSpeedManual: manualWindSpeedMs !== null,
       terrainCategory,
       soilBearingKpa,
       soilSkinFrictionKpa,
@@ -273,7 +303,8 @@ export function StructuralCalcSheet({
       updatedAt: new Date().toISOString(),
     }),
     [
-      windSpeedMs,
+      effectiveWindSpeedMs,
+      manualWindSpeedMs,
       terrainCategory,
       soilBearingKpa,
       soilSkinFrictionKpa,
@@ -304,7 +335,7 @@ export function StructuralCalcSheet({
         ...input,
         localUnit: resolvedLocalUnit,
         siteLocality: resolvedLocality,
-        basicWindSpeedMs: windSpeedMs,
+        basicWindSpeedMs: windSpeedOverride,
         terrainCategory,
         soilBearingKpa,
         soilSkinFrictionKpa,
@@ -325,7 +356,7 @@ export function StructuralCalcSheet({
       input,
       resolvedLocalUnit,
       resolvedLocality,
-      windSpeedMs,
+      windSpeedOverride,
       terrainCategory,
       soilBearingKpa,
       soilSkinFrictionKpa,
@@ -347,7 +378,11 @@ export function StructuralCalcSheet({
   // Keep defaults in sync if site/location changes while no local overrides are active
   useEffect(() => {
     if (!hydrated || hasLocalChanges || savedLocally) return;
-    setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
+    setManualWindSpeedMs(
+      typeof input.basicWindSpeedMs === "number" && Number.isFinite(input.basicWindSpeedMs)
+        ? Math.max(20, input.basicWindSpeedMs)
+        : null
+    );
     setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
     setManualSnowLoadKpa(
       typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa)
@@ -382,7 +417,11 @@ export function StructuralCalcSheet({
 
   const handleResetDefaults = () => {
     clearStructuralOverrides(effectiveStorageKey);
-    setWindSpeedMs(input.basicWindSpeedMs ?? defaultWind);
+    setManualWindSpeedMs(
+      typeof input.basicWindSpeedMs === "number" && Number.isFinite(input.basicWindSpeedMs)
+        ? Math.max(20, input.basicWindSpeedMs)
+        : null
+    );
     setTerrainCategory(input.terrainCategory ?? 2);
     setSoilBearingKpa(input.soilBearingKpa ?? 100);
     setSoilSkinFrictionKpa(input.soilSkinFrictionKpa ?? 10);
@@ -519,15 +558,38 @@ export function StructuralCalcSheet({
         {/* Row 1: Wind, Terrain, Soil, Crop LL, Steel fy */}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
           <label className="space-y-1">
-            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-              Wind Vb (m/s)
+            <span className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase text-[#355c3d]">
+              <span>Wind Vb (m/s)</span>
+              {manualWindSpeedMs !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasLocalChanges(true);
+                    setManualWindSpeedMs(null);
+                  }}
+                  className="rounded bg-[#dce9d5] px-1.5 py-0.2 text-[9px] font-bold normal-case text-[#153d2b] hover:bg-[#c7dec0]"
+                >
+                  Auto
+                </button>
+              )}
             </span>
             <input
               type="number"
               min={20}
               max={70}
-              value={windSpeedMs}
-              onChange={(e) => { setHasLocalChanges(true); setWindSpeedMs(Number(e.target.value) || defaultWind); }}
+              value={effectiveWindSpeedMs}
+              onChange={(e) => {
+                setHasLocalChanges(true);
+                const raw = e.target.value;
+                if (raw.trim() === "") {
+                  setManualWindSpeedMs(null);
+                  return;
+                }
+                const num = Number(raw);
+                if (Number.isFinite(num)) {
+                  setManualWindSpeedMs(Math.max(20, num));
+                }
+              }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
           </label>
@@ -607,8 +669,20 @@ export function StructuralCalcSheet({
             </select>
           </label>
           <label className="space-y-1">
-            <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
-              Snow S0 (kPa)
+            <span className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase text-[#355c3d]">
+              <span>Snow S0 (kPa)</span>
+              {manualSnowLoadKpa !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasLocalChanges(true);
+                    setManualSnowLoadKpa(null);
+                  }}
+                  className="rounded bg-[#dce9d5] px-1.5 py-0.2 text-[9px] font-bold normal-case text-[#153d2b] hover:bg-[#c7dec0]"
+                >
+                  Auto
+                </button>
+              )}
             </span>
             <input
               type="number"
@@ -749,7 +823,6 @@ export function StructuralCalcSheet({
               onChange={(e) => {
                 setHasLocalChanges(true);
                 setSiteElevationM(e.target.value);
-                setManualSnowLoadKpa(null);
               }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
@@ -833,6 +906,15 @@ export function StructuralCalcSheet({
               <td className="bg-[#eef6f0] px-2 py-1 font-bold w-[22%]">Design Wind Vz</td>
               <td className="px-2 py-1 font-mono w-[28%]">
                 Vb={report.basis.basicWindSpeedMs} × k1={report.basis.riskFactorK1} × k2={report.basis.terrainFactorK2} × k3={report.basis.topographyK3} = <strong>{report.basis.designWindSpeedMs} m/s</strong>
+                <div className={`font-sans text-[8.5px] ${report.basis.windElevationConflict ? "font-bold text-[#b45309]" : "text-[#415b4a]"}`}>
+                  {report.basis.windElevationConflict
+                    ? `Conflict: Elevation ${report.basis.siteElevationM} m > 3,000 m (NBC 104 mountain zone 55 m/s) — verify Vb!`
+                    : report.basis.windSource === "elevation_mountain_zone"
+                      ? `NBC 104 mountain zone (> 3,000 m a.s.l. · upgraded from ${defaultWind} m/s district baseline)`
+                      : report.basis.windSource === "engineer_override"
+                        ? "Manual engineer override"
+                        : "District baseline"}
+                </div>
               </td>
             </tr>
             <tr>
@@ -928,6 +1010,30 @@ export function StructuralCalcSheet({
               <td className="px-2 py-1 font-mono">48 × 2.0 mm</td>
               <td className="px-2 py-1 text-center font-bold">
                 {report.sections.purlin.odMm >= 48 ? (
+                  <span className="text-[#14532d]">{tr("Matches", "मिलेको")}</span>
+                ) : (
+                  <span className="text-[#92400e]">{tr("Lighter", "हलुका")}</span>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-2 py-1 font-semibold">{tr("Bottom Chord", "बटम कर्ड")}</td>
+              <td className="px-2 py-1 font-mono">{report.sections.bottomChord.odMm} × {report.sections.bottomChord.thicknessMm} mm</td>
+              <td className="px-2 py-1 font-mono">60 × 2.0 mm</td>
+              <td className="px-2 py-1 text-center font-bold">
+                {report.sections.bottomChord.odMm >= 60 && report.sections.bottomChord.thicknessMm >= 2.0 ? (
+                  <span className="text-[#14532d]">{tr("Matches", "मिलेको")}</span>
+                ) : (
+                  <span className="text-[#92400e]">{tr("Lighter", "हलुका")}</span>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="px-2 py-1 font-semibold">{tr("Cross Bracing", "क्रस ब्रेसिङ")}</td>
+              <td className="px-2 py-1 font-mono">{report.sections.bracing.odMm} × {report.sections.bracing.thicknessMm} mm</td>
+              <td className="px-2 py-1 font-mono">33 × 2.0 mm</td>
+              <td className="px-2 py-1 text-center font-bold">
+                {report.sections.bracing.odMm >= 33 && report.sections.bracing.thicknessMm >= 2.0 ? (
                   <span className="text-[#14532d]">{tr("Matches", "मिलेको")}</span>
                 ) : (
                   <span className="text-[#92400e]">{tr("Lighter", "हलुका")}</span>

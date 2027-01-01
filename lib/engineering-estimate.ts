@@ -199,7 +199,10 @@ export function buildEngineeringEstimatePackage(params: {
   mbRows.push({
     sn: mbSn++,
     itemCode: "ST-02",
-    description: `${roofLabel} roof hoops/rafters using ${pipeMaterialType} (${t.trussPipeOdMm}mm OD) with tie chords & king posts`,
+    description:
+      t.bottomChordPipeOdMm !== t.trussPipeOdMm
+        ? `${roofLabel} roof hoops/rafters (${t.trussPipeOdMm}mm OD) & bottom chords (${t.bottomChordPipeOdMm}mm OD) using ${pipeMaterialType}`
+        : `${roofLabel} roof hoops/rafters using ${pipeMaterialType} (${t.trussPipeOdMm}mm OD) with tie chords & king posts`,
     location: `Roof frames 1 to ${t.numFrames} (${result.numSpansWidth} span${result.numSpansWidth > 1 ? "s" : ""})`,
     nos: t.numFrames * result.numSpansWidth,
     lengthM: archFrameLenM,
@@ -428,7 +431,7 @@ export function buildEngineeringEstimatePackage(params: {
       part: "B",
       itemCode: grp.code,
       description: `${grp.label} — ${grp.note}`,
-      mbRef: `MB ${grp.code === "ST-05" ? "ST-04" : grp.code}`,
+      mbRef: `MB ${grp.code === "ST-05" ? "ST-04" : grp.code === "ST-02b" ? "ST-02" : grp.code}`,
       quantity: qty,
       unit: grp.unit === "pcs" ? "pcs (6m)" : grp.unit,
       rateNPR: grp.rateNPR,

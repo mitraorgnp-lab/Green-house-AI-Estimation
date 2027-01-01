@@ -82,7 +82,7 @@ export interface AgentLineBreakdown {
 }
 
 export interface AgentPipeGroupBreakdown {
-  code: "ST-01" | "ST-02" | "ST-03" | "ST-04" | "ST-05";
+  code: "ST-01" | "ST-02" | "ST-02b" | "ST-03" | "ST-04" | "ST-05";
   label: string;
   pipeName: string;
   unit: string;
@@ -205,6 +205,9 @@ export interface AgentEstimationResult {
     trussPipeName: string;
     trussPipeOdMm: number;
     trussPipeThicknessMm: number;
+    bottomChordPipeName: string;
+    bottomChordPipeOdMm: number;
+    bottomChordPipeThicknessMm: number;
     purlinPipeName: string;
     purlinPipeOdMm: number;
     purlinPipeThicknessMm: number;
@@ -393,9 +396,13 @@ export function calculateAgentEstimation(
 
   const colPipe = isNvgh ? pickNvghPipe("Main Column", 75) : pickPipe("Main Column");
   const archPipe = pickPipe("Arch / Truss");
+  const chordPipe = isNvgh ? pickNvghPipe("Arch / Truss", 60) : archPipe;
   const purlinPipe = isNvgh ? pickNvghPipe("Purlin", 48) : pickPipe("Purlin");
-  const bracePipe = pickPipe("Bracing");
+  const bracePipe = isNvgh ? pickNvghPipe("Bracing", 33) : pickPipe("Bracing");
   const doorPipe = pickPipe("Door Frame");
+  const hasDistinctChordPipe = Boolean(
+    isNvgh && chordPipe && archPipe && chordPipe.id !== archPipe.id
+  );
 
   const pitLengthM = round2(pierDim + 0.15);
   const pitBreadthM = round2(pierDim + 0.15);
@@ -458,6 +465,8 @@ export function calculateAgentEstimation(
   };
 
   const nFramesTotal = numPillarLinesLength * numSpansWidth;
+  const chordNetM = hasDistinctChordPipe ? nFramesTotal * spanWidthM : 0;
+  const archOnlyNetM = archNetM - chordNetM;
   const colMembers: PipeCutMember[] = [
     { label: "Main Column", lengthM: singleColLenM, count: totalColumns },
   ];
@@ -465,7 +474,9 @@ export function calculateAgentEstimation(
     input.topShape === "InverseV"
       ? [
           { label: "Gable Rafter", lengthM: roofSpanExactM / 2, count: nFramesTotal * 2 },
-          { label: "Tie Beam", lengthM: spanWidthM, count: nFramesTotal },
+          ...(hasDistinctChordPipe
+            ? []
+            : [{ label: "Tie Beam", lengthM: spanWidthM, count: nFramesTotal }]),
           { label: "King Post", lengthM: riseExactM, count: nFramesTotal },
           {
             label: "Diagonal Web",
@@ -475,9 +486,14 @@ export function calculateAgentEstimation(
         ]
       : [
           { label: "Arch Hoop", lengthM: roofSpanExactM, count: nFramesTotal },
-          { label: "Chord Tie", lengthM: spanWidthM, count: nFramesTotal },
+          ...(hasDistinctChordPipe
+            ? []
+            : [{ label: "Chord Tie", lengthM: spanWidthM, count: nFramesTotal }]),
           { label: "Vertical Strut", lengthM: riseExactM, count: nFramesTotal },
         ];
+  const chordMembers: PipeCutMember[] = hasDistinctChordPipe
+    ? [{ label: "Bottom Chord Tie", lengthM: spanWidthM, count: nFramesTotal }]
+    : [];
   const purlinMembers: PipeCutMember[] = [
     { label: "Longitudinal Purlin", lengthM, count: purlinLines, allowSplice: true },
     { label: "End-Wall Girt", lengthM: spanWidthM, count: 4 * numSpansWidth },
@@ -518,13 +534,17 @@ export function calculateAgentEstimation(
 
   const colCalc = pipeCuttingCost(colPipe, colMembers);
   const archCalc = pipeCuttingCost(archPipe, archMembers);
+  const chordCalc = hasDistinctChordPipe ? pipeCuttingCost(chordPipe, chordMembers) : null;
   const purlinCalc = pipeCuttingCost(purlinPipe, purlinMembers);
   const braceCalc = pipeCuttingCost(bracePipe, braceMembers);
   const doorCalc = pipeCuttingCost(doorPipe, doorMembers);
 
   const installedSteelWeightKg = round2(
     colNetM * (colPipe?.weightPerMeterKg ?? 0) +
-      archNetM * (archPipe?.weightPerMeterKg ?? 0) +
+      (hasDistinctChordPipe
+        ? archOnlyNetM * (archPipe?.weightPerMeterKg ?? 0) +
+          chordNetM * (chordPipe?.weightPerMeterKg ?? 0)
+        : archNetM * (archPipe?.weightPerMeterKg ?? 0)) +
       purlinNetM * (purlinPipe?.weightPerMeterKg ?? 0) +
       braceNetM * (bracePipe?.weightPerMeterKg ?? 0) +
       doorFrameNetM * (doorPipe?.weightPerMeterKg ?? 0)
@@ -536,6 +556,10 @@ export function calculateAgentEstimation(
   );
   const archPipeLabel = translateCatalogItemName(
     archPipe?.name ?? `${input.pipeMaterialType} 48mm`,
+    lang
+  );
+  const chordPipeLabel = translateCatalogItemName(
+    chordPipe?.name ?? `${input.pipeMaterialType} 60mm`,
     lang
   );
   const purlinPipeLabel = translateCatalogItemName(
@@ -571,8 +595,8 @@ export function calculateAgentEstimation(
     {
       code: "ST-02",
       label: isNe
-        ? `${input.topShape === "InverseV" ? "ग्याबल र्‍याफ्टर, टाइ बिम र किङ पोस्ट" : "आर्च हुप, टाइ बिम र टेको"} (${archPipeLabel})`
-        : `${input.topShape === "InverseV" ? "Gable Rafters, Ties, King Posts & Webs" : "Arch Hoops, Ties & Struts"} (${archPipe?.name ?? `${input.pipeMaterialType} 48mm`})`,
+        ? `${input.topShape === "InverseV" ? (hasDistinctChordPipe ? "ग्याबल र्‍याफ्टर र किङ पोस्ट" : "ग्याबल र्‍याफ्टर, टाइ बिम र किङ पोस्ट") : (hasDistinctChordPipe ? "आर्च हुप र टेको" : "आर्च हुप, टाइ बिम र टेको")} (${archPipeLabel})`
+        : `${input.topShape === "InverseV" ? (hasDistinctChordPipe ? "Gable Rafters, King Posts & Webs" : "Gable Rafters, Ties, King Posts & Webs") : (hasDistinctChordPipe ? "Arch Hoops & Struts" : "Arch Hoops, Ties & Struts")} (${archPipe?.name ?? `${input.pipeMaterialType} 48mm`})`,
       pipeName: archPipe?.name ?? `${input.pipeMaterialType} 48mm OD`,
       unit: archPipe?.unit ?? "pcs",
       pcs: archCalc.pcs,
@@ -581,9 +605,29 @@ export function calculateAgentEstimation(
       rateNPR: archCalc.rateNPR,
       amountNPR: archCalc.cost,
       note: isNe
-        ? `${toDevanagariDigits(round2(archNetM))} मि. खुद (${toDevanagariDigits(archCalc.pcs)} थान × ६ मि.${archCalc.plan.requiresSplicing ? " · जोड्ने स्लिभ आवश्यक" : ""})`
-        : archCalc.noteSuffix || `${round2(archNetM)}m net incl. truss webs`,
+        ? `${toDevanagariDigits(round2(hasDistinctChordPipe ? archOnlyNetM : archNetM))} मि. खुद (${toDevanagariDigits(archCalc.pcs)} थान × ६ मि.${archCalc.plan.requiresSplicing ? " · जोड्ने स्लिभ आवश्यक" : ""})`
+        : archCalc.noteSuffix || `${round2(hasDistinctChordPipe ? archOnlyNetM : archNetM)}m net incl. truss webs`,
     },
+    ...(hasDistinctChordPipe && chordCalc
+      ? [
+          {
+            code: "ST-02b" as const,
+            label: isNe
+              ? `तल्लो टाइ बिम / बटम कर्ड (${chordPipeLabel})`
+              : `Bottom Tie Chords (${chordPipe?.name ?? `${input.pipeMaterialType} 60mm`})`,
+            pipeName: chordPipe?.name ?? `${input.pipeMaterialType} 60mm OD`,
+            unit: chordPipe?.unit ?? "pcs",
+            pcs: chordCalc.pcs,
+            meters: chordCalc.meters,
+            weightKg: chordCalc.weightKg,
+            rateNPR: chordCalc.rateNPR,
+            amountNPR: chordCalc.cost,
+            note: isNe
+              ? `${toDevanagariDigits(nFramesTotal)} थान × ${toDevanagariDigits(round2(spanWidthM))} मि. (${toDevanagariDigits(chordCalc.pcs)} थान × ६ मि.${chordCalc.plan.requiresSplicing ? " · जोड्ने स्लिभ आवश्यक" : ""})`
+              : chordCalc.noteSuffix || `${nFramesTotal} ties × ${round2(spanWidthM)}m`,
+          },
+        ]
+      : []),
     {
       code: "ST-03",
       label: isNe
@@ -635,12 +679,27 @@ export function calculateAgentEstimation(
   ];
 
   const totalPipes6mPcs =
-    colCalc.pcs + archCalc.pcs + purlinCalc.pcs + braceCalc.pcs + doorCalc.pcs;
+    colCalc.pcs +
+    archCalc.pcs +
+    (chordCalc?.pcs ?? 0) +
+    purlinCalc.pcs +
+    braceCalc.pcs +
+    doorCalc.pcs;
   const totalPipeLengthM = round2(
-    colCalc.meters + archCalc.meters + purlinCalc.meters + braceCalc.meters + doorCalc.meters
+    colCalc.meters +
+      archCalc.meters +
+      (chordCalc?.meters ?? 0) +
+      purlinCalc.meters +
+      braceCalc.meters +
+      doorCalc.meters
   );
   const pipesCostNPR = round2(
-    colCalc.cost + archCalc.cost + purlinCalc.cost + braceCalc.cost + doorCalc.cost
+    colCalc.cost +
+      archCalc.cost +
+      (chordCalc?.cost ?? 0) +
+      purlinCalc.cost +
+      braceCalc.cost +
+      doorCalc.cost
   );
 
   // M15 मसला (1:2:4 Concrete mix for column footings: square B×B×D or cylindrical π/4×D²×H)
@@ -1129,6 +1188,9 @@ export function calculateAgentEstimation(
       trussPipeName: archPipe?.name ?? `${input.pipeMaterialType} 48mm OD`,
       trussPipeOdMm: archPipe?.outerDiameterMm ?? 48.3,
       trussPipeThicknessMm: archPipe?.thicknessMm ?? 2.0,
+      bottomChordPipeName: chordPipe?.name ?? archPipe?.name ?? `${input.pipeMaterialType} 48mm OD`,
+      bottomChordPipeOdMm: chordPipe?.outerDiameterMm ?? archPipe?.outerDiameterMm ?? 48.3,
+      bottomChordPipeThicknessMm: chordPipe?.thicknessMm ?? archPipe?.thicknessMm ?? 2.0,
       purlinPipeName: purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm OD`,
       purlinPipeOdMm: purlinPipe?.outerDiameterMm ?? 33.7,
       purlinPipeThicknessMm: purlinPipe?.thicknessMm ?? 1.8,

@@ -395,8 +395,16 @@ describe("Agent Estimation Calculator", () => {
     expect(t.specTier).toBe("govt-nvgh-2081");
     expect(t.columnPipeOdMm).toBe(76.1);
     expect(t.columnPipeThicknessMm).toBe(2.0);
+    expect(t.bottomChordPipeOdMm).toBe(60.3);
+    expect(t.bottomChordPipeThicknessMm).toBe(2.0);
     expect(t.purlinPipeOdMm).toBe(48.3);
     expect(t.purlinPipeThicknessMm).toBe(2.0);
+    expect(t.bracingPipeOdMm).toBe(33.7);
+    expect(t.bracingPipeThicknessMm).toBe(2.0);
+    expect(t.pipeGroups.some((g) => g.code === "ST-02b")).toBe(true);
+    expect(lowCost.structuralTakeoff.bottomChordPipeOdMm).toBe(48.3);
+    expect(lowCost.structuralTakeoff.bracingPipeOdMm).toBe(26.9);
+    expect(lowCost.structuralTakeoff.pipeGroups.some((g) => g.code === "ST-02b")).toBe(false);
     expect(t.pierShape).toBe("circular");
     expect(t.pierLengthM).toBe(0.45);
     expect(t.pierDepthM).toBe(0.9);

@@ -8,6 +8,7 @@ import type { StructuralCheckReport } from "./structural-check";
 
 export interface StructuralOverrideState {
   windSpeedMs: number;
+  windSpeedManual?: boolean;
   terrainCategory: 1 | 2 | 3;
   soilBearingKpa: number;
   soilSkinFrictionKpa: number;
@@ -162,6 +163,72 @@ export function extractHydratedSnowState(params: {
   }
 
   return { siteElevationM, manualSnowLoadKpa };
+}
+
+export function resolveWindOverrideInput(params: {
+  manualWindSpeedMs: number | null;
+  siteElevationM: string | number | null | undefined;
+  district: string;
+  getSiteWindSpeedMs: (district: string, elevationM?: number) => number;
+}): {
+  parsedElevationM: number | undefined;
+  effectiveWindSpeedMs: number;
+  windSpeedOverride: number | undefined;
+} {
+  const rawEl =
+    typeof params.siteElevationM === "string"
+      ? params.siteElevationM.trim()
+      : params.siteElevationM;
+  const elNum = rawEl === "" || rawEl === null || rawEl === undefined ? NaN : Number(rawEl);
+  const parsedElevationM =
+    Number.isFinite(elNum) && elNum > 0 ? Math.round(elNum) : undefined;
+
+  if (params.manualWindSpeedMs !== null && Number.isFinite(params.manualWindSpeedMs)) {
+    const clamped = Math.max(20, params.manualWindSpeedMs);
+    return {
+      parsedElevationM,
+      effectiveWindSpeedMs: clamped,
+      windSpeedOverride: clamped,
+    };
+  }
+
+  return {
+    parsedElevationM,
+    effectiveWindSpeedMs: params.getSiteWindSpeedMs(params.district, parsedElevationM),
+    windSpeedOverride: undefined,
+  };
+}
+
+export function extractHydratedWindState(params: {
+  saved: Partial<StructuralOverrideState>;
+  defaultWindSpeedMs: number;
+  inputWindSpeedMs?: number;
+  siteElevationM: string;
+}): number | null {
+  const { saved, defaultWindSpeedMs, inputWindSpeedMs, siteElevationM } = params;
+  if (
+    saved.windSpeedManual === true &&
+    typeof saved.windSpeedMs === "number" &&
+    Number.isFinite(saved.windSpeedMs)
+  ) {
+    return Math.max(20, saved.windSpeedMs);
+  }
+  if (saved.windSpeedManual === false) {
+    return null;
+  }
+  if (siteElevationM !== "" && Number(siteElevationM) > 3000 && saved.windSpeedMs === 47) {
+    // Self-heal stale 47 m/s saved at mountain elevations (> 3,000 m)
+    return null;
+  }
+  if (typeof saved.windSpeedMs === "number" && Number.isFinite(saved.windSpeedMs)) {
+    if (Math.abs(saved.windSpeedMs - defaultWindSpeedMs) > 1e-6) {
+      return Math.max(20, saved.windSpeedMs);
+    }
+    return null;
+  }
+  return typeof inputWindSpeedMs === "number" && Number.isFinite(inputWindSpeedMs)
+    ? Math.max(20, inputWindSpeedMs)
+    : null;
 }
 
 export function buildStructuralCalcExportJson(params: {

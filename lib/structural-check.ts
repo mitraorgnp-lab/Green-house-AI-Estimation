@@ -57,7 +57,9 @@ export interface StructuralCheckInput {
   // Sections
   columnPipe: { name: string; odMm: number; thicknessMm: number };
   trussPipe: { name: string; odMm: number; thicknessMm: number };
+  bottomChordPipe?: { name: string; odMm: number; thicknessMm: number };
   purlinPipe: { name: string; odMm: number; thicknessMm: number };
+  bracingPipe?: { name: string; odMm: number; thicknessMm: number };
   pipeMaterialType: string;
 
   // Site / Load Basis (overridable by engineer)
@@ -110,6 +112,8 @@ export interface StructuralCheckReport {
     steelFyMpa: number;
     youngsModulusMpa: number;
     basicWindSpeedMs: number;
+    windSource: "district_baseline" | "elevation_mountain_zone" | "engineer_override";
+    windElevationConflict: boolean;
     riskFactorK1: number;
     terrainCategory: 1 | 2 | 3;
     terrainFactorK2: number;
@@ -150,7 +154,9 @@ export interface StructuralCheckReport {
   sections: {
     column: TubeSectionProps;
     truss: TubeSectionProps;
+    bottomChord: TubeSectionProps;
     purlin: TubeSectionProps;
+    bracing: TubeSectionProps;
   };
   loads: {
     deadLoadKpa: number;
@@ -221,6 +227,25 @@ function r3(n: number): number {
 export function getDefaultDistrictWindSpeedMs(district: string): number {
   const normalized = (district || "").trim().toLowerCase();
   return HIGH_WIND_DISTRICTS.has(normalized) ? 55 : 47;
+}
+
+/**
+ * NBC 104 site-level basic wind speed Vb (m/s):
+ * upgrades to the 55 m/s mountain wind zone when site elevation exceeds 3,000 m a.s.l.
+ */
+export function getDefaultWindSpeedForSiteMs(
+  district: string,
+  siteElevationM?: number | null
+): number {
+  const districtVb = getDefaultDistrictWindSpeedMs(district);
+  if (
+    typeof siteElevationM === "number" &&
+    Number.isFinite(siteElevationM) &&
+    siteElevationM > 3000
+  ) {
+    return Math.max(55, districtVb);
+  }
+  return districtVb;
 }
 
 /**
@@ -351,11 +376,30 @@ export function runPreliminaryStructuralChecks(
   const soilBearingKpa = Math.max(25, input.soilBearingKpa ?? 100);
   const cropLoadOnPurlins = Boolean(input.cropLoadOnPurlins);
 
-  // Wind basis (IS 875 Part 3)
+  // Resolve site elevation first so both NBC 104 wind and NBC 106 snow screening can use it
+  const hasElevation =
+    typeof input.siteElevationM === "number" &&
+    Number.isFinite(input.siteElevationM) &&
+    input.siteElevationM > 0;
+  const siteElevationM = hasElevation ? Math.round(input.siteElevationM as number) : null;
+
+  // Wind basis (NBC 104 / IS 875 Part 3)
+  const districtWindMs = getDefaultDistrictWindSpeedMs(input.district);
+  const isMountainWindElev = siteElevationM !== null && siteElevationM > 3000;
+  const autoWindMs = isMountainWindElev ? Math.max(55, districtWindMs) : districtWindMs;
+  const hasExplicitWind =
+    typeof input.basicWindSpeedMs === "number" && Number.isFinite(input.basicWindSpeedMs);
   const basicWindSpeedMs = Math.max(
     20,
-    input.basicWindSpeedMs ?? getDefaultDistrictWindSpeedMs(input.district)
+    hasExplicitWind ? (input.basicWindSpeedMs as number) : autoWindMs
   );
+  const windSource: "district_baseline" | "elevation_mountain_zone" | "engineer_override" =
+    hasExplicitWind
+      ? "engineer_override"
+      : isMountainWindElev && districtWindMs < 55
+        ? "elevation_mountain_zone"
+        : "district_baseline";
+  const windElevationConflict = isMountainWindElev && basicWindSpeedMs < 55;
   const riskFactorK1 = Math.max(0.5, input.riskFactorK1 ?? 0.82); // 15-yr agricultural greenhouse
   const terrainCategory: 1 | 2 | 3 = input.terrainCategory ?? 2;
   const terrainFactorK2 = getK2Factor(terrainCategory);
@@ -383,11 +427,6 @@ export function runPreliminaryStructuralChecks(
   // Snow basis (NBC 106 / IS 875 Part 4)
   const hasExplicitSnow =
     typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa);
-  const hasElevation =
-    typeof input.siteElevationM === "number" &&
-    Number.isFinite(input.siteElevationM) &&
-    input.siteElevationM > 0;
-  const siteElevationM = hasElevation ? Math.round(input.siteElevationM as number) : null;
   const snowLoadKpa = Math.max(
     0,
     hasExplicitSnow
@@ -466,11 +505,29 @@ export function runPreliminaryStructuralChecks(
     steelFyMpa,
     input.trussPipe.name
   );
+  const bottomChordInput = input.bottomChordPipe ?? input.trussPipe;
+  const bottomChordSec = computeChsSectionProps(
+    bottomChordInput.odMm,
+    bottomChordInput.thicknessMm,
+    steelFyMpa,
+    bottomChordInput.name
+  );
   const purlinSec = computeChsSectionProps(
     input.purlinPipe.odMm,
     input.purlinPipe.thicknessMm,
     steelFyMpa,
     input.purlinPipe.name
+  );
+  const bracingInput = input.bracingPipe ?? {
+    name: "Bracing Pipe",
+    odMm: 26.9,
+    thicknessMm: 1.6,
+  };
+  const bracingSec = computeChsSectionProps(
+    bracingInput.odMm,
+    bracingInput.thicknessMm,
+    steelFyMpa,
+    bracingInput.name
   );
 
   // Interior column tributary width is 1 full span for multi-span; half span for single span
@@ -797,6 +854,8 @@ export function runPreliminaryStructuralChecks(
       steelFyMpa,
       youngsModulusMpa,
       basicWindSpeedMs: r2(basicWindSpeedMs),
+      windSource,
+      windElevationConflict,
       riskFactorK1: r2(riskFactorK1),
       terrainCategory,
       terrainFactorK2: r2(terrainFactorK2),
@@ -833,7 +892,9 @@ export function runPreliminaryStructuralChecks(
     sections: {
       column: colSec,
       truss: trussSec,
+      bottomChord: bottomChordSec,
       purlin: purlinSec,
+      bracing: bracingSec,
     },
     loads: {
       deadLoadKpa: r3(deadLoadKpa),
@@ -853,6 +914,11 @@ export function runPreliminaryStructuralChecks(
     reviewCount,
     overallStatus: reviewCount === 0 ? "PRELIMINARY_PASS" : "REVIEW_REQUIRED",
     disclaimers: [
+      ...(windElevationConflict
+        ? [
+            `NBC 104 Wind/Elevation Conflict: Site elevation (${siteElevationM} m a.s.l. > 3,000 m) falls in Nepal's higher mountain wind zone (55 m/s), but basic wind speed is set to ${r2(basicWindSpeedMs)} m/s — verify site wind speed before stamping.`,
+          ]
+        : []),
       "PRELIMINARY SCREENING ONLY — Does not replace full 3D finite-element analysis, detailed gusset/weld design, or geotechnical soil testing.",
       "Verify exact municipality seismic Z in NBC 105:2025 Annex C, wind zone/exposure in NBC 104 (47 vs 55 m/s, incl. Kali Gandaki valley), and locality snow in NBC 106 / IS 875 Pt 4. Formal stamp by a licensed NEC-registered Civil/Structural Engineer is required before construction.",
       "Assumed IS 1161 YSt-210 steel grade (fy = 210 MPa), soil bearing (100 kPa), Grade 4.6 eave bolts, site fillet welds (fu = 330 MPa, γmw = 1.50), and uplift soil skin friction (default 10 kPa; set to 0 for dead-weight-only check). Standard tunnel footing (30cm×60cm) differs from NCPVS 2081 Annex 3 Naturally Ventilated Greenhouse norms (45cm dia × 75–100cm pier + 0.8–1.0m top vent).",
