@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  commitDraftNumber,
   extractHydratedSnowState,
   extractHydratedWindState,
+  parseDraftInRange,
   resolveSnowOverrideInput,
   resolveWindOverrideInput,
 } from "../lib/calc-overrides";
@@ -784,6 +786,7 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     });
     expect(conflictReport.basis.windSource).toBe("engineer_override");
     expect(conflictReport.basis.windElevationConflict).toBe(true);
+    expect(conflictReport.overallStatus).toBe("REVIEW_REQUIRED");
     expect(conflictReport.disclaimers[0]).toContain("NBC 104 Wind/Elevation Conflict");
 
     // Legacy saved 47 m/s at > 3,000 m self-heals to null (auto 55 m/s)
@@ -803,5 +806,60 @@ describe("Preliminary Structural Design Basis & Checks", () => {
       getSiteWindSpeedMs: getDefaultWindSpeedForSiteMs,
     });
     expect(cleared.effectiveWindSpeedMs).toBe(47);
+  });
+
+  it("never clamps wind speed mid-typing (47 -> 47, 55 -> 55, never 207/205) and self-heals corrupted persisted wind", () => {
+    // Mid-typing first digits must NOT clamp to 20
+    expect(parseDraftInRange("4", 20, 70)).toBeNull();
+    expect(parseDraftInRange("47", 20, 70)).toBe(47);
+    expect(parseDraftInRange("5", 20, 70)).toBeNull();
+    expect(parseDraftInRange("55", 20, 70)).toBe(55);
+    expect(parseDraftInRange("207", 20, 70)).toBeNull();
+    expect(parseDraftInRange("", 20, 70)).toBeNull();
+
+    // Commit clamps on blur/Enter and reverts empty string to Auto (null)
+    expect(commitDraftNumber("15", 20, 70)).toBe(20);
+    expect(commitDraftNumber("207", 20, 70)).toBe(70);
+    expect(commitDraftNumber("47", 20, 70)).toBe(47);
+    expect(commitDraftNumber("55", 20, 70)).toBe(55);
+    expect(commitDraftNumber("", 20, 70)).toBeNull();
+
+    // Corrupted persisted windSpeedMs (207 / 205) self-heals back to null (auto site default)
+    expect(
+      extractHydratedWindState({
+        saved: { windSpeedMs: 207, windSpeedManual: true },
+        defaultWindSpeedMs: 47,
+        siteElevationM: "",
+      })
+    ).toBeNull();
+    expect(
+      extractHydratedWindState({
+        saved: { windSpeedMs: 205, windSpeedManual: true },
+        defaultWindSpeedMs: 55,
+        siteElevationM: "3200",
+      })
+    ).toBeNull();
+
+    // Structural check clamps extreme corrupted values safely to 70 m/s max
+    const clampedReport = runPreliminaryStructuralChecks({
+      lengthM: 20,
+      widthM: 4,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 3.83,
+      roofShape: "Curve",
+      effectiveBaySpacingM: 2.5,
+      numSpansWidth: 1,
+      spanWidthM: 4.0,
+      roofSpanSurfaceLengthM: 4.44,
+      foundationDepthM: 0.6,
+      columnPipe: { name: 'GI 2"', odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1"', odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe",
+      district: "Kaski",
+      hasSidewallCladding: false,
+      basicWindSpeedMs: 207,
+    });
+    expect(clampedReport.basis.basicWindSpeedMs).toBe(70);
   });
 });

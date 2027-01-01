@@ -79,6 +79,48 @@ function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
 
+export function mergeCatalogWithDefaults(
+  saved: Partial<MasterCatalog>,
+  base: MasterCatalog = DEFAULT_AGENT_CATALOG
+): MasterCatalog {
+  const savedPipes = Array.isArray(saved.pipes) ? saved.pipes : [];
+  const pipeIds = new Set(savedPipes.map((p) => p.id));
+  const pipeSpecKey = (p: MasterCatalog["pipes"][number]) =>
+    `${p.materialType}|${p.usageRole}|${p.outerDiameterMm.toFixed(1)}|${p.thicknessMm.toFixed(1)}`;
+  const pipeSpecs = new Set(savedPipes.map(pipeSpecKey));
+  const mergedPipes =
+    savedPipes.length > 0
+      ? [
+          ...savedPipes,
+          ...base.pipes.filter(
+            (bp) => !pipeIds.has(bp.id) && !pipeSpecs.has(pipeSpecKey(bp))
+          ),
+        ]
+      : base.pipes;
+
+  const mergeById = <T extends { id: string }>(
+    savedList: T[] | undefined,
+    baseList: T[]
+  ): T[] => {
+    if (!Array.isArray(savedList) || savedList.length === 0) return baseList;
+    const ids = new Set(savedList.map((item) => item.id));
+    return [...savedList, ...baseList.filter((item) => !ids.has(item.id))];
+  };
+
+  return {
+    pipes: mergedPipes,
+    polymers: mergeById(saved.polymers, base.polymers),
+    meshes: mergeById(saved.meshes, base.meshes),
+    accessories: mergeById(saved.accessories, base.accessories),
+    drips: mergeById(saved.drips, base.drips),
+    sensors: mergeById(saved.sensors, base.sensors ?? []),
+    settings: {
+      ...base.settings,
+      ...(saved.settings || {}),
+    },
+  };
+}
+
 export function loadLocalCatalog(base: MasterCatalog = DEFAULT_AGENT_CATALOG): MasterCatalog {
   if (!isBrowser()) return base;
   try {
@@ -86,29 +128,8 @@ export function loadLocalCatalog(base: MasterCatalog = DEFAULT_AGENT_CATALOG): M
       window.localStorage.getItem(LOCAL_CATALOG_KEY) ||
       window.localStorage.getItem(LEGACY_AGENT_RATES_KEY);
     if (!raw) return base;
-    const parsed = JSON.parse(raw);
-    return {
-      pipes: Array.isArray(parsed.pipes) && parsed.pipes.length > 0 ? parsed.pipes : base.pipes,
-      polymers:
-        Array.isArray(parsed.polymers) && parsed.polymers.length > 0
-          ? parsed.polymers
-          : base.polymers,
-      meshes:
-        Array.isArray(parsed.meshes) && parsed.meshes.length > 0 ? parsed.meshes : base.meshes,
-      accessories:
-        Array.isArray(parsed.accessories) && parsed.accessories.length > 0
-          ? parsed.accessories
-          : base.accessories,
-      drips: Array.isArray(parsed.drips) && parsed.drips.length > 0 ? parsed.drips : base.drips,
-      sensors:
-        Array.isArray(parsed.sensors) && parsed.sensors.length > 0
-          ? parsed.sensors
-          : base.sensors ?? [],
-      settings: {
-        ...base.settings,
-        ...(parsed.settings || {}),
-      },
-    };
+    const parsed = JSON.parse(raw) as Partial<MasterCatalog>;
+    return mergeCatalogWithDefaults(parsed, base);
   } catch {
     return base;
   }

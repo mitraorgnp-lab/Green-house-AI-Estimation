@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateAgentEstimation } from "../lib/agent-calculator";
 import { DEFAULT_AGENT_CATALOG } from "../lib/default-agent-catalog";
 import { buildEngineeringEstimatePackage } from "../lib/engineering-estimate";
+import { mergeCatalogWithDefaults } from "../lib/local-store";
 import { optimizePipeCuttingStock } from "../lib/pipe-cutting-stock";
 
 describe("Agent Estimation Calculator", () => {
@@ -470,5 +471,64 @@ describe("Agent Estimation Calculator", () => {
     const jaliLine = openNvgh.lineItems.find((l) => l.id === "jali")!;
     expect(jaliLine.amountNPR).toBe(openNvgh.jaliCostNPR);
     expect(jaliLine.label).toContain("Top Ridge Vent Mesh");
+  });
+
+  it("produces identical quotations regardless of catalog pipe order or legacy saved catalog omissions", () => {
+    // 1. Sort pipes in Prisma DB order (materialType asc, usageRole asc, outerDiameterMm desc)
+    const dbSortedCatalog = {
+      ...DEFAULT_AGENT_CATALOG,
+      pipes: [...DEFAULT_AGENT_CATALOG.pipes].sort((a, b) => {
+        if (a.materialType !== b.materialType) return a.materialType.localeCompare(b.materialType);
+        if (a.usageRole !== b.usageRole) return a.usageRole.localeCompare(b.usageRole);
+        return b.outerDiameterMm - a.outerDiameterMm;
+      }),
+    };
+    const reversedCatalog = {
+      ...DEFAULT_AGENT_CATALOG,
+      pipes: [...DEFAULT_AGENT_CATALOG.pipes].reverse(),
+    };
+    // Simulate DB rows with opaque cuid IDs in DB order
+    const cuidCatalog = {
+      ...DEFAULT_AGENT_CATALOG,
+      pipes: dbSortedCatalog.pipes.map((p, i) => ({ ...p, id: `cm_db_pipe_${String(i).padStart(2, "0")}` })),
+    };
+
+    for (const specTier of ["low-cost-tunnel", "govt-nvgh-2081"] as const) {
+      const baseline = calculateAgentEstimation({ ...baseInput, specTier }, DEFAULT_AGENT_CATALOG);
+      const fromDbSort = calculateAgentEstimation({ ...baseInput, specTier }, dbSortedCatalog);
+      const fromReverse = calculateAgentEstimation({ ...baseInput, specTier }, reversedCatalog);
+      const fromCuid = calculateAgentEstimation({ ...baseInput, specTier }, cuidCatalog);
+
+      expect(fromDbSort.grandTotalNPR).toBe(baseline.grandTotalNPR);
+      expect(fromReverse.grandTotalNPR).toBe(baseline.grandTotalNPR);
+      expect(fromCuid.grandTotalNPR).toBe(baseline.grandTotalNPR);
+      expect(fromDbSort.structuralTakeoff.columnPipeOdMm).toBe(baseline.structuralTakeoff.columnPipeOdMm);
+      expect(fromDbSort.structuralTakeoff.bottomChordPipeOdMm).toBe(baseline.structuralTakeoff.bottomChordPipeOdMm);
+      expect(fromDbSort.structuralTakeoff.bracingPipeOdMm).toBe(baseline.structuralTakeoff.bracingPipeOdMm);
+    }
+
+    // 2. Legacy saved catalog missing all newly added -nvgh pipes + custom dealer rate on default-gi-col
+    const legacyPipes = DEFAULT_AGENT_CATALOG.pipes
+      .filter((p) => !p.id.includes("-nvgh"))
+      .map((p) => (p.id === "default-gi-col" ? { ...p, rateNPR: 4444 } : p));
+    const legacyCatalog = { ...DEFAULT_AGENT_CATALOG, pipes: legacyPipes };
+
+    // Heavy-duty quote still resolves exact canonical NCPVS 2081 pipes & price (no NPR 18,475.50 shortfall)
+    const canonicalNvgh = calculateAgentEstimation(
+      { ...baseInput, specTier: "govt-nvgh-2081" },
+      DEFAULT_AGENT_CATALOG
+    );
+    const legacyNvgh = calculateAgentEstimation(
+      { ...baseInput, specTier: "govt-nvgh-2081" },
+      legacyCatalog
+    );
+    expect(legacyNvgh.grandTotalNPR).toBe(canonicalNvgh.grandTotalNPR);
+
+    // mergeCatalogWithDefaults restores missing -nvgh pipes while preserving dealer's custom rate
+    const merged = mergeCatalogWithDefaults(legacyCatalog, DEFAULT_AGENT_CATALOG);
+    expect(merged.pipes.find((p) => p.id === "default-gi-col")?.rateNPR).toBe(4444);
+    expect(merged.pipes.some((p) => p.id === "default-gi-col-nvgh")).toBe(true);
+    expect(merged.pipes.some((p) => p.id === "default-gi-chord-nvgh")).toBe(true);
+    expect(merged.pipes.some((p) => p.id === "default-gi-brace-nvgh")).toBe(true);
   });
 });

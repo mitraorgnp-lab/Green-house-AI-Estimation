@@ -1,3 +1,4 @@
+import { DEFAULT_AGENT_CATALOG } from "./default-agent-catalog";
 import {
   amountInNepaleseWords,
   amountInNepaliWordsDevanagari,
@@ -16,6 +17,110 @@ import {
 } from "./nepal-i18n";
 import { optimizePipeCuttingStock, type PipeCutMember } from "./pipe-cutting-stock";
 import type { MasterCatalog, PipeMaterialType, SensorMasterDTO } from "./types";
+
+interface SpecPipeRef {
+  id: string;
+  role: string;
+  odMm: number;
+  thicknessMm: number;
+}
+
+const AGENT_SPEC_PIPES: Record<
+  AgentSpecTier,
+  Record<
+    PipeMaterialType,
+    {
+      column: SpecPipeRef;
+      arch: SpecPipeRef;
+      bottomChord: SpecPipeRef;
+      purlin: SpecPipeRef;
+      bracing: SpecPipeRef;
+      door: SpecPipeRef;
+    }
+  >
+> = {
+  "low-cost-tunnel": {
+    "GI Pipe": {
+      column: { id: "default-gi-col", role: "Main Column", odMm: 60.3, thicknessMm: 2.5 },
+      arch: { id: "default-gi-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
+      bottomChord: { id: "default-gi-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
+      purlin: { id: "default-gi-purlin", role: "Purlin", odMm: 33.7, thicknessMm: 1.8 },
+      bracing: { id: "default-gi-brace", role: "Bracing", odMm: 26.9, thicknessMm: 1.6 },
+      door: { id: "default-gi-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.8 },
+    },
+    "MS Pipe": {
+      column: { id: "default-ms-col", role: "Main Column", odMm: 60.3, thicknessMm: 2.2 },
+      arch: { id: "default-ms-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
+      bottomChord: { id: "default-ms-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
+      purlin: { id: "default-ms-purlin", role: "Purlin", odMm: 33.7, thicknessMm: 1.6 },
+      bracing: { id: "default-ms-brace", role: "Bracing", odMm: 26.9, thicknessMm: 1.6 },
+      door: { id: "default-ms-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.6 },
+    },
+  },
+  "govt-nvgh-2081": {
+    "GI Pipe": {
+      column: { id: "default-gi-col-nvgh", role: "Main Column", odMm: 76.1, thicknessMm: 2.0 },
+      arch: { id: "default-gi-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
+      bottomChord: { id: "default-gi-chord-nvgh", role: "Arch / Truss", odMm: 60.3, thicknessMm: 2.0 },
+      purlin: { id: "default-gi-purlin-nvgh", role: "Purlin", odMm: 48.3, thicknessMm: 2.0 },
+      bracing: { id: "default-gi-brace-nvgh", role: "Bracing", odMm: 33.7, thicknessMm: 2.0 },
+      door: { id: "default-gi-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.8 },
+    },
+    "MS Pipe": {
+      column: { id: "default-ms-col-nvgh", role: "Main Column", odMm: 76.1, thicknessMm: 2.0 },
+      arch: { id: "default-ms-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
+      bottomChord: { id: "default-ms-chord-nvgh", role: "Arch / Truss", odMm: 60.3, thicknessMm: 2.0 },
+      purlin: { id: "default-ms-purlin-nvgh", role: "Purlin", odMm: 48.3, thicknessMm: 2.0 },
+      bracing: { id: "default-ms-brace-nvgh", role: "Bracing", odMm: 33.7, thicknessMm: 2.0 },
+      door: { id: "default-ms-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.6 },
+    },
+  },
+};
+
+export function resolveSpecPipe(
+  pipes: MasterCatalog["pipes"],
+  materialType: PipeMaterialType,
+  spec: SpecPipeRef
+) {
+  // 1. Explicit canonical product ID match (strictly order-independent)
+  const byId = pipes.find((p) => p.id === spec.id && p.isActive);
+  if (byId) return byId;
+
+  // 2. Deterministic exact-spec dimension match (supports DB rows with cuid IDs regardless of sort order;
+  //    requires both OD and wall thickness tolerance so 76.1x2.9 never masquerades as 76.1x2.0)
+  const dimMatches = pipes
+    .filter(
+      (p) =>
+        p.materialType === materialType &&
+        p.usageRole === spec.role &&
+        p.isActive &&
+        Math.abs(p.outerDiameterMm - spec.odMm) <= 1.5 &&
+        Math.abs(p.thicknessMm - spec.thicknessMm) <= 0.35
+    )
+    .sort((a, b) => {
+      const scoreA =
+        Math.abs(a.outerDiameterMm - spec.odMm) * 10 +
+        Math.abs(a.thicknessMm - spec.thicknessMm);
+      const scoreB =
+        Math.abs(b.outerDiameterMm - spec.odMm) * 10 +
+        Math.abs(b.thicknessMm - spec.thicknessMm);
+      if (Math.abs(scoreA - scoreB) > 1e-6) return scoreA - scoreB;
+      return a.id.localeCompare(b.id);
+    });
+  if (dimMatches.length > 0) return dimMatches[0];
+
+  // 3. Canonical default fallback (protects existing dealers on legacy saved catalogs)
+  const canonical = DEFAULT_AGENT_CATALOG.pipes.find((p) => p.id === spec.id);
+  if (canonical) return canonical;
+
+  // 4. Final deterministic safety fallback (never depends on array ordering)
+  const roleMatches = pipes
+    .filter((p) => p.materialType === materialType && p.usageRole === spec.role && p.isActive)
+    .sort((a, b) => a.outerDiameterMm - b.outerDiameterMm || a.id.localeCompare(b.id));
+  if (roleMatches.length > 0) return roleMatches[0];
+
+  return [...pipes].sort((a, b) => a.outerDiameterMm - b.outerDiameterMm || a.id.localeCompare(b.id))[0];
+}
 
 export type AgentTopShape = "Curve" | "InverseV";
 export type AgentSpecTier = "low-cost-tunnel" | "govt-nvgh-2081";
@@ -371,37 +476,22 @@ export function calculateAgentEstimation(
         : 0
   );
 
-  const pickPipe = (role: string) =>
-    catalog.pipes.find(
-      (p) => p.materialType === input.pipeMaterialType && p.usageRole === role && p.isActive
-    ) ??
-    catalog.pipes.find((p) => p.materialType === input.pipeMaterialType && p.isActive) ??
-    catalog.pipes[0];
+  const specPipes =
+    AGENT_SPEC_PIPES[specTier]?.[input.pipeMaterialType] ??
+    AGENT_SPEC_PIPES["low-cost-tunnel"]["GI Pipe"];
 
-  const pickNvghPipe = (role: string, minOdMm: number) => {
-    const candidates = catalog.pipes.filter(
-      (p) =>
-        p.materialType === input.pipeMaterialType &&
-        p.usageRole === role &&
-        p.isActive &&
-        p.outerDiameterMm >= minOdMm
-    );
-    return (
-      candidates.find((p) => p.id.includes("-nvgh")) ??
-      candidates.find((p) => Math.abs(p.thicknessMm - 2.0) < 0.05) ??
-      candidates[0] ??
-      pickPipe(role)
-    );
-  };
-
-  const colPipe = isNvgh ? pickNvghPipe("Main Column", 75) : pickPipe("Main Column");
-  const archPipe = pickPipe("Arch / Truss");
-  const chordPipe = isNvgh ? pickNvghPipe("Arch / Truss", 60) : archPipe;
-  const purlinPipe = isNvgh ? pickNvghPipe("Purlin", 48) : pickPipe("Purlin");
-  const bracePipe = isNvgh ? pickNvghPipe("Bracing", 33) : pickPipe("Bracing");
-  const doorPipe = pickPipe("Door Frame");
+  const colPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.column);
+  const archPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.arch);
+  const chordPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.bottomChord);
+  const purlinPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.purlin);
+  const bracePipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.bracing);
+  const doorPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.door);
   const hasDistinctChordPipe = Boolean(
-    isNvgh && chordPipe && archPipe && chordPipe.id !== archPipe.id
+    isNvgh &&
+      chordPipe &&
+      archPipe &&
+      (chordPipe.id !== archPipe.id ||
+        Math.abs(chordPipe.outerDiameterMm - archPipe.outerDiameterMm) > 0.5)
   );
 
   const pitLengthM = round2(pierDim + 0.15);

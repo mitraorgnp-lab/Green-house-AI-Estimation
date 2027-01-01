@@ -389,9 +389,9 @@ export function runPreliminaryStructuralChecks(
   const autoWindMs = isMountainWindElev ? Math.max(55, districtWindMs) : districtWindMs;
   const hasExplicitWind =
     typeof input.basicWindSpeedMs === "number" && Number.isFinite(input.basicWindSpeedMs);
-  const basicWindSpeedMs = Math.max(
-    20,
-    hasExplicitWind ? (input.basicWindSpeedMs as number) : autoWindMs
+  const basicWindSpeedMs = Math.min(
+    70,
+    Math.max(20, hasExplicitWind ? (input.basicWindSpeedMs as number) : autoWindMs)
   );
   const windSource: "district_baseline" | "elevation_mountain_zone" | "engineer_override" =
     hasExplicitWind
@@ -912,7 +912,10 @@ export function runPreliminaryStructuralChecks(
     checks,
     passedCount,
     reviewCount,
-    overallStatus: reviewCount === 0 ? "PRELIMINARY_PASS" : "REVIEW_REQUIRED",
+    overallStatus:
+      reviewCount === 0 && !windElevationConflict
+        ? "PRELIMINARY_PASS"
+        : "REVIEW_REQUIRED",
     disclaimers: [
       ...(windElevationConflict
         ? [

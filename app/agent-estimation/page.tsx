@@ -1,5 +1,6 @@
 import { getMasterCatalog } from "@/lib/master-data";
 import { DEFAULT_AGENT_CATALOG } from "@/lib/default-agent-catalog";
+import { mergeCatalogWithDefaults } from "@/lib/local-store";
 import { AgentEstimationStudio } from "@/components/AgentEstimationStudio";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import "./estimation.css";
@@ -12,18 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AgentEstimationPage() {
   try {
     const catalog = await getMasterCatalog();
-    const hydratedCatalog = {
-      ...catalog,
-      pipes: catalog.pipes.length > 0 ? catalog.pipes : DEFAULT_AGENT_CATALOG.pipes,
-      polymers:
-        catalog.polymers.length > 0 ? catalog.polymers : DEFAULT_AGENT_CATALOG.polymers,
-      meshes: catalog.meshes.length > 0 ? catalog.meshes : DEFAULT_AGENT_CATALOG.meshes,
-      drips: catalog.drips.length > 0 ? catalog.drips : DEFAULT_AGENT_CATALOG.drips,
-      sensors:
-        catalog.sensors && catalog.sensors.length > 0
-          ? catalog.sensors
-          : DEFAULT_AGENT_CATALOG.sensors,
-    };
+    const hydratedCatalog = mergeCatalogWithDefaults(catalog, DEFAULT_AGENT_CATALOG);
     return (
       <WorkspaceShell>
         <AgentEstimationStudio

@@ -80,6 +80,45 @@ export function clearStructuralOverrides(docKey: string): void {
   }
 }
 
+export const MIN_WIND_SPEED_MS = 20;
+export const MAX_WIND_SPEED_MS = 70;
+export const MIN_SNOW_LOAD_KPA = 0;
+export const MAX_SNOW_LOAD_KPA = 3.0;
+
+/**
+ * Returns the parsed numeric value only when the draft string is complete and
+ * inside [min, max]. Mid-typing partials like "4" or "5" for [20, 70] return
+ * null so the UI never clamps or mutates the field while the user is typing.
+ */
+export function parseDraftInRange(
+  raw: string,
+  min: number,
+  max: number
+): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "" || trimmed.endsWith(".")) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) return null;
+  if (num < min || num > max) return null;
+  return num;
+}
+
+/**
+ * Commits a draft numeric string on blur/Enter. Empty or invalid text returns
+ * null (revert to automatic screening); valid numbers clamp to [min, max].
+ */
+export function commitDraftNumber(
+  raw: string,
+  min: number,
+  max: number
+): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num)) return null;
+  return Math.min(max, Math.max(min, num));
+}
+
 export function resolveSnowOverrideInput(params: {
   manualSnowLoadKpa: number | null;
   siteElevationM: string | number | null | undefined;
@@ -99,7 +138,10 @@ export function resolveSnowOverrideInput(params: {
     Number.isFinite(elNum) && elNum > 0 ? Math.round(elNum) : undefined;
 
   if (params.manualSnowLoadKpa !== null && Number.isFinite(params.manualSnowLoadKpa)) {
-    const clamped = Math.max(0, params.manualSnowLoadKpa);
+    const clamped = Math.min(
+      MAX_SNOW_LOAD_KPA,
+      Math.max(MIN_SNOW_LOAD_KPA, params.manualSnowLoadKpa)
+    );
     return {
       parsedElevationM,
       effectiveSnowLoadKpa: clamped,
@@ -139,19 +181,23 @@ export function extractHydratedSnowState(params: {
   if (
     saved.snowLoadManual === true &&
     typeof saved.snowLoadKpa === "number" &&
-    Number.isFinite(saved.snowLoadKpa)
+    Number.isFinite(saved.snowLoadKpa) &&
+    saved.snowLoadKpa >= MIN_SNOW_LOAD_KPA &&
+    saved.snowLoadKpa <= 10
   ) {
-    manualSnowLoadKpa = Math.max(0, saved.snowLoadKpa);
+    manualSnowLoadKpa = Math.min(MAX_SNOW_LOAD_KPA, Math.max(MIN_SNOW_LOAD_KPA, saved.snowLoadKpa));
   } else if (saved.snowLoadManual === false) {
     manualSnowLoadKpa = null;
   } else if (siteElevationM !== "") {
     manualSnowLoadKpa = null;
   } else if (typeof saved.snowLoadKpa === "number" && Number.isFinite(saved.snowLoadKpa)) {
-    if (saved.snowLoadKpa === 0 && defaultSnowKpa > 0) {
+    if (saved.snowLoadKpa < MIN_SNOW_LOAD_KPA || saved.snowLoadKpa > 10) {
+      manualSnowLoadKpa = null;
+    } else if (saved.snowLoadKpa === 0 && defaultSnowKpa > 0) {
       // Self-heal stale 0 kPa left by older elevation-clear bug in snow-prone districts
       manualSnowLoadKpa = null;
     } else if (Math.abs(saved.snowLoadKpa - defaultSnowKpa) > 1e-6) {
-      manualSnowLoadKpa = Math.max(0, saved.snowLoadKpa);
+      manualSnowLoadKpa = Math.min(MAX_SNOW_LOAD_KPA, Math.max(MIN_SNOW_LOAD_KPA, saved.snowLoadKpa));
     } else {
       manualSnowLoadKpa = null;
     }
@@ -184,7 +230,10 @@ export function resolveWindOverrideInput(params: {
     Number.isFinite(elNum) && elNum > 0 ? Math.round(elNum) : undefined;
 
   if (params.manualWindSpeedMs !== null && Number.isFinite(params.manualWindSpeedMs)) {
-    const clamped = Math.max(20, params.manualWindSpeedMs);
+    const clamped = Math.min(
+      MAX_WIND_SPEED_MS,
+      Math.max(MIN_WIND_SPEED_MS, params.manualWindSpeedMs)
+    );
     return {
       parsedElevationM,
       effectiveWindSpeedMs: clamped,
@@ -206,12 +255,20 @@ export function extractHydratedWindState(params: {
   siteElevationM: string;
 }): number | null {
   const { saved, defaultWindSpeedMs, inputWindSpeedMs, siteElevationM } = params;
+  // Self-heal corrupted out-of-range persisted wind values (e.g. 207 m/s or 205 m/s)
+  if (
+    typeof saved.windSpeedMs === "number" &&
+    Number.isFinite(saved.windSpeedMs) &&
+    (saved.windSpeedMs < MIN_WIND_SPEED_MS || saved.windSpeedMs > MAX_WIND_SPEED_MS)
+  ) {
+    return null;
+  }
   if (
     saved.windSpeedManual === true &&
     typeof saved.windSpeedMs === "number" &&
     Number.isFinite(saved.windSpeedMs)
   ) {
-    return Math.max(20, saved.windSpeedMs);
+    return Math.min(MAX_WIND_SPEED_MS, Math.max(MIN_WIND_SPEED_MS, saved.windSpeedMs));
   }
   if (saved.windSpeedManual === false) {
     return null;
@@ -222,12 +279,12 @@ export function extractHydratedWindState(params: {
   }
   if (typeof saved.windSpeedMs === "number" && Number.isFinite(saved.windSpeedMs)) {
     if (Math.abs(saved.windSpeedMs - defaultWindSpeedMs) > 1e-6) {
-      return Math.max(20, saved.windSpeedMs);
+      return Math.min(MAX_WIND_SPEED_MS, Math.max(MIN_WIND_SPEED_MS, saved.windSpeedMs));
     }
     return null;
   }
   return typeof inputWindSpeedMs === "number" && Number.isFinite(inputWindSpeedMs)
-    ? Math.max(20, inputWindSpeedMs)
+    ? Math.min(MAX_WIND_SPEED_MS, Math.max(MIN_WIND_SPEED_MS, inputWindSpeedMs))
     : null;
 }
 

@@ -12,9 +12,15 @@ import {
 import {
   buildStructuralCalcExportJson,
   clearStructuralOverrides,
+  commitDraftNumber,
   extractHydratedSnowState,
   extractHydratedWindState,
   loadStructuralOverrides,
+  MAX_SNOW_LOAD_KPA,
+  MAX_WIND_SPEED_MS,
+  MIN_SNOW_LOAD_KPA,
+  MIN_WIND_SPEED_MS,
+  parseDraftInRange,
   resolveSnowOverrideInput,
   resolveWindOverrideInput,
   saveStructuralOverrides,
@@ -38,6 +44,7 @@ import {
   type StructuralCheckReport,
 } from "@/lib/structural-check";
 import { useLanguage } from "./LanguageProvider";
+import { NumericInput } from "./NumericInput";
 
 interface StructuralCalcSheetProps {
   input: StructuralCheckInput;
@@ -275,6 +282,24 @@ export function StructuralCalcSheet({
     [manualWindSpeedMs, siteElevationM, input.district]
   );
 
+  // Draft-text states so typing multi-digit values like "47" or "55" never clamps mid-keystroke
+  const [windDraft, setWindDraft] = useState<string>(String(effectiveWindSpeedMs));
+  const [windFocused, setWindFocused] = useState<boolean>(false);
+  const [snowDraft, setSnowDraft] = useState<string>(String(effectiveSnowLoadKpa));
+  const [snowFocused, setSnowFocused] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!windFocused) {
+      setWindDraft(String(effectiveWindSpeedMs));
+    }
+  }, [effectiveWindSpeedMs, windFocused]);
+
+  useEffect(() => {
+    if (!snowFocused) {
+      setSnowDraft(String(effectiveSnowLoadKpa));
+    }
+  }, [effectiveSnowLoadKpa, snowFocused]);
+
   const overrideState: StructuralOverrideState = useMemo(
     () => ({
       windSpeedMs: effectiveWindSpeedMs,
@@ -417,9 +442,11 @@ export function StructuralCalcSheet({
 
   const handleResetDefaults = () => {
     clearStructuralOverrides(effectiveStorageKey);
+    setWindFocused(false);
+    setSnowFocused(false);
     setManualWindSpeedMs(
       typeof input.basicWindSpeedMs === "number" && Number.isFinite(input.basicWindSpeedMs)
-        ? Math.max(20, input.basicWindSpeedMs)
+        ? Math.min(MAX_WIND_SPEED_MS, Math.max(MIN_WIND_SPEED_MS, input.basicWindSpeedMs))
         : null
     );
     setTerrainCategory(input.terrainCategory ?? 2);
@@ -430,7 +457,7 @@ export function StructuralCalcSheet({
     setSeismicZoneZ(input.seismicZoneZ ?? defaultSeismicZ);
     setManualSnowLoadKpa(
       typeof input.snowLoadKpa === "number" && Number.isFinite(input.snowLoadKpa)
-        ? Math.max(0, input.snowLoadKpa)
+        ? Math.min(MAX_SNOW_LOAD_KPA, Math.max(MIN_SNOW_LOAD_KPA, input.snowLoadKpa))
         : null
     );
     setBoltDiameterMm(input.boltDiameterMm ?? 10);
@@ -512,10 +539,20 @@ export function StructuralCalcSheet({
                     `Preliminary Pass (${report.passedCount}/${report.checks.length})`,
                     `प्रारम्भिक पास (${toDevanagariDigits(report.passedCount)}/${toDevanagariDigits(report.checks.length)})`
                   )
-                : tr(
-                    `Review Required (${report.reviewCount} flagged)`,
-                    `जाँच आवश्यक (${toDevanagariDigits(report.reviewCount)} बुँदा)`
-                  )}
+                : report.reviewCount === 0 && report.basis.windElevationConflict
+                  ? tr(
+                      "Review Required (NBC 104 Wind Conflict)",
+                      "जाँच आवश्यक (NBC 104 हावा द्वन्द्व)"
+                    )
+                  : report.basis.windElevationConflict
+                    ? tr(
+                        `Review Required (${report.reviewCount} flagged + Wind Conflict)`,
+                        `जाँच आवश्यक (${toDevanagariDigits(report.reviewCount)} बुँदा + हावा द्वन्द्व)`
+                      )
+                    : tr(
+                        `Review Required (${report.reviewCount} flagged)`,
+                        `जाँच आवश्यक (${toDevanagariDigits(report.reviewCount)} बुँदा)`
+                      )}
             </span>
           </div>
         </div>
@@ -565,6 +602,7 @@ export function StructuralCalcSheet({
                   type="button"
                   onClick={() => {
                     setHasLocalChanges(true);
+                    setWindFocused(false);
                     setManualWindSpeedMs(null);
                   }}
                   className="rounded bg-[#dce9d5] px-1.5 py-0.2 text-[9px] font-bold normal-case text-[#153d2b] hover:bg-[#c7dec0]"
@@ -574,20 +612,43 @@ export function StructuralCalcSheet({
               )}
             </span>
             <input
-              type="number"
-              min={20}
-              max={70}
-              value={effectiveWindSpeedMs}
+              type="text"
+              inputMode="decimal"
+              value={windDraft}
+              onFocus={() => setWindFocused(true)}
               onChange={(e) => {
-                setHasLocalChanges(true);
                 const raw = e.target.value;
-                if (raw.trim() === "") {
-                  setManualWindSpeedMs(null);
-                  return;
+                if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return;
+                setWindDraft(raw);
+                const parsed = parseDraftInRange(raw, MIN_WIND_SPEED_MS, MAX_WIND_SPEED_MS);
+                if (parsed !== null) {
+                  setHasLocalChanges(true);
+                  setManualWindSpeedMs(parsed);
                 }
-                const num = Number(raw);
-                if (Number.isFinite(num)) {
-                  setManualWindSpeedMs(Math.max(20, num));
+              }}
+              onBlur={() => {
+                setWindFocused(false);
+                const committed = commitDraftNumber(
+                  windDraft,
+                  MIN_WIND_SPEED_MS,
+                  MAX_WIND_SPEED_MS
+                );
+                setHasLocalChanges(true);
+                if (committed === null) {
+                  setManualWindSpeedMs(null);
+                  const autoVal = getDefaultWindSpeedForSiteMs(
+                    input.district,
+                    parsedElevationM
+                  );
+                  setWindDraft(String(autoVal));
+                } else {
+                  setManualWindSpeedMs(committed);
+                  setWindDraft(String(committed));
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  (e.currentTarget as HTMLInputElement).blur();
                 }
               }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
@@ -611,12 +672,16 @@ export function StructuralCalcSheet({
             <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
               Soil qa (kPa)
             </span>
-            <input
-              type="number"
+            <NumericInput
               min={25}
               max={400}
+              allowDecimal={false}
+              fallbackValue={100}
               value={soilBearingKpa}
-              onChange={(e) => { setHasLocalChanges(true); setSoilBearingKpa(Number(e.target.value) || 100); }}
+              onValueChange={(next) => {
+                setHasLocalChanges(true);
+                setSoilBearingKpa(next);
+              }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
           </label>
@@ -624,13 +689,15 @@ export function StructuralCalcSheet({
             <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
               Crop LL (kPa)
             </span>
-            <input
-              type="number"
-              step="0.05"
+            <NumericInput
               min={0}
               max={1.5}
+              fallbackValue={defaultCropLL}
               value={cropLiveLoadKpa}
-              onChange={(e) => { setHasLocalChanges(true); setCropLiveLoadKpa(Math.max(0, Number(e.target.value) || 0)); }}
+              onValueChange={(next) => {
+                setHasLocalChanges(true);
+                setCropLiveLoadKpa(next);
+              }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
           </label>
@@ -676,6 +743,7 @@ export function StructuralCalcSheet({
                   type="button"
                   onClick={() => {
                     setHasLocalChanges(true);
+                    setSnowFocused(false);
                     setManualSnowLoadKpa(null);
                   }}
                   className="rounded bg-[#dce9d5] px-1.5 py-0.2 text-[9px] font-bold normal-case text-[#153d2b] hover:bg-[#c7dec0]"
@@ -685,21 +753,43 @@ export function StructuralCalcSheet({
               )}
             </span>
             <input
-              type="number"
-              step="0.05"
-              min={0}
-              max={3.0}
-              value={effectiveSnowLoadKpa}
+              type="text"
+              inputMode="decimal"
+              value={snowDraft}
+              onFocus={() => setSnowFocused(true)}
               onChange={(e) => {
-                setHasLocalChanges(true);
                 const raw = e.target.value;
-                if (raw.trim() === "") {
-                  setManualSnowLoadKpa(null);
-                  return;
+                if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return;
+                setSnowDraft(raw);
+                const parsed = parseDraftInRange(raw, MIN_SNOW_LOAD_KPA, MAX_SNOW_LOAD_KPA);
+                if (parsed !== null) {
+                  setHasLocalChanges(true);
+                  setManualSnowLoadKpa(parsed);
                 }
-                const num = Number(raw);
-                if (Number.isFinite(num)) {
-                  setManualSnowLoadKpa(Math.max(0, num));
+              }}
+              onBlur={() => {
+                setSnowFocused(false);
+                const committed = commitDraftNumber(
+                  snowDraft,
+                  MIN_SNOW_LOAD_KPA,
+                  MAX_SNOW_LOAD_KPA
+                );
+                setHasLocalChanges(true);
+                if (committed === null) {
+                  setManualSnowLoadKpa(null);
+                  const autoSnow =
+                    parsedElevationM !== undefined
+                      ? getElevationSnowLoadKpa(parsedElevationM)
+                      : defaultSnow;
+                  setSnowDraft(String(autoSnow));
+                } else {
+                  setManualSnowLoadKpa(committed);
+                  setSnowDraft(String(committed));
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  (e.currentTarget as HTMLInputElement).blur();
                 }
               }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
@@ -709,16 +799,14 @@ export function StructuralCalcSheet({
             <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
               Skin fs (kPa)
             </span>
-            <input
-              type="number"
-              step="1"
+            <NumericInput
               min={0}
               max={50}
+              fallbackValue={10}
               value={soilSkinFrictionKpa}
-              onChange={(e) => {
+              onValueChange={(next) => {
                 setHasLocalChanges(true);
-                const val = Number(e.target.value);
-                setSoilSkinFrictionKpa(Number.isFinite(val) ? Math.max(0, val) : 0);
+                setSoilSkinFrictionKpa(next);
               }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
@@ -741,14 +829,15 @@ export function StructuralCalcSheet({
             <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
               Bolts / Joint
             </span>
-            <input
-              type="number"
+            <NumericInput
               min={1}
               max={8}
+              allowDecimal={false}
+              fallbackValue={2}
               value={boltsPerJoint}
-              onChange={(e) => {
+              onValueChange={(next) => {
                 setHasLocalChanges(true);
-                setBoltsPerJoint(Math.max(1, Math.min(8, Math.round(Number(e.target.value) || 2))));
+                setBoltsPerJoint(next);
               }}
               className="w-full rounded-lg border border-[#c7d3c4] bg-white px-2.5 py-1 text-xs font-bold tabular-nums"
             />
@@ -890,6 +979,20 @@ export function StructuralCalcSheet({
           </label>
         </div>
       </div>
+
+      {report.basis.windElevationConflict && (
+        <div className="flex items-start gap-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-3 py-2 text-[10.5px] leading-snug text-[#92400e] print-avoid-break">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <div>
+            <strong>
+              {tr("Unresolved NBC 104 Wind Conflict — Review Required:", "असङ्गत NBC 104 हावा भार — जाँच आवश्यक:")}
+            </strong>{" "}
+            {isNe
+              ? `साइट उचाइ ${toDevanagariDigits(report.basis.siteElevationM ?? 0)} मि. (> ३,००० मि.) उच्च पहाडी हावा क्षेत्र (५५ मि./से.) मा पर्छ, तर Vb = ${toDevanagariDigits(report.basis.basicWindSpeedMs)} मि./से. राखिएको छ। सबै ८ जाँच पास देखिए पनि यो द्वन्द्व समाधान नभएसम्म प्राविधिक जाँच आवश्यक रहन्छ।`
+              : `Site elevation ${report.basis.siteElevationM} m a.s.l. (> 3,000 m) falls in Nepal's higher mountain wind zone (55 m/s), but basic wind speed is set to ${report.basis.basicWindSpeedMs} m/s. Engineering review is required until this conflict is resolved, even when all 8 check ratios are within limit.`}
+          </div>
+        </div>
+      )}
 
       {/* 1. Design Basis & Factored Load Summary */}
       <div className="print-avoid-break">
