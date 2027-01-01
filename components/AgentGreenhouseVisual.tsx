@@ -151,8 +151,20 @@ export function AgentGreenhouseVisual(props: AgentGreenhouseVisualProps) {
           <span>{tr("Beds & Net", "ड्याङ र जाली")}</span>
           <strong className="text-[#153d2b] tabular-nums">
             {isNe
-              ? `${toDevanagariDigits(result.numDams)} ड्याङ · ${result.hasJali ? `${toDevanagariDigits(result.jaliAreaSqm)} व.मि.` : "जाली छैन"}`
-              : `${result.numDams} beds · ${result.hasJali ? `${result.jaliAreaSqm} m²` : "No net"}`}
+              ? `${toDevanagariDigits(result.numDams)} ड्याङ · ${
+                  result.hasJali
+                    ? `${toDevanagariDigits(result.jaliAreaSqm)} व.मि.`
+                    : result.structuralTakeoff.topVentNetAreaSqm > 0
+                      ? `${toDevanagariDigits(result.structuralTakeoff.topVentNetAreaSqm)} व.मि. भेन्ट`
+                      : "जाली छैन"
+                }`
+              : `${result.numDams} beds · ${
+                  result.hasJali
+                    ? `${result.jaliAreaSqm} m²`
+                    : result.structuralTakeoff.topVentNetAreaSqm > 0
+                      ? `${result.structuralTakeoff.topVentNetAreaSqm} m² vent`
+                      : "No net"
+                }`}
           </strong>
         </div>
       </div>

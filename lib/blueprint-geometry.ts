@@ -45,6 +45,8 @@ export interface BlueprintInput {
   foundationDepthM: number;
   pitSizeM: number;
   pierSizeM: number;
+  pierShape?: "square" | "circular";
+  topVentHeightM?: number;
   pipeMaterialType: string;
   apronHeightM: number;
   sidewallVentHeightM: number;

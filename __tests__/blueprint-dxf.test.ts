@@ -160,4 +160,20 @@ describe("Blueprint CAD Geometry & AutoCAD R12 DXF Export", () => {
     expect(dxf).toContain("Reviewer B");
     expect(dxf).toContain("12345-CIVIL");
   });
+
+  it("draws circular piers and cylindrical M15 foundation notes in DXF when pierShape is circular", () => {
+    const dxf = buildGreenhouseDxf({
+      ...sampleInput,
+      pierShape: "circular",
+      pierSizeM: 0.45,
+      foundationDepthM: 0.9,
+      pitSizeM: 0.6,
+    });
+    expect(dxf).toContain("DETAIL D1: M15 CYLINDRICAL PIER");
+    expect(dxf).toContain("M15 DIA 0.45m CYL");
+    expect(dxf).toContain("FOUNDATION: DIA 0.45m x 0.9m CYLINDRICAL M15 PIER");
+    expect(dxf).not.toContain("M15 0.45x0.45m");
+    // Plan circular pier uses radius 0.225 (half of 0.45m) on STEEL_MAIN layer
+    expect(dxf).toMatch(/CIRCLE\r?\n8\r?\nSTEEL_MAIN\r?\n10\r?\n[^\r\n]+\r?\n20\r?\n[^\r\n]+\r?\n30\r?\n0\r?\n40\r?\n0\.225/);
+  });
 });

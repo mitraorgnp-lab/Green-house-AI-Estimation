@@ -165,6 +165,7 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   const spanW = input.widthM / Math.max(1, input.numSpansWidth);
   const halfPit = input.pitSizeM / 2;
   const halfPier = input.pierSizeM / 2;
+  const isCircularPier = input.pierShape === "circular";
 
   // =========================================================================
   // 1. FLOOR PLAN & FOUNDATION GRID (Origin 0,0 -> X=lengthM, Y=widthM)
@@ -192,7 +193,11 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   // Columns, M15 piers & excavation pits
   for (const col of plan.columns) {
     dxf.rect("FOUNDATION", col.zM - halfPit, col.xM - halfPit, input.pitSizeM, input.pitSizeM);
-    dxf.rect("STEEL_MAIN", col.zM - halfPier, col.xM - halfPier, input.pierSizeM, input.pierSizeM);
+    if (isCircularPier) {
+      dxf.circle("STEEL_MAIN", col.zM, col.xM, halfPier);
+    } else {
+      dxf.rect("STEEL_MAIN", col.zM - halfPier, col.xM - halfPier, input.pierSizeM, input.pierSizeM);
+    }
     dxf.circle("STEEL_MAIN", col.zM, col.xM, 0.05);
   }
 
@@ -346,6 +351,9 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
     `SITE: ${input.meta.siteLocation} (${input.meta.district})`,
     `SIZE: ${input.lengthM}m x ${input.widthM}m | ${input.numSpansWidth} SPAN x ${input.numBaysLength} BAYS`,
     `ROOF: ${input.roofShape === "V" ? "V-SHAPE GABLE" : "CURVED ARCH"} | G=${input.gutterHeightM}m R=${input.ridgeHeightM}m`,
+    isCircularPier
+      ? `FOUNDATION: DIA ${fmt(input.pierSizeM)}m x ${fmt(input.foundationDepthM)}m CYLINDRICAL M15 PIER`
+      : `FOUNDATION: ${fmt(input.pierSizeM)}x${fmt(input.pierSizeM)}x${fmt(input.foundationDepthM)}m SQUARE M15 PIER`,
     `--- MEMBER SCHEDULE ---`,
     ...input.members.map((m) => `${m.tag} (${m.role}): ${m.spec} [${m.standard}]`),
     `--- APPROVAL SIGN-OFF ---`,
@@ -381,7 +389,13 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   dxf.line("DETAILS", detX + panelW * 2, detY, detX + panelW * 2, detY + panelH);
 
   // DETAIL D1: M15 FOUNDATION PIER (SCALE 1:20)
-  dxf.text("DETAILS", detX + 0.25, detY + panelH - 0.42, detTxt * 1.05, "DETAIL D1: M15 FOUNDATION PIER");
+  dxf.text(
+    "DETAILS",
+    detX + 0.25,
+    detY + panelH - 0.42,
+    detTxt * 1.05,
+    isCircularPier ? "DETAIL D1: M15 CYLINDRICAL PIER" : "DETAIL D1: M15 FOUNDATION PIER"
+  );
   dxf.text("DIMS", detX + 0.25, detY + panelH - 0.72, detTxt * 0.85, "SCALE 1:20 | IS 456 (1:2:4 PCC)");
   const d1GlY = detY + 2.85;
   dxf.line("DETAILS", detX + 0.25, d1GlY, detX + panelW - 0.25, d1GlY);
@@ -402,7 +416,13 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
   // Callouts
   dxf.text("DIMS", detX + 2.66, detY + 3.46, detTxt * 0.75, "C1 COLUMN");
   dxf.text("DIMS", detX + 3.08, detY + 3.0, detTxt * 0.72, "+100mm COLLAR");
-  dxf.text("DIMS", detX + 3.08, detY + 2.1, detTxt * 0.75, `M15 ${fmt(input.pierSizeM)}x${fmt(input.pierSizeM)}m`);
+  dxf.text(
+    "DIMS",
+    detX + 3.08,
+    detY + 2.1,
+    detTxt * 0.75,
+    isCircularPier ? `M15 DIA ${fmt(input.pierSizeM)}m CYL` : `M15 ${fmt(input.pierSizeM)}x${fmt(input.pierSizeM)}m`
+  );
   dxf.text("DIMS", detX + 3.08, detY + 1.46, detTxt * 0.72, "DIA 12 ANCHOR");
   dxf.text("DIMS", detX + 3.08, detY + 0.94, detTxt * 0.72, "75mm PCC BED");
   dxf.text(
@@ -410,7 +430,9 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
     detX + 0.35,
     detY + 0.38,
     detTxt * 0.78,
-    `PIT ${fmt(input.pitSizeM)}x${fmt(input.pitSizeM)}x${fmt(input.foundationDepthM)}m DEEP`
+    isCircularPier
+      ? `DIA ${fmt(input.pierSizeM)}m CYL IN ${fmt(input.pitSizeM)}x${fmt(input.pitSizeM)}x${fmt(input.foundationDepthM)}m PIT`
+      : `PIT ${fmt(input.pitSizeM)}x${fmt(input.pitSizeM)}x${fmt(input.foundationDepthM)}m DEEP`
   );
 
   // DETAIL D2: EAVE / TRUSS / GUTTER JOINT (SCALE 1:10)

@@ -366,4 +366,62 @@ describe("Engineering Estimate & Measurement Book (MB) Consistency", () => {
     expect(cv03.quantity).toBe(result.structuralTakeoff.topVentNetAreaSqm);
     expect(cv03.heightDepthM).toBe(0.9);
   });
+
+  it.each([
+    { label: "with 40-mesh sidewalls", jaliId: "default-mesh-40" },
+    { label: "with open sidewalls (NONE)", jaliId: "NONE" },
+  ])(
+    "reconciles MB CV-02/CV-03 with BOQ Part C for govt-nvgh-2081 $label",
+    ({ jaliId }) => {
+      const input = makeInput({ specTier: "govt-nvgh-2081", jaliId });
+      const result = calculateAgentEstimation(input, DEFAULT_AGENT_CATALOG);
+      const pkg = buildEngineeringEstimatePackage({
+        projectId: `NVGH-${jaliId}`,
+        customerName: "NVGH Reconciliation Farm",
+        customerPhone: "9800000000",
+        location: input.location,
+        lengthM: input.lengthM,
+        widthM: input.widthM,
+        gutterHeightM: input.gutterHeightM,
+        ridgeHeightM: result.effectiveRidgeHeightM,
+        columnSpacingM: input.columnSpacingM,
+        pipeMaterialType: input.pipeMaterialType,
+        sidewallNetHeightM: input.sidewallNetHeightM,
+        includeIrrigation: true,
+        dripLinesPerDam: 2,
+        includeMotor: input.includeMotor,
+        includeAutoMixture: input.includeAutoMixture,
+        lumpsumNote: "",
+        settings: DEFAULT_AGENT_CATALOG.settings,
+        result,
+      });
+
+      const mbCv02 = pkg.mbRows.find((r) => r.itemCode === "CV-02")!;
+      const mbCv03 = pkg.mbRows.find((r) => r.itemCode === "CV-03")!;
+      const estCv02 = pkg.estimateRows.find((r) => r.itemCode === "CV-02");
+      const estCv03 = pkg.estimateRows.find((r) => r.itemCode === "CV-03")!;
+
+      expect(mbCv02.quantity + mbCv03.quantity).toBe(result.jaliAreaSqm);
+      expect(estCv03.quantity).toBe(mbCv03.quantity);
+      if (jaliId === "NONE") {
+        expect(mbCv02.quantity).toBe(0);
+        expect(estCv02).toBeUndefined();
+      } else {
+        expect(estCv02).toBeDefined();
+        expect(estCv02!.quantity).toBe(mbCv02.quantity);
+      }
+
+      for (const row of pkg.estimateRows) {
+        const expected = Math.round(row.quantity * row.rateNPR * 100) / 100;
+        expect(expected).toBe(row.amountNPR);
+      }
+      const partsSum =
+        pkg.partTotals.A +
+        pkg.partTotals.B +
+        pkg.partTotals.C +
+        pkg.partTotals.D +
+        pkg.partTotals.E;
+      expect(Math.abs(partsSum - result.subTotalNPR)).toBeLessThanOrEqual(0.01);
+    }
+  );
 });

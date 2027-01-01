@@ -35,6 +35,8 @@ interface GreenhouseBlueprintProps {
   meshName?: string;
   pitSizeM?: number;
   pierSizeM?: number;
+  pierShape?: "square" | "circular";
+  topVentHeightM?: number;
   sheetLabel?: string;
   onPrintBlueprints?: () => void;
   onDownloadBundle?: () => void;
@@ -121,6 +123,8 @@ export function GreenhouseBlueprint({
   meshName = "40-Mesh UV Insect Net",
   pitSizeM = 0.45,
   pierSizeM = 0.3,
+  pierShape = "square",
+  topVentHeightM = 0,
   sheetLabel = "Sheet 1 of 1",
   onPrintBlueprints,
   onDownloadBundle,
@@ -177,6 +181,8 @@ export function GreenhouseBlueprint({
       foundationDepthM: geometry.foundationDepthM,
       pitSizeM,
       pierSizeM,
+      pierShape,
+      topVentHeightM,
       pipeMaterialType,
       apronHeightM,
       sidewallVentHeightM,
@@ -195,6 +201,8 @@ export function GreenhouseBlueprint({
       geometry,
       pitSizeM,
       pierSizeM,
+      pierShape,
+      topVentHeightM,
       pipeMaterialType,
       apronHeightM,
       sidewallVentHeightM,
@@ -399,6 +407,17 @@ export function GreenhouseBlueprint({
                 stroke="#2b3830"
                 strokeWidth={1.1}
               />
+              {pierShape === "circular" && (
+                <line
+                  x1={cx}
+                  y1={groundY - 5}
+                  x2={cx}
+                  y2={groundY + Math.max(14, footPx + 4)}
+                  stroke="#64748b"
+                  strokeWidth={0.6}
+                  strokeDasharray="3 2"
+                />
+              )}
               {/* Column Shaft */}
               <line x1={cx} y1={groundY + Math.max(10, footPx - 3)} x2={cx} y2={gutterY} stroke={steelColor} strokeWidth={2.8} />
               <circle cx={cx} cy={gutterY} r={2.5} fill={steelAccent} />
@@ -445,7 +464,9 @@ export function GreenhouseBlueprint({
         </text>
 
         <text x={startX + drawW + 14} y={groundY + Math.max(14, footPx)} fontSize="7.5" fill="#415b4a" fontFamily="monospace">
-          Pier {pierSizeM.toFixed(2)}² × {geometry.foundationDepthM.toFixed(2)}m (Pit {pitSizeM.toFixed(2)}²)
+          {pierShape === "circular"
+            ? `Pier Ø${pierSizeM.toFixed(2)}m × ${geometry.foundationDepthM.toFixed(2)}m cyl. (Pit ${pitSizeM.toFixed(2)}²)`
+            : `Pier ${pierSizeM.toFixed(2)}² × ${geometry.foundationDepthM.toFixed(2)}m (Pit ${pitSizeM.toFixed(2)}²)`}
         </text>
 
         {/* Bottom Width Dimension */}
@@ -623,7 +644,7 @@ export function GreenhouseBlueprint({
           FOUNDATION, STRUCTURAL GRID &amp; {includeDrip ? "DRIP LAYOUT" : "FLOOR"} PLAN
         </text>
         <text x={16} y={36} fontSize="9" fill="#415b4a" fontFamily="monospace">
-          {geometry.areaSqm} m² ({geometry.areaSqft.toFixed(0)} ft²) · Grid {geometry.numPillarLinesWidth}×{geometry.numPillarLinesLength} = {geometry.totalColumns} Piers ·
+          {geometry.areaSqm} m² ({geometry.areaSqft.toFixed(0)} ft²) · Grid {geometry.numPillarLinesWidth}×{geometry.numPillarLinesLength} = {geometry.totalColumns} {pierShape === "circular" ? `Ø${pierSizeM.toFixed(2)}m Cyl. Piers` : `${pierSizeM.toFixed(2)}²m Sq. Piers`} ·
           Door centered in Span {plan.doorSpanIndex + 1} · Scale {scale.label}
         </text>
 
@@ -713,7 +734,11 @@ export function GreenhouseBlueprint({
           return (
             <g key={col.gridRef}>
               <rect x={cx - pitPx / 2} y={cy - pitPx / 2} width={pitPx} height={pitPx} fill="none" stroke="#64748b" strokeWidth={0.65} strokeDasharray="2 1.5" />
-              <rect x={cx - pierPx / 2} y={cy - pierPx / 2} width={pierPx} height={pierPx} fill="#153d2b" stroke="#ffffff" strokeWidth={0.7} />
+              {pierShape === "circular" ? (
+                <circle cx={cx} cy={cy} r={pierPx / 2} fill="#153d2b" stroke="#ffffff" strokeWidth={0.7} />
+              ) : (
+                <rect x={cx - pierPx / 2} y={cy - pierPx / 2} width={pierPx} height={pierPx} fill="#153d2b" stroke="#ffffff" strokeWidth={0.7} />
+              )}
             </g>
           );
         })}
@@ -761,7 +786,7 @@ export function GreenhouseBlueprint({
         {/* DETAIL D1: M15 FOUNDATION PIER */}
         <g transform="translate(0,0)">
           <text x="12" y="18" fontSize="9.5" fontWeight="800" fill="#153d2b">
-            DETAIL D1 · M15 FOOTING PIER
+            {pierShape === "circular" ? "DETAIL D1 · M15 CYLINDRICAL PIER" : "DETAIL D1 · M15 FOOTING PIER"}
           </text>
           <text x="12" y="29" fontSize="7.5" fill="#415b4a" fontFamily="monospace">
             SCALE 1:20 · IS 456 (1:2:4 PCC)
@@ -777,18 +802,29 @@ export function GreenhouseBlueprint({
           <rect x="74" y="158" width="92" height="12" fill="#cbd5e1" stroke="#334155" strokeWidth="0.8" />
           {/* M15 Pier */}
           <rect x="88" y="64" width="64" height="94" fill="#d6dfd9" stroke="#1b2821" strokeWidth="1.3" />
+          {pierShape === "circular" && (
+            <line x1="120" y1="34" x2="120" y2="174" stroke="#64748b" strokeWidth="0.6" strokeDasharray="4 2" />
+          )}
           {/* Steel Column + Cross Anchor Bar */}
           <rect x="112" y="38" width="16" height="114" fill="#64748b" stroke="#153d2b" strokeWidth="1.1" />
           <line x1="94" y1="142" x2="146" y2="142" stroke="#153d2b" strokeWidth="2.8" />
           {/* Callouts */}
           <text x="134" y="48" fontSize="6.5" fontWeight="700" fill="#153d2b" fontFamily="monospace">C1 Column</text>
           <text x="156" y="70" fontSize="6.5" fill="#153d2b" fontFamily="monospace">+100mm Collar</text>
-          <text x="170" y="114" fontSize="6.5" fill="#153d2b" fontFamily="monospace">M15 Pier</text>
-          <text x="170" y="123" fontSize="6.5" fill="#415b4a" fontFamily="monospace">{pierSizeM.toFixed(2)}×{pierSizeM.toFixed(2)}m</text>
+          <text x="170" y="114" fontSize="6.5" fill="#153d2b" fontFamily="monospace">
+            {pierShape === "circular" ? "M15 Cyl. Pier" : "M15 Pier"}
+          </text>
+          <text x="170" y="123" fontSize="6.5" fill="#415b4a" fontFamily="monospace">
+            {pierShape === "circular"
+              ? `Ø${pierSizeM.toFixed(2)}m × ${geometry.foundationDepthM.toFixed(2)}m`
+              : `${pierSizeM.toFixed(2)}×${pierSizeM.toFixed(2)}m`}
+          </text>
           <text x="170" y="143" fontSize="6" fill="#153d2b" fontFamily="monospace">Ø12 Anchor</text>
           <text x="170" y="166" fontSize="6" fill="#415b4a" fontFamily="monospace">75mm PCC Bed</text>
           <text x="120" y="186" textAnchor="middle" fontSize="7" fontWeight="700" fill="#153d2b" fontFamily="monospace">
-            Pit {pitSizeM.toFixed(2)}×{pitSizeM.toFixed(2)}×{geometry.foundationDepthM.toFixed(2)}m deep
+            {pierShape === "circular"
+              ? `Ø${pierSizeM.toFixed(2)}m cyl. · Pit ${pitSizeM.toFixed(2)}×${pitSizeM.toFixed(2)}×${geometry.foundationDepthM.toFixed(2)}m`
+              : `Pit ${pitSizeM.toFixed(2)}×${pitSizeM.toFixed(2)}×${geometry.foundationDepthM.toFixed(2)}m deep`}
           </text>
         </g>
 

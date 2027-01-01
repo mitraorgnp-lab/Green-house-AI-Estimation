@@ -1278,7 +1278,9 @@ export function AgentEstimationStudio({
                     {tr("None (Open Sides)", "नराख्ने (खुल्ला साइड)")} <ChoiceCheck active={jaliId === "NONE"} />
                   </span>
                   <span className="ae-choice-detail">
-                    {isNe ? "० व.मि. · रू. ०" : "0 m² · NPR 0"}
+                    {topVentHeightM > 0
+                      ? tr("Open sidewalls · top vent net still included", "साइडवाल खुल्ला · माथिल्लो भेन्ट जाली समावेश")
+                      : isNe ? "० व.मि. · रू. ०" : "0 m² · NPR 0"}
                   </span>
                 </button>
 

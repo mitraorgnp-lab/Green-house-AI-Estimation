@@ -414,4 +414,53 @@ describe("Agent Estimation Calculator", () => {
     expect(nvgh.jaliAreaSqm).toBeGreaterThan(lowCost.jaliAreaSqm);
     expect(nvgh.totalPolymerAreaSqm).toBeGreaterThan(lowCost.totalPolymerAreaSqm);
   });
+
+  it("treats heavy-duty top-vent flap as a separate polymer cut (100 m² = 158 m², 300 m² = 466 m²)", () => {
+    const p100 = calculateAgentEstimation(
+      {
+        ...baseInput,
+        specTier: "govt-nvgh-2081",
+        lengthM: 20,
+        widthM: 5,
+        gutterHeightM: 3.0,
+        topShape: "Curve",
+        roofSlopeDeg: 45,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(p100.totalPolymerAreaSqm).toBe(158);
+
+    const p300 = calculateAgentEstimation(
+      {
+        ...baseInput,
+        specTier: "govt-nvgh-2081",
+        lengthM: 30,
+        widthM: 10,
+        gutterHeightM: 3.0,
+        topShape: "Curve",
+        roofSlopeDeg: 45,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(p300.totalPolymerAreaSqm).toBe(466);
+  });
+
+  it("prices top ridge ventilation mesh even when sidewalls are set to open (jaliId: NONE)", () => {
+    const openNvgh = calculateAgentEstimation(
+      {
+        ...baseInput,
+        specTier: "govt-nvgh-2081",
+        jaliId: "NONE",
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(openNvgh.hasJali).toBe(false);
+    expect(openNvgh.structuralTakeoff.topVentNetAreaSqm).toBeGreaterThan(0);
+    expect(openNvgh.jaliAreaSqm).toBe(openNvgh.structuralTakeoff.topVentNetAreaSqm);
+    expect(openNvgh.jaliCostNPR).toBeGreaterThan(0);
+
+    const jaliLine = openNvgh.lineItems.find((l) => l.id === "jali")!;
+    expect(jaliLine.amountNPR).toBe(openNvgh.jaliCostNPR);
+    expect(jaliLine.label).toContain("Top Ridge Vent Mesh");
+  });
 });

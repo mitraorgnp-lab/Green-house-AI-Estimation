@@ -275,7 +275,7 @@ export function buildEngineeringEstimatePackage(params: {
       lengthM: perimeterM,
       breadthM: null,
       heightDepthM: t.effectiveSidewallNetHeightM,
-      quantity: result.jaliAreaSqm,
+      quantity: t.jaliSidewallGableAreaSqm,
       unit: "m²",
       formula: `(P × H_net + Gables) × ${(1 + t.jaliOverlapPct / 100).toFixed(2)}`,
       remarks: `Sidewalls ${t.jaliSidewallNetM2} m² + Gables ${t.jaliGableNetM2} m² + ${t.jaliOverlapPct}% overlap`,
@@ -451,17 +451,33 @@ export function buildEngineeringEstimatePackage(params: {
     basis: "Calculated",
   });
 
-  if (result.hasJali && result.jaliCostNPR > 0) {
+  if (result.hasJali && t.jaliSidewallGableAreaSqm > 0) {
     estimateRows.push({
       sn: estSn++,
       part: "C",
       itemCode: "CV-02",
       description: `Supply & fixing of ${result.jaliName} (${result.jaliCategory}) on perimeter ventilation sidewalls`,
       mbRef: "MB CV-02",
-      quantity: result.jaliAreaSqm,
+      quantity: t.jaliSidewallGableAreaSqm,
       unit: "m²",
       rateNPR: result.jaliRatePerSqmNPR,
-      amountNPR: result.jaliCostNPR,
+      amountNPR: r2(t.jaliSidewallGableAreaSqm * result.jaliRatePerSqmNPR),
+      basis: "Calculated",
+    });
+  }
+
+  if (t.topVentNetAreaSqm > 0) {
+    const topVentNetAmountNPR = r2(t.topVentNetAreaSqm * result.jaliRatePerSqmNPR);
+    estimateRows.push({
+      sn: estSn++,
+      part: "C",
+      itemCode: "CV-03",
+      description: `Supply & fixing of top ridge ventilation insect-net strip (${t.topVentNetMeshName || result.jaliName})`,
+      mbRef: "MB CV-03",
+      quantity: t.topVentNetAreaSqm,
+      unit: "m²",
+      rateNPR: result.jaliRatePerSqmNPR,
+      amountNPR: topVentNetAmountNPR,
       basis: "Calculated",
     });
   }
@@ -658,6 +674,8 @@ export function buildEngineeringEstimatePackage(params: {
             desc = `${translateCatalogItemName(result.polymerName, lang)} (${translatePolymerCategory(result.polymerCategory, lang)} · ${translateSpecLabel(result.polymerSpecLabel, lang)}) आपूर्ति र जडान (+${toDevanagariDigits(t.effectivePolymerAllowancePct)}% मोड्ने/कस्ने)`;
           } else if (row.itemCode === "CV-02") {
             desc = `${translateCatalogItemName(result.jaliName, lang)} (${translateMeshCategory(result.jaliCategory, lang)}) साइडवाल र ग्याबल जडान`;
+          } else if (row.itemCode === "CV-03") {
+            desc = `माथिल्लो डाँडा भेन्टिलेसन जाली पट्टी (${translateCatalogItemName(t.topVentNetMeshName || result.jaliName, lang)}) आपूर्ति र जडान`;
           } else if (row.itemCode === "IR-02") {
             desc = `${toDevanagariDigits(result.numDams)} ड्याङको पूर्ण थोपा सिँचाइ सेट (प्रति ड्याङ ${toDevanagariDigits(dripLinesPerDam)} लाइन, ${toDevanagariDigits(result.dripLateralMeters)} मि. पाइप, सब-मेन, मेनलाइन र फिल्टर)`;
           } else if (row.itemCode === "IR-03") {

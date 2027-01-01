@@ -288,6 +288,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
     foundationDepthM: t.pitDepthM,
     pitSizeM: t.pitLengthM,
     pierSizeM: t.pierLengthM,
+    pierShape: t.pierShape,
+    topVentHeightM: t.topVentHeightM,
     pipeMaterialType,
     apronHeightM: 0.7,
     sidewallVentHeightM: props.sidewallNetHeightM,
@@ -848,7 +850,11 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
               </td>
               <td className="px-2.5 py-1.5 font-bold">Foundation Spec</td>
               <td className="px-2.5 py-1.5">
-                {result.m15FootingsCount} nos. M15 (1:2:4) PCC piers ({result.m15ConcreteVolumeM3} m³)
+                {result.m15FootingsCount} nos. M15 (1:2:4) PCC piers (
+                {t.pierShape === "circular"
+                  ? `Ø${t.pierLengthM.toFixed(2)}m × ${t.pierDepthM.toFixed(2)}m cyl.`
+                  : `${t.pierLengthM.toFixed(2)}×${t.pierBreadthM.toFixed(2)}×${t.pierDepthM.toFixed(2)}m sq.`}
+                , {result.m15ConcreteVolumeM3} m³)
               </td>
             </tr>
             <tr>
@@ -860,7 +866,11 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
               </td>
               <td className="px-2.5 py-1.5 font-bold">Sidewall Jali</td>
               <td className="px-2.5 py-1.5">
-                {result.hasJali ? `${result.jaliName} (${result.jaliAreaSqm} m²)` : "None / Open Sidewalls"}
+                {result.hasJali
+                  ? `${result.jaliName} (${result.jaliAreaSqm} m²)`
+                  : t.topVentNetAreaSqm > 0
+                    ? `Open Sidewalls; Top Vent Net (${t.topVentNetAreaSqm} m²)`
+                    : "None / Open Sidewalls"}
               </td>
             </tr>
             <tr>
@@ -945,6 +955,8 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           meshName={result.jaliName}
           pitSizeM={t.pitLengthM}
           pierSizeM={t.pierLengthM}
+          pierShape={t.pierShape}
+          topVentHeightM={t.topVentHeightM}
           sheetLabel="Page 4 of 5"
           onPrintBlueprints={onPrintDocument}
           onDownloadBundle={handleDownloadBundle}

@@ -190,7 +190,9 @@ export interface AgentEstimationResult {
     topVentHeightM: number;
     topVentSteelNetM: number;
     topVentNetAreaSqm: number;
+    topVentNetMeshName: string;
     topVentPolymerExtraSqm: number;
+    jaliSidewallGableAreaSqm: number;
     pitLengthM: number;
     pitBreadthM: number;
     pitDepthM: number;
@@ -669,14 +671,17 @@ export function calculateAgentEstimation(
     catalog.settings.polymerExtraAllowancePct ??
     12.0;
 
+  const mainRoofNetExactSqm = roofSurfaceWidthExactM * lengthM;
   const topVentPolymerExtraExactSqm =
     topVentHeightM > 0 ? numSpansWidth * lengthM * (topVentHeightM + 0.3) : 0;
   const topVentPolymerExtraSqm = round2(topVentPolymerExtraExactSqm);
-  const netPolymerExactSqm = roofSurfaceWidthExactM * lengthM + topVentPolymerExtraExactSqm;
+  const netPolymerExactSqm = mainRoofNetExactSqm + topVentPolymerExtraExactSqm;
   const netPolymerAreaSqm = round2(netPolymerExactSqm);
-  // Extra physical margin for side C-profile bending/tucking (+0.8m across width) & gable tightening (+1.0m length) + configured %
+  // Extra physical margin for side C-profile bending/tucking (+0.8m across width) & gable tightening (+1.0m length) + configured %.
+  // Treat the top-ridge ventilation flap as a separate cut so it never erodes the main roof fitting allowance.
   const physicalTighteningExactSqm =
-    (roofSurfaceWidthExactM + 0.8 * numSpansWidth) * (lengthM + 1.0) - netPolymerExactSqm;
+    (roofSurfaceWidthExactM + 0.8 * numSpansWidth) * (lengthM + 1.0) -
+    mainRoofNetExactSqm;
   const percentAllowanceExactSqm = netPolymerExactSqm * (extraAllowancePct / 100);
   const extraExactSqm = Math.max(physicalTighteningExactSqm, percentAllowanceExactSqm);
   const extraBendingTighteningSqm = round2(extraExactSqm);
@@ -700,17 +705,26 @@ export function calculateAgentEstimation(
   const polymerCostNPR = round2(totalPolymerAreaSqm * polymerRatePerSqmNPR);
 
   // =========================================================================
-  // 4. JALI / MESH (Optional — "NONE" allowed)
+  // 4. JALI / MESH (Sidewall optional; top ridge vent mesh priced when active)
   // =========================================================================
   const hasJali = Boolean(input.jaliId && input.jaliId !== "NONE");
   const mesh = hasJali
     ? catalog.meshes.find((m) => m.id === input.jaliId) ?? null
     : null;
+  const ventMesh =
+    mesh ??
+    catalog.meshes.find((m) => m.isActive && m.name.includes("40")) ??
+    catalog.meshes.find((m) => m.isActive) ??
+    catalog.meshes[0] ??
+    null;
 
   const jaliOverlapPct = 8;
   const topVentNetExactSqm = topVentHeightM > 0 ? numSpansWidth * lengthM * topVentHeightM : 0;
   const topVentNetAreaSqm =
     topVentHeightM > 0 ? Math.ceil(topVentNetExactSqm * (1 + jaliOverlapPct / 100)) : 0;
+  const topVentNetMeshName =
+    topVentHeightM > 0 ? ventMesh?.name ?? "40-Mesh UV Insect Net" : "";
+  let jaliSidewallGableAreaSqm = 0;
   let jaliAreaSqm = 0;
   let jaliRatePerSqmNPR = 0;
   let jaliCostNPR = 0;
@@ -724,14 +738,18 @@ export function calculateAgentEstimation(
     );
     jaliSidewallNetM2 = round2(perimeterM * effectiveSidewallNetHeightM);
     jaliGableNetM2 = round2(2 * numSpansWidth * gableAreaPerSpanExactM2);
-    jaliAreaSqm = Math.ceil(
+    jaliSidewallGableAreaSqm = Math.ceil(
       (perimeterM * effectiveSidewallNetHeightM +
-        2 * numSpansWidth * gableAreaPerSpanExactM2 +
-        topVentNetExactSqm) *
+        2 * numSpansWidth * gableAreaPerSpanExactM2) *
         (1 + jaliOverlapPct / 100)
     );
+    jaliAreaSqm = jaliSidewallGableAreaSqm + topVentNetAreaSqm;
     jaliRatePerSqmNPR = mesh.ratePerSqmNPR;
     jaliCostNPR = round2(jaliAreaSqm * jaliRatePerSqmNPR);
+  } else if (topVentNetAreaSqm > 0) {
+    jaliAreaSqm = topVentNetAreaSqm;
+    jaliRatePerSqmNPR = ventMesh?.ratePerSqmNPR ?? 65;
+    jaliCostNPR = round2(topVentNetAreaSqm * jaliRatePerSqmNPR);
   }
 
   // =========================================================================
@@ -887,28 +905,38 @@ export function calculateAgentEstimation(
         ? isNe
           ? `जाली / नेट — ${meshNameLabel}`
           : `Jali / Net — ${mesh.name}`
-        : isNe
-          ? "जाली / किरा छेक्ने नेट (नराखिएको)"
-          : "Jali / Insect Net (None selected)",
+        : topVentNetAreaSqm > 0
+          ? isNe
+            ? `माथिल्लो भेन्ट जाली — ${translateCatalogItemName(topVentNetMeshName, lang)}`
+            : `Top Ridge Vent Mesh — ${topVentNetMeshName}`
+          : isNe
+            ? "जाली / किरा छेक्ने नेट (नराखिएको)"
+            : "Jali / Insect Net (None selected)",
       detail: mesh
         ? isNe
-          ? `${meshCatLabel} · चारैतिरको साइडवाल र ग्याबल (+८% ओभरल्याप)`
-          : `${mesh.meshCategory} · Perimeter sidewalls + gable ends (+8% overlap)`
-        : isNe
-          ? "ऐच्छिक — साइड खुल्ला राखिएको"
-          : "Optional — open sides selected",
-      qtyLabel: mesh
-        ? isNe
-          ? `${toDevanagariDigits(jaliAreaSqm)} व.मि.`
-          : `${jaliAreaSqm} sq.m`
-        : isNe
-          ? "० व.मि."
-          : "0 sq.m",
-      unitRateLabel: mesh
-        ? isNe
-          ? `${formatNPRLocalized(jaliRatePerSqmNPR, lang, { decimals: 0 })}/व.मि.`
-          : `${formatNPR(jaliRatePerSqmNPR, { decimals: 0 })}/sq.m`
-        : "—",
+          ? `${meshCatLabel} · चारैतिरको साइडवाल र ग्याबल${topVentNetAreaSqm > 0 ? " + माथिल्लो भेन्ट" : ""} (+${toDevanagariDigits(jaliOverlapPct)}% ओभरल्याप)`
+          : `${mesh.meshCategory} · Perimeter sidewalls + gable ends${topVentNetAreaSqm > 0 ? " + top ridge vent" : ""} (+${jaliOverlapPct}% overlap)`
+        : topVentNetAreaSqm > 0
+          ? isNe
+            ? `साइडवाल खुल्ला; माथिल्लो डाँडा भेन्ट जाली (+${toDevanagariDigits(jaliOverlapPct)}% ओभरल्याप)`
+            : `Open sidewalls; top ridge ventilation insect net (+${jaliOverlapPct}% overlap)`
+          : isNe
+            ? "ऐच्छिक — साइड खुल्ला राखिएको"
+            : "Optional — open sides selected",
+      qtyLabel:
+        mesh || topVentNetAreaSqm > 0
+          ? isNe
+            ? `${toDevanagariDigits(jaliAreaSqm)} व.मि.`
+            : `${jaliAreaSqm} sq.m`
+          : isNe
+            ? "० व.मि."
+            : "0 sq.m",
+      unitRateLabel:
+        mesh || topVentNetAreaSqm > 0
+          ? isNe
+            ? `${formatNPRLocalized(jaliRatePerSqmNPR, lang, { decimals: 0 })}/व.मि.`
+            : `${formatNPR(jaliRatePerSqmNPR, { decimals: 0 })}/sq.m`
+          : "—",
       amountNPR: jaliCostNPR,
     },
   ];
@@ -1086,7 +1114,9 @@ export function calculateAgentEstimation(
       topVentHeightM,
       topVentSteelNetM,
       topVentNetAreaSqm,
+      topVentNetMeshName,
       topVentPolymerExtraSqm,
+      jaliSidewallGableAreaSqm,
       pitLengthM,
       pitBreadthM,
       pitDepthM,
