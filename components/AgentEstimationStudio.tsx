@@ -518,7 +518,7 @@ export function AgentEstimationStudio({
             <FileText size={16} /> {tr("Paper Bill", "कागजी बिल")}
           </button>
           <button type="button" onClick={() => setViewMode("eng-estimate")} aria-pressed={viewMode === "eng-estimate"}>
-            <ClipboardList size={16} /> {tr("Eng. Package (5p)", "इन्जिनियरिङ प्याकेज (५ पाना)")}
+            <ClipboardList size={16} /> {tr("Eng. Package", "इन्जिनियरिङ प्याकेज")}
           </button>
         </div>
         <div className="ae-tools">

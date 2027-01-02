@@ -130,6 +130,15 @@ export interface SelectedSensorQty {
   qty: number;
 }
 
+export interface IrrigationCostComponent {
+  code: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  rateNPR: number;
+  amountNPR: number;
+}
+
 export interface AgentEstimationInput {
   location: string;
   lengthM: number;
@@ -255,6 +264,7 @@ export interface AgentEstimationResult {
   // Irrigation, Motor & Auto Mixture
   dripLateralMeters: number;
   irrigationCostNPR: number;
+  irrigationComponents: IrrigationCostComponent[];
   motorCostNPR: number;
   autoMixtureCostNPR: number;
 
@@ -907,6 +917,7 @@ export function calculateAgentEstimation(
   const dripLinesPerDam = Math.max(1, Math.round(input.dripLinesPerDam || 2));
   let dripLateralMeters = 0;
   let irrigationCostNPR = 0;
+  const irrigationComponents: IrrigationCostComponent[] = [];
 
   if (input.includeIrrigation) {
     const totalLines = numDams * dripLinesPerDam;
@@ -929,6 +940,16 @@ export function calculateAgentEstimation(
     const fittingsCost = totalLines * (gromRate + endRate);
     irrigationCostNPR = round2(
       dripLateralMeters * latRate + submainCost + mainlineCost + filterRate + fittingsCost
+    );
+    // Preserve the resources used by this calculation for the engineer's rate analysis.
+    // These rows document the existing total and do not change the pricing formula.
+    irrigationComponents.push(
+      { code: "LATERAL", description: "Drip laterals (including 5% allowance)", quantity: dripLateralMeters, unit: "m", rateNPR: latRate, amountNPR: round2(dripLateralMeters * latRate) },
+      { code: "SUBMAIN", description: "Sub-main pipe (including 5% allowance)", quantity: Math.ceil(widthM * 1.05), unit: "m", rateNPR: subRate, amountNPR: round2(submainCost) },
+      { code: "MAINLINE", description: "Mainline pipe", quantity: 10, unit: "m", rateNPR: mainRate, amountNPR: round2(mainlineCost) },
+      { code: "FILTER", description: "Filtration allowance", quantity: 1, unit: "set", rateNPR: filterRate, amountNPR: round2(filterRate) },
+      { code: "GROMMET", description: "Grommets / lateral connectors", quantity: totalLines, unit: "pcs", rateNPR: gromRate, amountNPR: round2(totalLines * gromRate) },
+      { code: "ENDCAP", description: "Lateral end caps", quantity: totalLines, unit: "pcs", rateNPR: endRate, amountNPR: round2(totalLines * endRate) },
     );
   }
 
@@ -1239,6 +1260,7 @@ export function calculateAgentEstimation(
     jaliCostNPR,
     dripLateralMeters,
     irrigationCostNPR,
+    irrigationComponents,
     motorCostNPR,
     autoMixtureCostNPR,
     sensorLines,

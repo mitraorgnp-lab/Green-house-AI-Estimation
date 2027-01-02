@@ -36,6 +36,7 @@ import {
 import { GreenhouseBlueprint } from "./GreenhouseBlueprint";
 import { useLanguage } from "./LanguageProvider";
 import { StructuralCalcSheet } from "./StructuralCalcSheet";
+import { EngineeringDocumentExports } from "./EngineeringDocumentExports";
 
 interface EngineeringEstimate3PageProps {
   projectId?: string;
@@ -394,13 +395,19 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
 
   return (
     <div className="engineering-doc mx-auto max-w-[1024px] space-y-5 print-container">
+      <EngineeringDocumentExports context={{
+        pkg: { ...pkg, revision: blueprintMeta.revision }, result, lang,
+        remarks: billRemarks,
+        preparedBy: blueprintMeta.preparedBy,
+        checkedBy: blueprintMeta.checkedBy,
+      }} />
       {/* Screen-only Action Bar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--line) bg-white p-4 sm:p-5">
         <div>
           <p className="text-sm font-bold text-(--ink)">
             {tr(
-              "5-Page Engineering Package: MB, BOQ, Visual, CAD Blueprints & Structural Check",
-              "५-पाना इन्जिनियरिङ प्याकेज: नाप पुस्तिका (MB), BOQ, दृश्य, नक्सा र संरचनात्मक जाँच"
+              "Combined Engineering Reference: MB, BOQ, Visual, CAD Blueprints & Structural Check",
+              "संयुक्त इन्जिनियरिङ सन्दर्भ: नाप पुस्तिका (MB), BOQ, दृश्य, नक्सा र संरचनात्मक जाँच"
             )}
           </p>
           <p className="mt-1 text-xs text-(--muted)">
@@ -417,7 +424,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           </button>
           <button type="button" onClick={handleDownloadBundle} className="ae-button">
             <FolderArchive className="h-3.5 w-3.5" />
-            {tr("Download Bundle (.ZIP)", "बन्डल डाउनलोड (.ZIP)")}
+            {tr("CAD & Calculation Bundle (.ZIP)", "CAD र गणना बन्डल (.ZIP)")}
           </button>
           {onCapture3DSnapshot && (
             <button
@@ -445,7 +452,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           </button>
           <button type="button" onClick={onPrintDocument} className="ae-button ae-primary">
             <Printer className="h-3.5 w-3.5" />
-            {tr("Print 5-Page A4 Package", "५-पाना A4 प्रिन्ट / PDF")}
+            {tr("Print Combined Reference", "संयुक्त सन्दर्भ प्रिन्ट")}
           </button>
         </div>
       </div>
