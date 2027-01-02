@@ -49,13 +49,13 @@ export function buildFilm(m: Layout) {
   }
   const clearance = Math.max(m.radii.rib, m.radii.rail) + 0.022;
   const profile = roofProfile(m).map(([x, y]) => [x, y + clearance]);
-  // Leave the near end exposed as in the original cutaway.
-  const opening = Math.min(m.length * 0.3, m.step * 0.72);
-  const skin = layer.own(extrudeStrip(profile, m.length - opening));
+  // Cover the complete footprint, including the first and last frame.
+  // Camera presets must never silently remove part of the quoted cladding.
+  const skin = layer.own(extrudeStrip(profile, m.length));
   // Separate facets keep the inverse-V crease crisp under moving highlights.
   const shape = m.roof === "InverseV" ? layer.own(skin.toNonIndexed()) : skin;
   shape.computeVertexNormals();
-  for (const x of m.centers) layer.place(shape, film, [x, 0, -opening/2]);
+  for (const x of m.centers) layer.place(shape, film, [x, 0, 0]);
   return layer.finish();
 }
 
