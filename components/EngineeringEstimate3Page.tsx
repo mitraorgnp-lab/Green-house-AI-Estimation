@@ -340,6 +340,15 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
       name: `${baseName}-mb-boq.csv`,
       content: buildEngineeringBoqCsv(pkg, result, lang),
     });
+    entries.push({
+      name: `${baseName}-stock-cutting.json`,
+      content: JSON.stringify({
+        schema: "aagami.proposed-stock-cuts.v1",
+        document: pkg.docNumber,
+        note: "Procurement cuts only. Splice locations, capacity, overlaps, connectors and costs require engineered details. A centre joint or king post does not validate an overlength assembly.",
+        groups: t.pipeGroups.map(g => ({ code: g.code, pipeName: g.pipeName, cuttingPlan: g.cuttingPlan })),
+      }, null, 2),
+    });
 
     if (calcSync) {
       entries.push({
@@ -992,6 +1001,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             pitSizeM: t.pitLengthM,
             topVentHeightM: t.topVentHeightM,
             totalSteelWeightKg: t.installedSteelWeightKg,
+            stockCuttingPlans: t.pipeGroups.map(g => g.cuttingPlan),
             columnPipe: {
               name: t.columnPipeName,
               odMm: t.columnPipeOdMm,

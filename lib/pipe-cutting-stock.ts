@@ -31,6 +31,20 @@ export interface PipeCuttingPlanResult {
   requiresSplicing: boolean;
   kerfMm: number;
   summaryNote: string;
+  minimumJointCount: number;
+  memberSchedules: PipeMemberCutSchedule[];
+}
+
+/** Procurement cuts only. A stock boundary does not establish a safe splice location. */
+export interface PipeMemberCutSchedule {
+  label: string;
+  lengthM: number;
+  count: number;
+  stockLengthM: number;
+  proposedSegmentsM: number[];
+  minimumJointsPerMember: number;
+  totalMinimumJoints: number;
+  jointDesignStatus: "NOT_REQUIRED_BY_STOCK_LENGTH" | "ENGINEER_REVIEW_REQUIRED";
 }
 
 function round2(n: number): number {
@@ -54,6 +68,8 @@ export function optimizePipeCuttingStock(params: {
   let splicedMemberCount = 0;
   let continuousNetM = 0;
   let totalNetM = 0;
+  let minimumJointCount = 0;
+  const memberSchedules: PipeMemberCutSchedule[] = [];
 
   for (const m of params.members) {
     const lengthM = Number(m.lengthM) || 0;
@@ -61,6 +77,17 @@ export function optimizePipeCuttingStock(params: {
     if (lengthM <= 1e-6 || count <= 0) continue;
 
     totalNetM += lengthM * count;
+    const segments = Math.max(1, Math.ceil((lengthM - 1e-9) / stockLengthM));
+    const proposedSegmentsM = Array.from({ length: segments }, (_, i) =>
+      i === segments - 1 ? lengthM - stockLengthM * i : stockLengthM
+    );
+    const joints = segments - 1;
+    minimumJointCount += joints * count;
+    memberSchedules.push({
+      label: m.label, lengthM, count, stockLengthM, proposedSegmentsM,
+      minimumJointsPerMember: joints, totalMinimumJoints: joints * count,
+      jointDesignStatus: joints ? "ENGINEER_REVIEW_REQUIRED" : "NOT_REQUIRED_BY_STOCK_LENGTH",
+    });
 
     if (m.allowSplice) {
       continuousNetM += lengthM * count;
@@ -133,7 +160,7 @@ export function optimizePipeCuttingStock(params: {
   const requiresSplicing = splicedMemberCount > 0;
 
   const summaryNote = requiresSplicing
-    ? `cutting-stock: ${totalStockPcs} pcs × ${stockLengthM}m (${utilizationPct.toFixed(1)}% util; ${splicedMemberCount} member${splicedMemberCount > 1 ? "s" : ""} >${stockLengthM}m require splice/sleeve)`
+    ? `cutting-stock: ${totalStockPcs} pcs × ${stockLengthM}m (${utilizationPct.toFixed(1)}% util; ${splicedMemberCount} member${splicedMemberCount > 1 ? "s" : ""} >${stockLengthM}m; at least ${minimumJointCount} stock joints require engineered splice/sleeve details)`
     : `cutting-stock unspliced stock: ${totalStockPcs} pcs × ${stockLengthM}m (${utilizationPct.toFixed(1)}% util, ${totalOffcutM.toFixed(2)}m offcut)`;
 
   return {
@@ -148,5 +175,7 @@ export function optimizePipeCuttingStock(params: {
     requiresSplicing,
     kerfMm,
     summaryNote,
+    minimumJointCount,
+    memberSchedules,
   };
 }

@@ -39,6 +39,9 @@ describe("Separate engineering documents", () => {
     expect(html).not.toContain("Unit Rate");
     expect(html).not.toContain("Subtotal before VAT");
     expect(html).not.toContain("Internal Rate Analysis");
+    expect(doc.appendices[0].title).toBe("Stock Pipe & Proposed Cutting Schedule");
+    expect(doc.appendices[0].rows.some(r => Number(r[5]) > 0)).toBe(true);
+    expect(doc.appendices[0].note).toContain("Stock length does not determine the safe span");
   });
 
   it.each([

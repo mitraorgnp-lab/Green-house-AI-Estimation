@@ -18,6 +18,7 @@ export interface EngineeringDocument {
   filename: string;
   internal: boolean;
   sections: DocumentSection[];
+  appendices: DocumentSection[];
   notes: string[];
 }
 export interface EngineeringDocumentContext {
@@ -71,7 +72,28 @@ export function buildEngineeringDocument(kind: EngineeringDocumentKind, ctx: Eng
   const ne = lang === "ne";
   const labels = partLabels(lang);
   const sections: DocumentSection[] = [];
+  const appendices: DocumentSection[] = [];
   const notes: string[] = [];
+  const stockGroups = result.structuralTakeoff.pipeGroups;
+  const jointCount = stockGroups.reduce((n, g) => n + g.cuttingPlan.minimumJointCount, 0);
+  if (kind !== "abstract-of-cost") {
+    appendices.push({
+      title: ne ? "स्टक पाइप र प्रस्तावित काट्ने विवरण" : "Stock Pipe & Proposed Cutting Schedule",
+      columns: ne
+        ? ["सदस्य / पाइप समूह", "संख्या", "प्रति सदस्य लम्बाइ (मि.)", "स्टक (मि.)", "प्रस्तावित टुक्रा / सदस्य (मि.)", "प्रति सदस्य न्यूनतम जोड", "जम्मा न्यूनतम जोड"]
+        : ["Member / Pipe Group", "Count", "Length per Member (m)", "Stock (m)", "Proposed Cuts per Member (m)", "Min. Joints per Member", "Total Min. Joints"],
+      rows: stockGroups.flatMap(g => g.cuttingPlan.memberSchedules.map(m => [
+        `${g.code} · ${m.label}\n${g.pipeName}`, m.count, m.lengthM, m.stockLengthM,
+        m.proposedSegmentsM.map(v => Number(v.toFixed(4))).join(" + "), m.minimumJointsPerMember, m.totalMinimumJoints,
+      ])),
+      note: ne
+        ? "प्रस्तावित स्टक टुक्रा मात्र। वास्तविक जोडको स्थान, ओभरल्याप, स्लिभ, क्ल्याम्प, वेल्ड र क्षमता इन्जिनियरले निर्धारण गर्नुपर्छ। स्टक लम्बाइले सुरक्षित स्पान निर्धारण गर्दैन। जोडको परिमाण र लागत यस तालिकाले स्वीकृत गर्दैन।"
+        : "Proposed procurement cuts only. Actual splice locations, overlaps, sleeves, clamps, welds and capacity require engineered details. Stock length does not determine the safe span. Connection quantities and costs are not resolved by this schedule.",
+    });
+  }
+  if (jointCount > 0) notes.push(ne
+    ? `कम्तीमा ${jointCount} स्टक जोडको प्राविधिक विवरण बाँकी छ। काट्ने विवरण अन्य कागजातमा हेर्नुहोस्।`
+    : `Engineered details remain pending for at least ${jointCount} stock joints. Refer to the cutting schedule in the accompanying documents.`);
   if (kind === "measurement-book") {
     sections.push({
       title: ne ? "परिमाण गणना विवरण" : "Quantity Takeoff Schedule",
@@ -147,7 +169,7 @@ export function buildEngineeringDocument(kind: EngineeringDocumentKind, ctx: Eng
   return {
     kind, title: engineeringDocumentTitle(kind, lang), internal: kind === "internal-rate-analysis",
     filename: `${pkg.docNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}-${kind}-${lang}`,
-    sections, notes,
+    sections, appendices, notes,
   };
 }
 
@@ -178,7 +200,7 @@ function metadata(ctx: EngineeringDocumentContext): Cell[][] {
 
 export function engineeringDocumentCsv(doc: EngineeringDocument, ctx: EngineeringDocumentContext): string {
   const rows: Cell[][] = [[ctx.pkg.contractorName], [doc.title], ...metadata(ctx), []];
-  for (const section of doc.sections) {
+  for (const section of [...doc.sections, ...doc.appendices]) {
     rows.push([section.title], section.columns, ...section.rows);
     if (section.note) rows.push([section.note]);
     rows.push([]);
@@ -195,7 +217,7 @@ export function engineeringDocumentHtml(doc: EngineeringDocument, ctx: Engineeri
     ? new Intl.NumberFormat(ne ? "ne-NP" : "en-IN", { maximumFractionDigits: doc.internal ? 6 : 4 }).format(v) : e(v);
   const money = (v: Cell, precision = 2) => typeof v === "number"
     ? new Intl.NumberFormat(ne ? "ne-NP" : "en-IN", { minimumFractionDigits: 2, maximumFractionDigits: precision }).format(v) : e(v);
-  const content = doc.sections.map(s => `<section><h2>${e(s.title)}</h2><div class="table-wrap"><table><thead><tr>${s.columns.map(c => `<th>${e(c)}</th>`).join("")}</tr></thead><tbody>${s.rows.map(row => `<tr>${row.map((cell, i) => `<td${typeof cell === "number" ? ' class="number"' : ""}>${s.columns[i]?.includes("NPR") || s.columns[i]?.includes("रू.") ? money(cell, doc.internal && i < row.length - 1 ? 6 : 2) : fmt(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${s.note ? `<p class="section-note">${e(s.note)}</p>` : ""}</section>`).join("");
+  const content = [...doc.sections, ...doc.appendices].map(s => `<section><h2>${e(s.title)}</h2><div class="table-wrap"><table><thead><tr>${s.columns.map(c => `<th>${e(c)}</th>`).join("")}</tr></thead><tbody>${s.rows.map(row => `<tr>${row.map((cell, i) => `<td${typeof cell === "number" ? ' class="number"' : ""}>${s.columns[i]?.includes("NPR") || s.columns[i]?.includes("रू.") ? money(cell, doc.internal && i < row.length - 1 ? 6 : 2) : fmt(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${s.note ? `<p class="section-note">${e(s.note)}</p>` : ""}</section>`).join("");
   const orientation = doc.kind === "abstract-of-cost" ? "portrait" : "landscape";
   return `<!doctype html><html lang="${ctx.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(doc.title)} · ${e(ctx.pkg.docNumber)}</title><style>${fontCss}
 *{box-sizing:border-box}body{margin:0;color:#172820;background:#eef2eb;font:12px/1.5 "Export Inter","Export Noto",Arial,sans-serif}main{max-width:1120px;background:white;margin:24px auto;padding:32px}header{border-top:4px solid #163f2c;padding-top:14px}h1{font-size:23px;line-height:1.3;margin:10px 0;color:#153d2b}h2{font-size:13px;margin:22px 0 8px}p{margin:6px 0}header p{overflow-wrap:anywhere}.company{font-size:17px;font-weight:700}.status{color:#6a491d;font-weight:650}.internal{background:#fff1dc;border:1px solid #ceae73;padding:10px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin:18px 0}.meta div{overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:11px}thead{display:table-header-group}th,td{border:1px solid #aab8ab;padding:7px;text-align:left;vertical-align:top;white-space:pre-line;overflow-wrap:anywhere}th{background:#edf4ed;font-weight:650}td.number{text-align:right;font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#fafcf8}.section-note{font-size:11px;font-weight:600;margin-top:8px;white-space:pre-line}.notes{border-top:1px solid #b8c8ba;margin-top:20px;padding-top:12px}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:32px}.signatures div{border-top:1px solid #748a77;padding-top:8px}button{background:#164832;color:white;border:0;border-radius:6px;padding:10px 16px;cursor:pointer;font:inherit}.tools{margin-bottom:16px}.table-wrap{overflow:auto}small{font-size:10px}@media(max-width:650px){main{margin:0;padding:16px}.meta{grid-template-columns:1fr}table{min-width:660px}}@page{size:A4 ${orientation};margin:12mm}@media print{body{background:white;font-size:10px}main{max-width:none;margin:0;padding:0}.tools{display:none}h2{break-after:avoid}.table-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{padding:4px}tr,.section-note,.signatures{break-inside:avoid}.meta{grid-template-columns:1fr 1fr}.signatures{margin-top:22px}a{color:inherit}}

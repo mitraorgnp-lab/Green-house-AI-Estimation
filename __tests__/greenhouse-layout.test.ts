@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InstancedMesh, PerspectiveCamera, Scene, Vector3 } from "three";
+import { InstancedMesh, Matrix4, PerspectiveCamera, Scene, Vector3 } from "three";
 import { calculateAgentEstimation, type AgentEstimationInput } from "../lib/agent-calculator";
 import { DEFAULT_AGENT_CATALOG as catalog } from "../lib/default-agent-catalog";
 import { FOV, frame } from "../components/greenhouse/framing";
@@ -21,6 +21,43 @@ function configure(changes: Partial<AgentEstimationInput> = {}) {
 }
 
 describe("greenhouse geometry", () => {
+  it.each([5, 6])("draws straight members within the selected %d m stock and includes priced gable webs", standardLengthM => {
+    const input = configure({ topShape: "InverseV", roofSlopeDeg: 45 });
+    const stockCatalog = { ...catalog, pipes: catalog.pipes.map(p => ({ ...p, standardLengthM })) };
+    const result = calculateAgentEstimation(input, stockCatalog);
+    const m = layout({ ...input, pipes: stockCatalog.pipes, result });
+    const layer = buildStructure(m);
+    let count = 0, webs = 0;
+    const matrix = new Matrix4();
+    layer.group.traverse(obj => {
+      if (!(obj instanceof InstancedMesh) || obj.name !== "GI Pipe" || obj.geometry.type !== "CylinderGeometry") return;
+      for (let i = 0; i < obj.count; i++) {
+        obj.getMatrixAt(i, matrix);
+        const scale = new Vector3().setFromMatrixScale(matrix);
+        const point = new Vector3().setFromMatrixPosition(matrix);
+        expect(scale.y).toBeLessThanOrEqual(standardLengthM + 1e-5);
+        count++;
+        if (Math.abs(Math.abs(point.x) - 1) < 1e-5 && Math.abs(point.y - 4) < 1e-5 && Math.abs(scale.y - Math.sqrt(8)) < 1e-5) webs++;
+      }
+    });
+    expect(count).toBeGreaterThan(0);
+    expect(webs).toBe((m.bays + 1) * m.spans * 2);
+    layer.dispose();
+  });
+
+  it("uses quoted heavy-duty sections and marks overlength assemblies", () => {
+    const input = configure({ specTier: "govt-nvgh-2081", pipeMaterialType: "GI Pipe" });
+    const m = layout({ ...input, pipes: [...input.pipes].reverse() });
+    expect(m.radii.column * 2000).toBe(input.result.structuralTakeoff.columnPipeOdMm);
+    expect(m.radii.chord * 2000).toBe(input.result.structuralTakeoff.bottomChordPipeOdMm);
+    expect(m.radii.rib * 2000).toBe(input.result.structuralTakeoff.trussPipeOdMm);
+    expect(m.stockLengths.chord).toBe(6);
+    const frame = buildStructure(m);
+    const rings = frame.group.getObjectByName("Indicative stock boundaries — connection design required") as InstancedMesh;
+    expect(rings.count).toBeGreaterThan(0);
+    frame.dispose();
+  });
+
   it.each([[4,3],[24,8],[34,16],[150,60],[4,60],[150,3]])(
     "frames the %d × %d m building and uses the full estimated layout", (lengthM,widthM) => {
       const input = configure({lengthM,widthM});

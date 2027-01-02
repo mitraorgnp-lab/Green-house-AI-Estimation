@@ -299,6 +299,22 @@ export function buildEngineeringBoqCsv(
   rows.push([isNe ? "अक्षरेपी" : "Amount in Words", result.amountInWords]);
   rows.push([isNe ? "प्रति व.मि. लागत (रू.)" : "Cost per sq.m (NPR)", result.costPerSqmNPR]);
 
+  rows.push([]);
+  rows.push([isNe ? "स्टक पाइप र प्रस्तावित काट्ने विवरण" : "STOCK PIPE & PROPOSED CUTTING SCHEDULE"]);
+  rows.push(isNe
+    ? ["समूह", "सदस्य", "संख्या", "लम्बाइ / सदस्य (मि.)", "स्टक (मि.)", "प्रस्तावित टुक्रा (मि.)", "न्यूनतम जोड / सदस्य", "जम्मा न्यूनतम जोड"]
+    : ["Group", "Member", "Count", "Length per Member (m)", "Stock (m)", "Proposed Cuts (m)", "Min. Joints per Member", "Total Min. Joints"]);
+  for (const group of result.structuralTakeoff?.pipeGroups ?? []) {
+    for (const member of group.cuttingPlan?.memberSchedules ?? []) {
+      rows.push([group.code, member.label, member.count, member.lengthM, member.stockLengthM,
+        member.proposedSegmentsM.map(n => Number(n.toFixed(4))).join(" + "),
+        member.minimumJointsPerMember, member.totalMinimumJoints]);
+    }
+  }
+  rows.push([isNe
+    ? "प्रस्तावित स्टक टुक्रा मात्र। जोडको स्थान, क्षमता, ओभरल्याप, कनेक्टर र लागत इन्जिनियरले जाँच गर्नुपर्छ।"
+    : "Procurement cuts only. Splice locations, capacity, overlaps, connectors and costs require engineered details."]);
+
   const csvBody = rows
     .map((r) => r.map(escapeCsvCell).join(","))
     .join("\r\n");

@@ -1,4 +1,5 @@
 import { lookupNbc105SeismicZoneZ } from "./nbc105-2025-local-units";
+import type { PipeCuttingPlanResult } from "./pipe-cutting-stock";
 
 /**
  * Preliminary Structural Design Basis & Load Check Engine (SI Units)
@@ -53,6 +54,7 @@ export interface StructuralCheckInput {
   pitSizeM?: number;
   topVentHeightM?: number;
   totalSteelWeightKg?: number;
+  stockCuttingPlans?: PipeCuttingPlanResult[];
 
   // Sections
   columnPipe: { name: string; odMm: number; thicknessMm: number };
@@ -175,6 +177,12 @@ export interface StructuralCheckReport {
   passedCount: number;
   reviewCount: number;
   overallStatus: "PRELIMINARY_PASS" | "REVIEW_REQUIRED";
+  fabrication?: {
+    minimumJointCount: number;
+    overlengthMemberCount: number;
+    stockLengthsM: number[];
+    requiresConnectionReview: boolean;
+  };
   disclaimers: string[];
 }
 
@@ -845,6 +853,12 @@ export function runPreliminaryStructuralChecks(
 
   const passedCount = checks.filter((c) => c.status === "PASS").length;
   const reviewCount = checks.length - passedCount;
+  const fabrication = input.stockCuttingPlans ? {
+    minimumJointCount: input.stockCuttingPlans.reduce((n, p) => n + p.minimumJointCount, 0),
+    overlengthMemberCount: input.stockCuttingPlans.reduce((n, p) => n + p.splicedMemberCount, 0),
+    stockLengthsM: [...new Set(input.stockCuttingPlans.map(p => p.stockLengthM))],
+    requiresConnectionReview: input.stockCuttingPlans.some(p => p.requiresSplicing),
+  } : undefined;
 
   return {
     basis: {
@@ -913,10 +927,14 @@ export function runPreliminaryStructuralChecks(
     passedCount,
     reviewCount,
     overallStatus:
-      reviewCount === 0 && !windElevationConflict
+      reviewCount === 0 && !windElevationConflict && !fabrication?.requiresConnectionReview
         ? "PRELIMINARY_PASS"
         : "REVIEW_REQUIRED",
+    fabrication,
     disclaimers: [
+      ...(fabrication?.requiresConnectionReview ? [
+        `Stock-length review: ${fabrication.overlengthMemberCount} members/runs exceed their selected ${fabrication.stockLengthsM.join("/")} m stock, requiring at least ${fabrication.minimumJointCount} stock joints. Cutting positions are indicative only. The eave bolt/weld check does not validate these member splices, gussets, overlaps, clamp capacities or their costs. A centre joint or king post alone is not evidence of adequate support.`,
+      ] : []),
       ...(windElevationConflict
         ? [
             `NBC 104 Wind/Elevation Conflict: Site elevation (${siteElevationM} m a.s.l. > 3,000 m) falls in Nepal's higher mountain wind zone (55 m/s), but basic wind speed is set to ${r2(basicWindSpeedMs)} m/s — verify site wind speed before stamping.`,

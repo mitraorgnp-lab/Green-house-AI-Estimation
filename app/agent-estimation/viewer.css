@@ -93,3 +93,11 @@
   .ae-readout strong { font-size: 11px; }
   .ae-model-spec span { font-size: 10px; padding: 4px 5px; }
 }
+.ae-stock-note {
+  padding: 9px 13px;
+  background: #faf6e9;
+  border-top: 1px solid #e3d9bd;
+  color: #695632;
+  font-size: 11px;
+  line-height: 1.5;
+}

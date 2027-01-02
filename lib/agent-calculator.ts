@@ -15,7 +15,7 @@ import {
   translateSpecLabel,
   type AppLang,
 } from "./nepal-i18n";
-import { optimizePipeCuttingStock, type PipeCutMember } from "./pipe-cutting-stock";
+import { optimizePipeCuttingStock, type PipeCutMember, type PipeCuttingPlanResult } from "./pipe-cutting-stock";
 import type { MasterCatalog, PipeMaterialType, SensorMasterDTO } from "./types";
 
 interface SpecPipeRef {
@@ -206,6 +206,7 @@ export interface AgentPipeGroupBreakdown {
   rateNPR: number;
   amountNPR: number;
   note: string;
+  cuttingPlan: PipeCuttingPlanResult;
 }
 
 export interface AgentEstimationResult {
@@ -678,6 +679,7 @@ export function calculateAgentEstimation(
   const pipeGroups: AgentPipeGroupBreakdown[] = [
     {
       code: "ST-01",
+      cuttingPlan: colCalc.plan,
       label: isNe
         ? `मुख्य पिलर (${colPipeLabel})`
         : `Main Columns (${colPipe?.name ?? `${input.pipeMaterialType} 60mm`})`,
@@ -694,6 +696,7 @@ export function calculateAgentEstimation(
     },
     {
       code: "ST-02",
+      cuttingPlan: archCalc.plan,
       label: isNe
         ? `${input.topShape === "InverseV" ? (hasDistinctChordPipe ? "ग्याबल र्‍याफ्टर र किङ पोस्ट" : "ग्याबल र्‍याफ्टर, टाइ बिम र किङ पोस्ट") : (hasDistinctChordPipe ? "आर्च हुप र टेको" : "आर्च हुप, टाइ बिम र टेको")} (${archPipeLabel})`
         : `${input.topShape === "InverseV" ? (hasDistinctChordPipe ? "Gable Rafters, King Posts & Webs" : "Gable Rafters, Ties, King Posts & Webs") : (hasDistinctChordPipe ? "Arch Hoops & Struts" : "Arch Hoops, Ties & Struts")} (${archPipe?.name ?? `${input.pipeMaterialType} 48mm`})`,
@@ -712,6 +715,7 @@ export function calculateAgentEstimation(
       ? [
           {
             code: "ST-02b" as const,
+            cuttingPlan: chordCalc.plan,
             label: isNe
               ? `तल्लो टाइ बिम / बटम कर्ड (${chordPipeLabel})`
               : `Bottom Tie Chords (${chordPipe?.name ?? `${input.pipeMaterialType} 60mm`})`,
@@ -730,6 +734,7 @@ export function calculateAgentEstimation(
       : []),
     {
       code: "ST-03",
+      cuttingPlan: purlinCalc.plan,
       label: isNe
         ? `पर्लिन र ग्याबल गर्ट (${purlinPipeLabel})`
         : `Purlins & End-Wall Girts (${purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm`})`,
@@ -746,6 +751,7 @@ export function calculateAgentEstimation(
     },
     {
       code: "ST-04",
+      cuttingPlan: braceCalc.plan,
       label: isNe
         ? `हावा थेग्ने छड्के ब्रेसिङ (${bracePipeLabel})`
         : `Diagonal Wind Bracing (${bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm`})`,
@@ -762,6 +768,7 @@ export function calculateAgentEstimation(
     },
     {
       code: "ST-05",
+      cuttingPlan: doorCalc.plan,
       label: isNe
         ? `ढोकाको फ्रेम (${toDevanagariDigits(numDoors)} थान, ${doorPipeLabel})`
         : `Door Frame (${numDoors} unit${numDoors > 1 ? "s" : ""}, ${doorPipe?.name ?? `${input.pipeMaterialType} 40mm`})`,

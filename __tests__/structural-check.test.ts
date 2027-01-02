@@ -13,6 +13,7 @@ import {
   NBC105_2025_LOCAL_UNITS,
 } from "../lib/nbc105-2025-local-units";
 import { NEPAL_DISTRICTS } from "../lib/nepal-format";
+import { optimizePipeCuttingStock } from "../lib/pipe-cutting-stock";
 import {
   computeChsSectionProps,
   getDefaultDistrictSeismicZoneZ,
@@ -24,6 +25,25 @@ import {
 } from "../lib/structural-check";
 
 describe("Preliminary Structural Design Basis & Checks", () => {
+  it("keeps member-splice review separate from the eight existing capacity checks", () => {
+    const input = {
+      lengthM: 24, widthM: 8, gutterHeightM: 3, ridgeHeightM: 4.66,
+      roofShape: "Curve" as const, effectiveBaySpacingM: 3, numSpansWidth: 1,
+      spanWidthM: 8, roofSpanSurfaceLengthM: 8.89, foundationDepthM: 0.6,
+      columnPipe: { name: "Column", odMm: 60.3, thicknessMm: 2.5 },
+      trussPipe: { name: "Arch", odMm: 48.3, thicknessMm: 2 },
+      purlinPipe: { name: "Purlin", odMm: 33.7, thicknessMm: 1.8 },
+      pipeMaterialType: "GI Pipe", district: "Kaski", hasSidewallCladding: false,
+    };
+    const base = runPreliminaryStructuralChecks(input);
+    const reviewed = runPreliminaryStructuralChecks({ ...input, stockCuttingPlans: [
+      optimizePipeCuttingStock({ stockLengthM: 6, members: [{ label: "Bottom Chord", lengthM: 8, count: 7 }] }),
+    ] });
+    expect(reviewed.checks).toEqual(base.checks);
+    expect(reviewed.fabrication).toMatchObject({ minimumJointCount: 7, overlengthMemberCount: 7, requiresConnectionReview: true });
+    expect(reviewed.overallStatus).toBe("REVIEW_REQUIRED");
+    expect(reviewed.disclaimers.join(" ")).toContain("eave bolt/weld check does not validate");
+  });
   it("computes exact Circular Hollow Section (CHS) properties for 60.3 x 2.5mm GI pipe", () => {
     const props = computeChsSectionProps(60.3, 2.5, 210, 'GI Pipe 2"');
     expect(props.innerDiameterMm).toBeCloseTo(55.3, 1);

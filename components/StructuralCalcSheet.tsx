@@ -980,6 +980,15 @@ export function StructuralCalcSheet({
         </div>
       </div>
 
+      {report.fabrication?.requiresConnectionReview && (
+        <div className="rounded-lg border border-[#c59a54] bg-[#fff9ec] px-3 py-2 text-[11px] leading-relaxed print-avoid-break">
+          <strong>{tr("Stock joints — connection review required", "स्टक पाइपको जोड — प्राविधिक जाँच आवश्यक")}</strong>
+          <p>{isNe
+            ? `${toDevanagariDigits(report.fabrication.overlengthMemberCount)} सदस्य / रन छानिएको स्टक लम्बाइभन्दा लामा छन्। कम्तीमा ${toDevanagariDigits(report.fabrication.minimumJointCount)} जोड आवश्यक छन्। बीचको जोड वा किङ पोस्ट मात्र पर्याप्त भएको प्रमाण होइन। काट्ने विवरणले जोडको क्षमता प्रमाणित गर्दैन।`
+            : `${report.fabrication.overlengthMemberCount} members/runs exceed the selected stock lengths. At least ${report.fabrication.minimumJointCount} stock joints require engineered details. A centre joint or king post does not establish adequate support. The eave connection check does not validate these splices.`}</p>
+        </div>
+      )}
+
       {report.basis.windElevationConflict && (
         <div className="flex items-start gap-2 rounded-lg border border-[#d97706] bg-[#fffbeb] px-3 py-2 text-[10.5px] leading-snug text-[#92400e] print-avoid-break">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

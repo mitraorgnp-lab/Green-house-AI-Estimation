@@ -40,18 +40,22 @@ export function layout(input: ModelInput) {
     ? aisles.reduce((a, b) => Math.abs(a - entry) < Math.abs(b - entry) ? a : b)
     : 0;
   const steel = input.pipeMaterialType;
-  const pipes = input.pipes.filter(p => p.isActive && p.materialType === steel);
-  const radius = (role: string, fallback: number) =>
-    (pipes.find(p => p.usageRole === role)?.outerDiameterMm || pipes[0]?.outerDiameterMm || fallback) / 2000;
+  const t = r.structuralTakeoff;
+  const stockLength = (code: string) => t.pipeGroups.find(g => g.code === code)?.cuttingPlan.stockLengthM ?? 6;
   const codes = new Map(input.sensors?.map(s => [s.id, s.code]));
   return {
     width, length, ridge, eave, spans, bays, span, step, centers, entry, door, aisle,
     roof: r.topShape, steel,
     radii: {
-      column: radius("Main Column", 60.3), rib: radius("Arch / Truss", 48.3),
-      rail: radius("Purlin", 33.7), brace: radius("Bracing", 26.9),
-      door: radius("Door Frame", 40),
+      column: t.columnPipeOdMm / 2000, rib: t.trussPipeOdMm / 2000,
+      chord: t.bottomChordPipeOdMm / 2000,
+      rail: t.purlinPipeOdMm / 2000, brace: t.bracingPipeOdMm / 2000,
+      door: t.doorPipeOdMm / 2000,
     },
+    stockLengths: { column: stockLength("ST-01"), rib: stockLength("ST-02"),
+      chord: t.pipeGroups.some(g => g.code === "ST-02b") ? stockLength("ST-02b") : stockLength("ST-02"),
+      rail: stockLength("ST-03"), brace: stockLength("ST-04"), door: stockLength("ST-05") },
+    minimumStockJoints: t.pipeGroups.reduce((n, g) => n + g.cuttingPlan.minimumJointCount, 0),
     beds, bedLength: r.damLengthM, bedWidth: r.damWidthM,
     film: r.polymerCategory, filmName: r.polymerName, spec: r.polymerSpecLabel,
     mesh: r.hasJali ? r.jaliName : "",

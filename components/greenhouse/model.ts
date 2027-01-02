@@ -33,7 +33,7 @@ export function createModel(scene: THREE.Scene) {
     const shell = [...footprint,m.spans,m.eave,m.ridge,m.roof];
     const beds = [...footprint,m.beds,m.bedLength,m.bedWidth];
     set("Footprint", footprint, buildFootprint);
-    set("Structure", [...shell,m.bays,m.steel,m.radii], buildStructure);
+    set("Structure", [...shell,m.bays,m.steel,m.radii,m.stockLengths], buildStructure);
     set("Roof", [...shell,m.bays,m.film,m.filmName,m.spec,m.radii.rib,m.radii.rail], buildFilm);
     set("Net", [...shell,m.mesh,m.meshType,m.meshHeight], buildNet);
     set("Beds", beds, buildBeds);

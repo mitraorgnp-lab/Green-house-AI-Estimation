@@ -130,6 +130,14 @@ export function AgentGreenhouseVisual(props: AgentGreenhouseVisualProps) {
       </div>
 
       {/* Quick Structural Readout Strip */}
+      {result.structuralTakeoff.pipeGroups.some(g => g.cuttingPlan.requiresSplicing) && (
+        <p className="ae-stock-note">
+          {tr(
+            "Stock boundaries are shown on long members. Joint locations are indicative and require engineered connection details. See the Engineering Estimate cutting schedule.",
+            "लामा सदस्यमा स्टकको सीमा देखाइएको छ। जोडको स्थान संकेत मात्र हो; इन्जिनियरको जोड विवरण आवश्यक छ। इन्जिनियरिङ अनुमानमा काट्ने विवरण हेर्नुहोस्।"
+          )}
+        </p>
+      )}
       <div className="ae-readout">
         <div>
           <span>{tr("Pipes", "पाइप")}</span>
