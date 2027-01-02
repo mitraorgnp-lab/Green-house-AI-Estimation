@@ -391,16 +391,16 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
     ? {
         A: "भाग क · सिभिल र M15 मसला जग कार्य",
         B: "भाग ख · स्टिल पाइप संरचना कार्य",
-        C: "भाग ग · छानो पोलिमर र साइडवाल जाली कार्य",
+        C: "भाग ग · पोलिमर, जाली र हार्डवेयर",
         D: "भाग घ · थोपा सिँचाइ, मोटर र स्मार्ट सेन्सर",
-        E: "भाग ङ · लमसम् साना सामग्री र जडान ज्याला",
+        E: "भाग ङ · ढुवानी, फुटकर र जडान",
       }
     : {
         A: "Part A · Civil & M15 Foundation Works",
         B: "Part B · Structural Steel Pipe Works",
-        C: "Part C · Roof Polymer & Sidewall Jali Cladding",
+        C: "Part C · Cladding, Nets & Hardware Kit",
         D: "Part D · Irrigation, Headworks & Climate Sensors",
-        E: "Part E · Minor Consumables (Lumpsum) & Erection",
+        E: "Part E · Transport, Consumables & Installation",
       };
 
   return (

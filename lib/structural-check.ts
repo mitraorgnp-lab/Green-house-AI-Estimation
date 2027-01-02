@@ -529,8 +529,8 @@ export function runPreliminaryStructuralChecks(
   );
   const bracingInput = input.bracingPipe ?? {
     name: "Bracing Pipe",
-    odMm: 26.9,
-    thicknessMm: 1.6,
+    odMm: 33.7,
+    thicknessMm: 2.0,
   };
   const bracingSec = computeChsSectionProps(
     bracingInput.odMm,

@@ -150,4 +150,51 @@ describe("Separate engineering documents", () => {
     }
     expect(JSON.stringify(ctx)).toBe(before);
   });
+
+  it("includes fogger breakdown, steel NPR/kg, M15 benchmark appendix, Share (%) and 3-column sign-off", () => {
+    const ctx = fixture({
+      includeFogger: true,
+      includeHardwareKit: true,
+      transportNPR: 15000,
+    });
+
+    // Abstract of Cost Share (%) column at index 2 sums to ~100% while Amount stays at index 1
+    const abstract = buildEngineeringDocument("abstract-of-cost", ctx);
+    expect(abstract.sections[0].columns).toEqual(["Work Group", "Amount (NPR)", "Share (%)"]);
+    const amountTotal = abstract.sections[0].rows.reduce((s, r) => s + Number(r[1]), 0);
+    const shareTotal = abstract.sections[0].rows.reduce((s, r) => s + Number(r[2]), 0);
+    expect(amountTotal).toBeCloseTo(ctx.result.subTotalNPR, 2);
+    expect(shareTotal).toBeGreaterThan(99.5);
+    expect(shareTotal).toBeLessThan(100.5);
+
+    // Internal Rate Analysis breaks down IR-05 fogger, annotates ST-01 & CC-01, and adds benchmark appendix
+    const internal = buildEngineeringDocument("internal-rate-analysis", ctx);
+    const foggerSec = internal.sections.find((s) => s.title.startsWith("IR-05"))!;
+    expect(foggerSec.rows).toHaveLength(2);
+    expect(foggerSec.rows.reduce((s, r) => s + Number(r[6]), 0)).toBeCloseTo(
+      ctx.result.foggerCostNPR,
+      2
+    );
+
+    const st01Sec = internal.sections.find((s) => s.title.startsWith("ST-01"))!;
+    expect(st01Sec.note).toContain("Steel weight:");
+    expect(st01Sec.note).toMatch(/Derived rate: NPR [\d.]+\/kg/);
+
+    const cc01Sec = internal.sections.find((s) => s.title.startsWith("CC-01"))!;
+    expect(cc01Sec.note).toContain("Ref. M15 (1:2:4) quantities:");
+    expect(cc01Sec.note).toMatch(/Derived rate: NPR [\d.]+\/m³/);
+
+    const bench = internal.appendices.find(
+      (a) => a.title === "Steel Weight & M15 Material Benchmark"
+    );
+    expect(bench).toBeDefined();
+    expect(bench!.rows.some((r) => r[0] === "Blended Steel Rate")).toBe(true);
+
+    // HTML signature block has 3 columns (Prepared by, Checked by, Approved by)
+    const html = engineeringDocumentHtml(internal, ctx);
+    expect(html).toContain("Prepared by");
+    expect(html).toContain("Checked by");
+    expect(html).toContain("Approved by");
+    expect(html).toContain("NEC Reg. No.");
+  });
 });

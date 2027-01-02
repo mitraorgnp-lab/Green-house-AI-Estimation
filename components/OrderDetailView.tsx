@@ -200,18 +200,18 @@ export function OrderDetailView({
     const purlin = structureBoq.find((i) => i.id === "struct-purlins");
     const brace = structureBoq.find((i) => i.id === "struct-bracing");
     const door = structureBoq.find((i) => i.id === "struct-door-frame");
-    const colDim = parsePipeOdThickness(col?.pipeSpec ?? "", 60.3, 2.5);
+    const colDim = parsePipeOdThickness(col?.pipeSpec ?? "", 60.3, 2.0);
     const archDim = parsePipeOdThickness(arch?.pipeSpec ?? "", 48.3, 2.0);
-    const purlinDim = parsePipeOdThickness(purlin?.pipeSpec ?? "", 33.7, 1.8);
-    const braceDim = parsePipeOdThickness(brace?.pipeSpec ?? "", 26.9, 1.6);
-    const doorDim = parsePipeOdThickness(door?.pipeSpec ?? "", 40.0, 1.8);
+    const purlinDim = parsePipeOdThickness(purlin?.pipeSpec ?? "", 33.7, 2.0);
+    const braceDim = parsePipeOdThickness(brace?.pipeSpec ?? "", 33.7, 2.0);
+    const doorDim = parsePipeOdThickness(door?.pipeSpec ?? "", 40.0, 2.0);
     return [
-      { tag: "C1", role: "Main Column", spec: col?.pipeSpec ?? `${order.pipeMaterialType} 60.3×2.5mm`, odMm: colDim.odMm, thicknessMm: colDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "C1", role: "Main Column", spec: col?.pipeSpec ?? `${order.pipeMaterialType} 60.3×2.0mm`, odMm: colDim.odMm, thicknessMm: colDim.thicknessMm, material: order.pipeMaterialType, standard: std },
       { tag: "R1", role: "Arch / Rafter", spec: arch?.pipeSpec ?? `${order.pipeMaterialType} 48.3×2.0mm`, odMm: archDim.odMm, thicknessMm: archDim.thicknessMm, material: order.pipeMaterialType, standard: std },
       { tag: "T1", role: "Tie Chord / King Post", spec: tie?.pipeSpec ?? arch?.pipeSpec ?? `${order.pipeMaterialType} 48.3×2.0mm`, odMm: archDim.odMm, thicknessMm: archDim.thicknessMm, material: order.pipeMaterialType, standard: std },
-      { tag: "P1", role: "Longitudinal Purlin", spec: purlin?.pipeSpec ?? `${order.pipeMaterialType} 33.7×1.8mm`, odMm: purlinDim.odMm, thicknessMm: purlinDim.thicknessMm, material: order.pipeMaterialType, standard: std },
-      { tag: "B1", role: "Wind Bracing", spec: brace?.pipeSpec ?? `${order.pipeMaterialType} 26.9×1.6mm`, odMm: braceDim.odMm, thicknessMm: braceDim.thicknessMm, material: order.pipeMaterialType, standard: std },
-      { tag: "D1", role: "Door Frame", spec: door?.pipeSpec ?? `${order.pipeMaterialType} 40×1.8mm`, odMm: doorDim.odMm, thicknessMm: doorDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "P1", role: "Longitudinal Purlin", spec: purlin?.pipeSpec ?? `${order.pipeMaterialType} 33.7×2.0mm`, odMm: purlinDim.odMm, thicknessMm: purlinDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "B1", role: "Wind Bracing", spec: brace?.pipeSpec ?? `${order.pipeMaterialType} 33.7×2.0mm`, odMm: braceDim.odMm, thicknessMm: braceDim.thicknessMm, material: order.pipeMaterialType, standard: std },
+      { tag: "D1", role: "Door Frame", spec: door?.pipeSpec ?? `${order.pipeMaterialType} 40×2.0mm`, odMm: doorDim.odMm, thicknessMm: doorDim.thicknessMm, material: order.pipeMaterialType, standard: std },
     ];
   }, [structureBoq, order.pipeMaterialType]);
 
@@ -1488,7 +1488,7 @@ export function OrderDetailView({
                 columnPipe: {
                   name: blueprintMembers[0].spec,
                   odMm: blueprintMembers[0].odMm ?? 60.3,
-                  thicknessMm: blueprintMembers[0].thicknessMm ?? 2.5,
+                  thicknessMm: blueprintMembers[0].thicknessMm ?? 2.0,
                 },
                 trussPipe: {
                   name: blueprintMembers[1].spec,
@@ -1498,7 +1498,7 @@ export function OrderDetailView({
                 purlinPipe: {
                   name: blueprintMembers[3].spec,
                   odMm: blueprintMembers[3].odMm ?? 33.7,
-                  thicknessMm: blueprintMembers[3].thicknessMm ?? 1.8,
+                  thicknessMm: blueprintMembers[3].thicknessMm ?? 2.0,
                 },
                 pipeMaterialType: order.pipeMaterialType,
                 district: order.clientDistrict,

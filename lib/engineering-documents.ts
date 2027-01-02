@@ -43,12 +43,12 @@ export function engineeringDocumentTitle(kind: EngineeringDocumentKind, lang: Ap
 function partLabels(lang: AppLang): Record<string, string> {
   return lang === "ne" ? {
     A: "भाग क — सिभिल र जग कार्य", B: "भाग ख — स्टिल संरचना",
-    C: "भाग ग — पोलिमर र जाली", D: "भाग घ — सिँचाइ र सेन्सर",
-    E: "भाग ङ — फुटकर सामग्री र जडान",
+    C: "भाग ग — पोलिमर, जाली र हार्डवेयर", D: "भाग घ — सिँचाइ र सेन्सर",
+    E: "भाग ङ — ढुवानी, फुटकर र जडान",
   } : {
     A: "Part A — Civil & Foundation Works", B: "Part B — Structural Steel Works",
-    C: "Part C — Polymer & Mesh", D: "Part D — Irrigation & Sensors",
-    E: "Part E — Consumables & Installation",
+    C: "Part C — Cladding, Nets & Hardware Kit", D: "Part D — Irrigation & Sensors",
+    E: "Part E — Transport, Consumables & Installation",
   };
 }
 
@@ -106,8 +106,12 @@ export function buildEngineeringDocument(kind: EngineeringDocumentKind, ctx: Eng
   } else if (kind === "abstract-of-cost") {
     sections.push({
       title: ne ? "कार्य समूहअनुसार लागत" : "Cost by Work Group",
-      columns: ne ? ["कार्य समूह", "रकम (रू.)"] : ["Work Group", "Amount (NPR)"],
-      rows: Object.entries(pkg.partTotals).map(([part, total]) => [labels[part], total]),
+      columns: ne ? ["कार्य समूह", "रकम (रू.)", "हिस्सा (%)"] : ["Work Group", "Amount (NPR)", "Share (%)"],
+      rows: Object.entries(pkg.partTotals).map(([part, total]) => [
+        labels[part],
+        total,
+        result.subTotalNPR > 0 ? Number(((total / result.subTotalNPR) * 100).toFixed(1)) : 0,
+      ]),
     }, summarySection(ctx));
   } else if (kind === "engineering-estimate") {
     for (const part of Object.keys(pkg.partTotals)) {
@@ -131,13 +135,17 @@ export function buildEngineeringDocument(kind: EngineeringDocumentKind, ctx: Eng
     notes.push(ne ? "दर र परिमाण हालको अनुमानमा आधारित छन्। छानिएका सामग्री र उपकरण मात्र समावेश छन्।" : "Quantities and rates follow the current estimate. Only configured materials and equipment are included.");
   } else {
     for (const row of pkg.estimateRows) {
-      const resources = row.itemCode === "IR-02" && result.irrigationComponents?.length
-        ? result.irrigationComponents
-        : [{ description: row.description, quantity: row.quantity, unit: row.unit, rateNPR: row.rateNPR, amountNPR: row.amountNPR }];
+      const resources =
+        row.itemCode === "IR-02" && result.irrigationComponents?.length
+          ? result.irrigationComponents
+          : row.itemCode === "IR-05" && result.foggerComponents?.length
+            ? result.foggerComponents
+            : [{ description: row.description, quantity: row.quantity, unit: row.unit, rateNPR: row.rateNPR, amountNPR: row.amountNPR }];
       const resourceTotal = resources.reduce((sum, r) => sum + r.amountNPR, 0);
       const resourceNames: Record<string, string> = {
         LATERAL: "थोपा पाइप (५% थप सहित)", SUBMAIN: "सब-मेन पाइप (५% थप सहित)",
         MAINLINE: "मेनलाइन पाइप", FILTER: "फिल्टर प्रावधान", GROMMET: "ग्रोमेट / कनेक्टर", ENDCAP: "अन्तिम क्याप",
+        FOGGER_NOZZLE: "४-वे फगर नोजल सेट", FOGGER_PIPE: "PE फगर / मिस्टिङ पाइप",
       };
       const rows: Cell[][] = resources.map(r => [
         ne && "code" in r ? resourceNames[String(r.code)] ?? r.description : r.description,
@@ -148,15 +156,50 @@ export function buildEngineeringDocument(kind: EngineeringDocumentKind, ctx: Eng
       ]);
       const rounding = Number((row.amountNPR - resourceTotal).toFixed(2));
       if (rounding !== 0) rows.push([ne ? "राउन्डिङ समायोजन" : "Rounding adjustment", null, null, null, null, null, rounding]);
+      let sectionNote = `${row.quantity} ${row.unit} · ${ne ? "अपनाइएको दर" : "Adopted rate"} NPR ${row.rateNPR} · ${ne ? "अपनाइएको रकम" : "Adopted amount"} NPR ${row.amountNPR.toFixed(2)} · ${row.basis}`;
+      if (row.itemCode.startsWith("ST-")) {
+        const pipeGrp = stockGroups.find(g => g.code === row.itemCode);
+        if (pipeGrp && pipeGrp.weightKg > 0 && pipeGrp.meters > 0) {
+          const nprPerKg = (pipeGrp.amountNPR / pipeGrp.weightKg).toFixed(2);
+          const nprPerM = (pipeGrp.amountNPR / pipeGrp.meters).toFixed(2);
+          sectionNote += ne
+            ? `\nस्टिल तौल: ${pipeGrp.weightKg.toFixed(2)} के.जी. (${pipeGrp.meters.toFixed(2)} मि.) · व्युत्पन्न दर: रू. ${nprPerKg}/के.जी. · रू. ${nprPerM}/मि.`
+            : `\nSteel weight: ${pipeGrp.weightKg.toFixed(2)} kg (${pipeGrp.meters.toFixed(2)} m) · Derived rate: NPR ${nprPerKg}/kg · NPR ${nprPerM}/m`;
+        }
+      } else if (row.itemCode === "CC-01" && result.m15ConcreteVolumeM3 > 0) {
+        const sandM3 = (result.m15ConcreteVolumeM3 * 0.44).toFixed(2);
+        const aggM3 = (result.m15ConcreteVolumeM3 * 0.88).toFixed(2);
+        const nprPerM3 = (result.m15CostNPR / result.m15ConcreteVolumeM3).toFixed(2);
+        sectionNote += ne
+          ? `\nसन्दर्भ M15 (१:२:४) सामग्री: ${result.m15CementBags} बोरा सिमेन्ट · ${sandM3} घ.मि. बालुवा · ${aggM3} घ.मि. गिट्टी · व्युत्पन्न दर: रू. ${nprPerM3}/घ.मि.`
+          : `\nRef. M15 (1:2:4) quantities: ${result.m15CementBags} cement bags · ${sandM3} m³ sand · ${aggM3} m³ aggregate · Derived rate: NPR ${nprPerM3}/m³`;
+      }
       sections.push({
         title: `${row.itemCode} · ${row.description}`,
         columns: ne
           ? ["स्रोत / लागत आधार", "जम्मा परिमाण", "इकाइ", "स्रोत दर (रू.)", "प्रति BOQ इकाइ गुणक", "प्रति BOQ इकाइ लागत (रू.)", "रकम (रू.)"]
           : ["Resource / Cost Basis", "Project Quantity", "Resource Unit", "Resource Rate (NPR)", "Coefficient per BOQ Unit", "Cost per BOQ Unit (NPR)", "Amount (NPR)"],
         rows,
-        note: `${row.quantity} ${row.unit} · ${ne ? "अपनाइएको दर" : "Adopted rate"} NPR ${row.rateNPR} · ${ne ? "अपनाइएको रकम" : "Adopted amount"} NPR ${row.amountNPR.toFixed(2)} · ${row.basis}`,
+        note: sectionNote,
       });
     }
+    const purchasedKg = stockGroups.reduce((s, g) => s + g.weightKg, 0);
+    const blendedSteelNprKg = purchasedKg > 0 ? Number((result.pipesCostNPR / purchasedKg).toFixed(2)) : 0;
+    const sandM3 = Number((result.m15ConcreteVolumeM3 * 0.44).toFixed(2));
+    const aggM3 = Number((result.m15ConcreteVolumeM3 * 0.88).toFixed(2));
+    appendices.push({
+      title: ne ? "स्टिल तौल र M15 सामग्री मानक" : "Steel Weight & M15 Material Benchmark",
+      columns: ne ? ["मानक विवरण", "मान", "इकाइ", "कैफियत"] : ["Benchmark Item", "Value", "Unit", "Remarks"],
+      rows: [
+        [ne ? "कुल खरिद स्टिल तौल" : "Total Purchased Steel Weight", Number(purchasedKg.toFixed(2)), "kg", ne ? "स्टक ६ मि. पाइप राउन्डिङ सहित" : "Includes 6 m stock-length rounding"],
+        [ne ? "जडित स्टिल तौल (खुद)" : "Installed Steel Weight (Net)", result.structuralTakeoff.installedSteelWeightKg, "kg", ne ? "काट्ने अघिको खुद संरचनात्मक तौल" : "Net structural member weight"],
+        [ne ? "मिश्रित स्टिल दर" : "Blended Steel Rate", blendedSteelNprKg, "NPR/kg", ne ? "कुल पाइप लागत ÷ खरिद तौल" : "Total pipes cost ÷ purchased kg"],
+        [ne ? "M15 (१:२:४) ढलान आयतन" : "M15 (1:2:4) Concrete Volume", result.m15ConcreteVolumeM3, "m³", ne ? `${result.m15FootingsCount} पिलर जग` : `${result.m15FootingsCount} column footings`],
+        [ne ? "सन्दर्भ सिमेन्ट (५० के.जी.)" : "Ref. OPC Cement (50 kg)", result.m15CementBags, "bags", ne ? "नेपाल १:२:४ मानक" : "Reference 1:2:4 mix norm"],
+        [ne ? "सन्दर्भ बालुवा" : "Ref. Sand", sandM3, "m³", "0.44 m³ / m³ PCC"],
+        [ne ? "सन्दर्भ गिट्टी (२० मि.मि.)" : "Ref. Aggregate (20 mm)", aggM3, "m³", "0.88 m³ / m³ PCC"],
+      ],
+    });
     sections.push(summarySection(ctx));
     notes.push(
       ne ? "आन्तरिक प्रयोग — इन्जिनियरका लागि। ग्राहकका तीन कागजातको बन्डलमा समावेश हुँदैन।" : "Internal use — for engineers. Excluded from the three customer documents and their download bundle.",
@@ -220,8 +263,8 @@ export function engineeringDocumentHtml(doc: EngineeringDocument, ctx: Engineeri
   const content = [...doc.sections, ...doc.appendices].map(s => `<section><h2>${e(s.title)}</h2><div class="table-wrap"><table><thead><tr>${s.columns.map(c => `<th>${e(c)}</th>`).join("")}</tr></thead><tbody>${s.rows.map(row => `<tr>${row.map((cell, i) => `<td${typeof cell === "number" ? ' class="number"' : ""}>${s.columns[i]?.includes("NPR") || s.columns[i]?.includes("रू.") ? money(cell, doc.internal && i < row.length - 1 ? 6 : 2) : fmt(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${s.note ? `<p class="section-note">${e(s.note)}</p>` : ""}</section>`).join("");
   const orientation = doc.kind === "abstract-of-cost" ? "portrait" : "landscape";
   return `<!doctype html><html lang="${ctx.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(doc.title)} · ${e(ctx.pkg.docNumber)}</title><style>${fontCss}
-*{box-sizing:border-box}body{margin:0;color:#172820;background:#eef2eb;font:12px/1.5 "Export Inter","Export Noto",Arial,sans-serif}main{max-width:1120px;background:white;margin:24px auto;padding:32px}header{border-top:4px solid #163f2c;padding-top:14px}h1{font-size:23px;line-height:1.3;margin:10px 0;color:#153d2b}h2{font-size:13px;margin:22px 0 8px}p{margin:6px 0}header p{overflow-wrap:anywhere}.company{font-size:17px;font-weight:700}.status{color:#6a491d;font-weight:650}.internal{background:#fff1dc;border:1px solid #ceae73;padding:10px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin:18px 0}.meta div{overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:11px}thead{display:table-header-group}th,td{border:1px solid #aab8ab;padding:7px;text-align:left;vertical-align:top;white-space:pre-line;overflow-wrap:anywhere}th{background:#edf4ed;font-weight:650}td.number{text-align:right;font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#fafcf8}.section-note{font-size:11px;font-weight:600;margin-top:8px;white-space:pre-line}.notes{border-top:1px solid #b8c8ba;margin-top:20px;padding-top:12px}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:32px}.signatures div{border-top:1px solid #748a77;padding-top:8px}button{background:#164832;color:white;border:0;border-radius:6px;padding:10px 16px;cursor:pointer;font:inherit}.tools{margin-bottom:16px}.table-wrap{overflow:auto}small{font-size:10px}@media(max-width:650px){main{margin:0;padding:16px}.meta{grid-template-columns:1fr}table{min-width:660px}}@page{size:A4 ${orientation};margin:12mm}@media print{body{background:white;font-size:10px}main{max-width:none;margin:0;padding:0}.tools{display:none}h2{break-after:avoid}.table-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{padding:4px}tr,.section-note,.signatures{break-inside:avoid}.meta{grid-template-columns:1fr 1fr}.signatures{margin-top:22px}a{color:inherit}}
-</style></head><body><main><div class="tools"><button id="print-document" type="button">${ne ? "प्रिन्ट / PDF सेभ गर्नुहोस्" : "Print / Save as PDF"}</button></div><header><div class="company">${e(ctx.pkg.contractorName)}</div><p>${e(ctx.pkg.contractorAddress)} · ${e(ctx.pkg.contractorPhone)} · ${e(ctx.pkg.contractorEmail)}</p><h1>${e(doc.title)}</h1><p class="status">${ne ? "प्रारम्भिक अनुमान — प्राविधिक जाँचका लागि" : "Preliminary estimate — for technical review"}</p>${doc.internal ? `<p class="internal">${ne ? "आन्तरिक प्रयोग — इन्जिनियरका लागि" : "INTERNAL USE — FOR ENGINEERS"}</p>` : ""}</header><div class="meta">${metadata(ctx).map(([k,v]) => `<div><strong>${e(k)}</strong> &nbsp; ${e(v)}</div>`).join("")}</div>${content}<div class="notes">${doc.notes.map(note => `<p>${e(note)}</p>`).join("")}</div><div class="signatures"><div>${ne ? "तयार पार्ने" : "Prepared by"}<p>${e(ctx.preparedBy || "____________________")}</p><small>${ne ? "हस्ताक्षर / मिति" : "Signature / Date"} ____________________</small></div><div>${ne ? "जाँच गर्ने" : "Checked by"}<p>${e(ctx.checkedBy || "____________________")}</p><small>${ne ? "हस्ताक्षर / मिति" : "Signature / Date"} ____________________</small></div></div></main><script>document.getElementById('print-document').addEventListener('click',async function(){await document.fonts.ready;window.print();});</script></body></html>`;
+*{box-sizing:border-box}body{margin:0;color:#172820;background:#eef2eb;font:12px/1.5 "Export Inter","Export Noto",Arial,sans-serif}main{max-width:1120px;background:white;margin:24px auto;padding:32px}header{border-top:4px solid #163f2c;padding-top:14px}h1{font-size:23px;line-height:1.3;margin:10px 0;color:#153d2b}h2{font-size:13px;margin:22px 0 8px}p{margin:6px 0}header p{overflow-wrap:anywhere}.company{font-size:17px;font-weight:700}.status{color:#6a491d;font-weight:650}.internal{background:#fff1dc;border:1px solid #ceae73;padding:10px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin:18px 0}.meta div{overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:11px}thead{display:table-header-group}th,td{border:1px solid #aab8ab;padding:7px;text-align:left;vertical-align:top;white-space:pre-line;overflow-wrap:anywhere}th{background:#edf4ed;font-weight:650}td.number{text-align:right;font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#fafcf8}.section-note{font-size:11px;font-weight:600;margin-top:8px;white-space:pre-line}.notes{border-top:1px solid #b8c8ba;margin-top:20px;padding-top:12px}.signatures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin-top:32px}.signatures div{border-top:1px solid #748a77;padding-top:8px}button{background:#164832;color:white;border:0;border-radius:6px;padding:10px 16px;cursor:pointer;font:inherit}.tools{margin-bottom:16px}.table-wrap{overflow:auto}small{font-size:10px}@media(max-width:650px){main{margin:0;padding:16px}.meta{grid-template-columns:1fr}table{min-width:660px}}@page{size:A4 ${orientation};margin:12mm}@media print{body{background:white;font-size:10px}main{max-width:none;margin:0;padding:0}.tools{display:none}h2{break-after:avoid}.table-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{padding:4px}tr,.section-note,.signatures{break-inside:avoid}.meta{grid-template-columns:1fr 1fr}.signatures{margin-top:22px}a{color:inherit}}
+</style></head><body><main><div class="tools"><button id="print-document" type="button">${ne ? "प्रिन्ट / PDF सेभ गर्नुहोस्" : "Print / Save as PDF"}</button></div><header><div class="company">${e(ctx.pkg.contractorName)}</div><p>${e(ctx.pkg.contractorAddress)} · ${e(ctx.pkg.contractorPhone)} · ${e(ctx.pkg.contractorEmail)}</p><h1>${e(doc.title)}</h1><p class="status">${ne ? "प्रारम्भिक अनुमान — प्राविधिक जाँचका लागि" : "Preliminary estimate — for technical review"}</p>${doc.internal ? `<p class="internal">${ne ? "आन्तरिक प्रयोग — इन्जिनियरका लागि" : "INTERNAL USE — FOR ENGINEERS"}</p>` : ""}</header><div class="meta">${metadata(ctx).map(([k,v]) => `<div><strong>${e(k)}</strong> &nbsp; ${e(v)}</div>`).join("")}</div>${content}<div class="notes">${doc.notes.map(note => `<p>${e(note)}</p>`).join("")}</div><div class="signatures"><div>${ne ? "तयार पार्ने" : "Prepared by"}<p>${e(ctx.preparedBy || "____________________")}</p><small>${ne ? "हस्ताक्षर / मिति" : "Signature / Date"} ____________________</small></div><div>${ne ? "जाँच गर्ने" : "Checked by"}<p>${e(ctx.checkedBy || "____________________")}</p><small>${ne ? "हस्ताक्षर / मिति" : "Signature / Date"} ____________________</small></div><div>${ne ? "स्वीकृत गर्ने" : "Approved by"}<p>____________________</p><small>${ne ? "NEC दर्ता नं." : "NEC Reg. No."} ____________<br>${ne ? "हस्ताक्षर / मिति" : "Signature / Date"} ____________________</small></div></div></main><script>document.getElementById('print-document').addEventListener('click',async function(){await document.fonts.ready;window.print();});</script></body></html>`;
 }
 
 export function buildCustomerDocumentEntries(ctx: EngineeringDocumentContext, fontCss = ""): ZipEntry[] {

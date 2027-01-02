@@ -404,7 +404,7 @@ describe("Agent Estimation Calculator", () => {
     expect(t.bracingPipeThicknessMm).toBe(2.0);
     expect(t.pipeGroups.some((g) => g.code === "ST-02b")).toBe(true);
     expect(lowCost.structuralTakeoff.bottomChordPipeOdMm).toBe(48.3);
-    expect(lowCost.structuralTakeoff.bracingPipeOdMm).toBe(26.9);
+    expect(lowCost.structuralTakeoff.bracingPipeOdMm).toBe(33.7);
     expect(lowCost.structuralTakeoff.pipeGroups.some((g) => g.code === "ST-02b")).toBe(false);
     expect(t.pierShape).toBe("circular");
     expect(t.pierLengthM).toBe(0.45);
@@ -524,12 +524,37 @@ describe("Agent Estimation Calculator", () => {
     );
     expect(legacyNvgh.grandTotalNPR).toBe(canonicalNvgh.grandTotalNPR);
 
-    // mergeCatalogWithDefaults restores missing -nvgh pipes while preserving dealer's custom rate
+    // mergeCatalogWithDefaults ensures every NCPVS 2081 pipe spec exists while preserving dealer's custom rate
+    // (and without duplicating identical 76.1×2.0 / 33.7×2.0 specs already present under another ID)
     const merged = mergeCatalogWithDefaults(legacyCatalog, DEFAULT_AGENT_CATALOG);
     expect(merged.pipes.find((p) => p.id === "default-gi-col")?.rateNPR).toBe(4444);
-    expect(merged.pipes.some((p) => p.id === "default-gi-col-nvgh")).toBe(true);
-    expect(merged.pipes.some((p) => p.id === "default-gi-chord-nvgh")).toBe(true);
-    expect(merged.pipes.some((p) => p.id === "default-gi-brace-nvgh")).toBe(true);
+    expect(
+      merged.pipes.some(
+        (p) =>
+          p.materialType === "GI Pipe" &&
+          p.usageRole === "Main Column" &&
+          p.outerDiameterMm === 76.1 &&
+          p.thicknessMm === 2.0
+      )
+    ).toBe(true);
+    expect(
+      merged.pipes.some(
+        (p) =>
+          p.materialType === "GI Pipe" &&
+          p.usageRole === "Arch / Truss" &&
+          p.outerDiameterMm === 60.3 &&
+          p.thicknessMm === 2.0
+      )
+    ).toBe(true);
+    expect(
+      merged.pipes.some(
+        (p) =>
+          p.materialType === "GI Pipe" &&
+          p.usageRole === "Bracing" &&
+          p.outerDiameterMm === 33.7 &&
+          p.thicknessMm === 2.0
+      )
+    ).toBe(true);
   });
 
   it("calculates Tier 1 hardware kit, roll-up curtains, double-sided top vent, roof nets, fogger, tank, transport & arch web struts", () => {
@@ -609,5 +634,57 @@ describe("Agent Estimation Calculator", () => {
     expect(fullTier1.waterTankLiters).toBe(1000);
     expect(fullTier1.waterTankCostNPR).toBe(10000);
     expect(fullTier1.transportNPR).toBe(20000);
+    expect(fullTier1.foggerComponents).toHaveLength(2);
+    expect(
+      fullTier1.foggerComponents.reduce((s, c) => s + c.amountNPR, 0)
+    ).toBeCloseTo(fullTier1.foggerCostNPR, 2);
+    expect(base24x8.foggerComponents).toEqual([]);
+  });
+
+  it("unifies all GI & MS pipes at 2.0mm × 6.0m with Nirmal weights and upgrades columns past 50m length", () => {
+    const expectedWeights = new Map<number, number>([
+      [33.7, 1.52],
+      [42.4, 2.09],
+      [48.3, 2.36],
+      [60.3, 3.04],
+      [76.1, 3.7],
+      [40.0, 2.38],
+    ]);
+
+    for (const pipe of DEFAULT_AGENT_CATALOG.pipes) {
+      expect(pipe.thicknessMm).toBe(2.0);
+      expect(pipe.standardLengthM).toBe(6.0);
+      expect(pipe.weightPerMeterKg).toBe(expectedWeights.get(pipe.outerDiameterMm));
+    }
+
+    // GI and MS share identical dimensions and weights for every role
+    const giPipes = DEFAULT_AGENT_CATALOG.pipes.filter((p) => p.materialType === "GI Pipe");
+    const msPipes = DEFAULT_AGENT_CATALOG.pipes.filter((p) => p.materialType === "MS Pipe");
+    expect(giPipes).toHaveLength(msPipes.length);
+    for (const gi of giPipes) {
+      const expectedMsId =
+        gi.id === "default-gi-arch-std"
+          ? "default-ms-arch-eco"
+          : gi.id.replace("default-gi-", "default-ms-");
+      const pair = msPipes.find((m) => m.id === expectedMsId);
+      expect(pair).toBeDefined();
+      expect(pair!.outerDiameterMm).toBe(gi.outerDiameterMm);
+      expect(pair!.thicknessMm).toBe(gi.thicknessMm);
+      expect(pair!.weightPerMeterKg).toBe(gi.weightPerMeterKg);
+    }
+
+    // Standard Tunnel column auto-upgrade rule: <= 50m -> 2" (60.3x2.0), > 50m -> 2.5" (76.1x2.0)
+    const len50 = calculateAgentEstimation(
+      { ...baseInput, specTier: "low-cost-tunnel", lengthM: 50, widthM: 8 },
+      DEFAULT_AGENT_CATALOG
+    );
+    const len54 = calculateAgentEstimation(
+      { ...baseInput, specTier: "low-cost-tunnel", lengthM: 54, widthM: 8 },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(len50.structuralTakeoff.columnPipeOdMm).toBe(60.3);
+    expect(len50.structuralTakeoff.columnPipeThicknessMm).toBe(2.0);
+    expect(len54.structuralTakeoff.columnPipeOdMm).toBe(76.1);
+    expect(len54.structuralTakeoff.columnPipeThicknessMm).toBe(2.0);
   });
 });

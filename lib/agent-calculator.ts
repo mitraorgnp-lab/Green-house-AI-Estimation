@@ -41,20 +41,20 @@ const AGENT_SPEC_PIPES: Record<
 > = {
   "low-cost-tunnel": {
     "GI Pipe": {
-      column: { id: "default-gi-col", role: "Main Column", odMm: 60.3, thicknessMm: 2.5 },
+      column: { id: "default-gi-col", role: "Main Column", odMm: 60.3, thicknessMm: 2.0 },
       arch: { id: "default-gi-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
       bottomChord: { id: "default-gi-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
-      purlin: { id: "default-gi-purlin", role: "Purlin", odMm: 33.7, thicknessMm: 1.8 },
-      bracing: { id: "default-gi-brace", role: "Bracing", odMm: 26.9, thicknessMm: 1.6 },
-      door: { id: "default-gi-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.8 },
+      purlin: { id: "default-gi-purlin", role: "Purlin", odMm: 33.7, thicknessMm: 2.0 },
+      bracing: { id: "default-gi-brace", role: "Bracing", odMm: 33.7, thicknessMm: 2.0 },
+      door: { id: "default-gi-door", role: "Door Frame", odMm: 40.0, thicknessMm: 2.0 },
     },
     "MS Pipe": {
-      column: { id: "default-ms-col", role: "Main Column", odMm: 60.3, thicknessMm: 2.2 },
+      column: { id: "default-ms-col", role: "Main Column", odMm: 60.3, thicknessMm: 2.0 },
       arch: { id: "default-ms-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
       bottomChord: { id: "default-ms-arch", role: "Arch / Truss", odMm: 48.3, thicknessMm: 2.0 },
-      purlin: { id: "default-ms-purlin", role: "Purlin", odMm: 33.7, thicknessMm: 1.6 },
-      bracing: { id: "default-ms-brace", role: "Bracing", odMm: 26.9, thicknessMm: 1.6 },
-      door: { id: "default-ms-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.6 },
+      purlin: { id: "default-ms-purlin", role: "Purlin", odMm: 33.7, thicknessMm: 2.0 },
+      bracing: { id: "default-ms-brace", role: "Bracing", odMm: 33.7, thicknessMm: 2.0 },
+      door: { id: "default-ms-door", role: "Door Frame", odMm: 40.0, thicknessMm: 2.0 },
     },
   },
   "govt-nvgh-2081": {
@@ -64,7 +64,7 @@ const AGENT_SPEC_PIPES: Record<
       bottomChord: { id: "default-gi-chord-nvgh", role: "Arch / Truss", odMm: 60.3, thicknessMm: 2.0 },
       purlin: { id: "default-gi-purlin-nvgh", role: "Purlin", odMm: 48.3, thicknessMm: 2.0 },
       bracing: { id: "default-gi-brace-nvgh", role: "Bracing", odMm: 33.7, thicknessMm: 2.0 },
-      door: { id: "default-gi-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.8 },
+      door: { id: "default-gi-door", role: "Door Frame", odMm: 40.0, thicknessMm: 2.0 },
     },
     "MS Pipe": {
       column: { id: "default-ms-col-nvgh", role: "Main Column", odMm: 76.1, thicknessMm: 2.0 },
@@ -72,7 +72,7 @@ const AGENT_SPEC_PIPES: Record<
       bottomChord: { id: "default-ms-chord-nvgh", role: "Arch / Truss", odMm: 60.3, thicknessMm: 2.0 },
       purlin: { id: "default-ms-purlin-nvgh", role: "Purlin", odMm: 48.3, thicknessMm: 2.0 },
       bracing: { id: "default-ms-brace-nvgh", role: "Bracing", odMm: 33.7, thicknessMm: 2.0 },
-      door: { id: "default-ms-door", role: "Door Frame", odMm: 40.0, thicknessMm: 1.6 },
+      door: { id: "default-ms-door", role: "Door Frame", odMm: 40.0, thicknessMm: 2.0 },
     },
   },
 };
@@ -294,6 +294,7 @@ export interface AgentEstimationResult {
   dripLateralMeters: number;
   irrigationCostNPR: number;
   irrigationComponents: IrrigationCostComponent[];
+  foggerComponents: IrrigationCostComponent[];
   motorCostNPR: number;
   autoMixtureCostNPR: number;
 
@@ -540,7 +541,11 @@ export function calculateAgentEstimation(
     AGENT_SPEC_PIPES[specTier]?.[input.pipeMaterialType] ??
     AGENT_SPEC_PIPES["low-cost-tunnel"]["GI Pipe"];
 
-  const colPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.column);
+  const columnSpec =
+    !isNvgh && lengthM > 50
+      ? AGENT_SPEC_PIPES["govt-nvgh-2081"][input.pipeMaterialType].column
+      : specPipes.column;
+  const colPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, columnSpec);
   const archPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.arch);
   const chordPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.bottomChord);
   const purlinPipe = resolveSpecPipe(catalog.pipes, input.pipeMaterialType, specPipes.purlin);
@@ -824,8 +829,8 @@ export function calculateAgentEstimation(
       cuttingPlan: braceCalc.plan,
       label: isNe
         ? `हावा थेग्ने छड्के ब्रेसिङ (${bracePipeLabel})`
-        : `Diagonal Wind Bracing (${bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm`})`,
-      pipeName: bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm OD`,
+        : `Diagonal Wind Bracing (${bracePipe?.name ?? `${input.pipeMaterialType} 33.7mm`})`,
+      pipeName: bracePipe?.name ?? `${input.pipeMaterialType} 33.7mm OD`,
       unit: bracePipe?.unit ?? "pcs",
       pcs: braceCalc.pcs,
       meters: braceCalc.meters,
@@ -1256,6 +1261,26 @@ export function calculateAgentEstimation(
   const foggerCostNPR = input.includeFogger
     ? round2(foggerNozzlesCount * 550 + foggerPipeMeters * 220)
     : 0;
+  const foggerComponents: IrrigationCostComponent[] = input.includeFogger
+    ? [
+        {
+          code: "FOGGER_NOZZLE",
+          description: "4-Way Fogger Nozzle Assembly",
+          quantity: foggerNozzlesCount,
+          unit: "pcs",
+          rateNPR: 550,
+          amountNPR: round2(foggerNozzlesCount * 550),
+        },
+        {
+          code: "FOGGER_PIPE",
+          description: "PE Misting / Fogger Pipe",
+          quantity: foggerPipeMeters,
+          unit: "m",
+          rateNPR: 220,
+          amountNPR: round2(foggerPipeMeters * 220),
+        },
+      ]
+    : [];
 
   // Water Storage Tank (1,000 L / 2,000 L)
   const waterTankLiters: 0 | 1000 | 2000 =
@@ -1659,6 +1684,7 @@ export function calculateAgentEstimation(
     dripLateralMeters,
     irrigationCostNPR,
     irrigationComponents,
+    foggerComponents,
     motorCostNPR,
     autoMixtureCostNPR,
     sensorLines,
@@ -1712,7 +1738,7 @@ export function calculateAgentEstimation(
       pierDepthM,
       columnPipeName: colPipe?.name ?? `${input.pipeMaterialType} 60mm OD`,
       columnPipeOdMm: colPipe?.outerDiameterMm ?? 60.3,
-      columnPipeThicknessMm: colPipe?.thicknessMm ?? 2.5,
+      columnPipeThicknessMm: colPipe?.thicknessMm ?? 2.0,
       trussPipeName: archPipe?.name ?? `${input.pipeMaterialType} 48mm OD`,
       trussPipeOdMm: archPipe?.outerDiameterMm ?? 48.3,
       trussPipeThicknessMm: archPipe?.thicknessMm ?? 2.0,
@@ -1721,13 +1747,13 @@ export function calculateAgentEstimation(
       bottomChordPipeThicknessMm: chordPipe?.thicknessMm ?? archPipe?.thicknessMm ?? 2.0,
       purlinPipeName: purlinPipe?.name ?? `${input.pipeMaterialType} 33.7mm OD`,
       purlinPipeOdMm: purlinPipe?.outerDiameterMm ?? 33.7,
-      purlinPipeThicknessMm: purlinPipe?.thicknessMm ?? 1.8,
-      bracingPipeName: bracePipe?.name ?? `${input.pipeMaterialType} 26.9mm OD`,
-      bracingPipeOdMm: bracePipe?.outerDiameterMm ?? 26.9,
-      bracingPipeThicknessMm: bracePipe?.thicknessMm ?? 1.6,
+      purlinPipeThicknessMm: purlinPipe?.thicknessMm ?? 2.0,
+      bracingPipeName: bracePipe?.name ?? `${input.pipeMaterialType} 33.7mm OD`,
+      bracingPipeOdMm: bracePipe?.outerDiameterMm ?? 33.7,
+      bracingPipeThicknessMm: bracePipe?.thicknessMm ?? 2.0,
       doorPipeName: doorPipe?.name ?? `${input.pipeMaterialType} 40mm Square`,
       doorPipeOdMm: doorPipe?.outerDiameterMm ?? 40.0,
-      doorPipeThicknessMm: doorPipe?.thicknessMm ?? 1.8,
+      doorPipeThicknessMm: doorPipe?.thicknessMm ?? 2.0,
       numFrames: numPillarLinesLength,
       roofSpanArcOrSlopeM,
       columnPipeNetM: round2(colNetM),

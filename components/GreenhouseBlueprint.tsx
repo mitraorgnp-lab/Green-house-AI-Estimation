@@ -49,12 +49,12 @@ function buildDefaultMembers(pipeMaterialType: string): BlueprintMember[] {
   const isGI = pipeMaterialType === "GI Pipe";
   const std = isGI ? "IS 1161 / NS (Hot-Dip GI)" : "IS 1161 / NS (Painted MS)";
   return [
-    { tag: "C1", role: "Main Column", spec: `${pipeMaterialType} 60.3mm OD × 2.5mm`, odMm: 60.3, thicknessMm: 2.5, material: pipeMaterialType, standard: std },
+    { tag: "C1", role: "Main Column", spec: `${pipeMaterialType} 60.3mm OD × 2.0mm`, odMm: 60.3, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
     { tag: "R1", role: "Arch / Rafter", spec: `${pipeMaterialType} 48.3mm OD × 2.0mm`, odMm: 48.3, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
     { tag: "T1", role: "Tie Chord / King Post", spec: `${pipeMaterialType} 48.3mm OD × 2.0mm`, odMm: 48.3, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
-    { tag: "P1", role: "Longitudinal Purlin", spec: `${pipeMaterialType} 33.7mm OD × 1.8mm`, odMm: 33.7, thicknessMm: 1.8, material: pipeMaterialType, standard: std },
-    { tag: "B1", role: "Wind Bracing", spec: `${pipeMaterialType} 26.9mm OD × 1.6mm`, odMm: 26.9, thicknessMm: 1.6, material: pipeMaterialType, standard: std },
-    { tag: "D1", role: "Door Frame", spec: `${pipeMaterialType} 40×40mm × 1.8mm`, odMm: 40.0, thicknessMm: 1.8, material: pipeMaterialType, standard: std },
+    { tag: "P1", role: "Longitudinal Purlin", spec: `${pipeMaterialType} 33.7mm OD × 2.0mm`, odMm: 33.7, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
+    { tag: "B1", role: "Wind Bracing", spec: `${pipeMaterialType} 33.7mm OD × 2.0mm`, odMm: 33.7, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
+    { tag: "D1", role: "Door Frame", spec: `${pipeMaterialType} 40×40mm × 2.0mm`, odMm: 40.0, thicknessMm: 2.0, material: pipeMaterialType, standard: std },
   ];
 }
 
