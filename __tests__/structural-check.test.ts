@@ -882,4 +882,35 @@ describe("Preliminary Structural Design Basis & Checks", () => {
     });
     expect(clampedReport.basis.basicWindSpeedMs).toBe(70);
   });
+
+  it("reduces CHK-02 bending ratio when diagonal arch web struts are enabled on heavy-duty curved arches", () => {
+    const base = {
+      lengthM: 24,
+      widthM: 8,
+      gutterHeightM: 3.0,
+      ridgeHeightM: 4.66,
+      roofShape: "Curve" as const,
+      effectiveBaySpacingM: 3.0,
+      numSpansWidth: 1,
+      spanWidthM: 8.0,
+      roofSpanSurfaceLengthM: 8.89,
+      foundationDepthM: 0.9,
+      pierShape: "circular" as const,
+      pierSizeM: 0.45,
+      columnPipe: { name: 'GI 2.5"', odMm: 76.1, thicknessMm: 2.0 },
+      trussPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      purlinPipe: { name: 'GI 1.5"', odMm: 48.3, thicknessMm: 2.0 },
+      pipeMaterialType: "GI Pipe",
+      district: "Kaski",
+      localUnit: "Pokhara Lekhnath Mahanagarpalika",
+      hasSidewallCladding: true,
+    };
+    const withoutWebs = runPreliminaryStructuralChecks({ ...base, hasArchWebStruts: false });
+    const withWebs = runPreliminaryStructuralChecks({ ...base, hasArchWebStruts: true });
+
+    const chkNoWeb = withoutWebs.checks.find((c) => c.code === "CHK-02")!;
+    const chkWeb = withWebs.checks.find((c) => c.code === "CHK-02")!;
+    expect(chkWeb.ratio).toBeLessThan(chkNoWeb.ratio);
+    expect(chkWeb.formula).toContain("trussed arch w/ diag. webs");
+  });
 });

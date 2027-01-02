@@ -37,6 +37,7 @@ interface GreenhouseBlueprintProps {
   pierSizeM?: number;
   pierShape?: "square" | "circular";
   topVentHeightM?: number;
+  hasArchWebStruts?: boolean;
   sheetLabel?: string;
   onPrintBlueprints?: () => void;
   onDownloadBundle?: () => void;
@@ -125,6 +126,7 @@ export function GreenhouseBlueprint({
   pierSizeM = 0.3,
   pierShape = "square",
   topVentHeightM = 0,
+  hasArchWebStruts = false,
   sheetLabel = "Sheet 1 of 1",
   onPrintBlueprints,
   onDownloadBundle,
@@ -183,6 +185,7 @@ export function GreenhouseBlueprint({
       pierSizeM,
       pierShape,
       topVentHeightM,
+      hasArchWebStruts,
       pipeMaterialType,
       apronHeightM,
       sidewallVentHeightM,
@@ -203,6 +206,7 @@ export function GreenhouseBlueprint({
       pierSizeM,
       pierShape,
       topVentHeightM,
+      hasArchWebStruts,
       pipeMaterialType,
       apronHeightM,
       sidewallVentHeightM,
@@ -352,6 +356,12 @@ export function GreenhouseBlueprint({
                 <>
                   <line x1={xm} y1={gutterY} x2={(x1 + xm) / 2} y2={(gutterY + ridgeY) / 2} stroke={steelColor} strokeWidth={1.1} />
                   <line x1={xm} y1={gutterY} x2={(x2 + xm) / 2} y2={(gutterY + ridgeY) / 2} stroke={steelColor} strokeWidth={1.1} />
+                </>
+              )}
+              {geometry.roofShape === "Curve" && hasArchWebStruts && (
+                <>
+                  <line x1={xm} y1={gutterY} x2={toX(centerM + quarterLeft[0])} y2={toY(quarterLeft[1])} stroke={steelColor} strokeWidth={1.1} />
+                  <line x1={xm} y1={gutterY} x2={toX(centerM + quarterRight[0])} y2={toY(quarterRight[1])} stroke={steelColor} strokeWidth={1.1} />
                 </>
               )}
               {/* Purlin circles */}

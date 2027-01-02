@@ -291,6 +291,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
     pierSizeM: t.pierLengthM,
     pierShape: t.pierShape,
     topVentHeightM: t.topVentHeightM,
+    hasArchWebStruts: t.hasArchWebStruts,
     pipeMaterialType,
     apronHeightM: 0.7,
     sidewallVentHeightM: props.sidewallNetHeightM,
@@ -973,6 +974,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
           pierSizeM={t.pierLengthM}
           pierShape={t.pierShape}
           topVentHeightM={t.topVentHeightM}
+          hasArchWebStruts={t.hasArchWebStruts}
           sheetLabel="Page 4 of 5"
           onPrintBlueprints={onPrintDocument}
           onDownloadBundle={handleDownloadBundle}
@@ -1000,6 +1002,7 @@ export function EngineeringEstimate3Page(props: EngineeringEstimate3PageProps) {
             pierSizeM: t.pierLengthM,
             pitSizeM: t.pitLengthM,
             topVentHeightM: t.topVentHeightM,
+            hasArchWebStruts: t.hasArchWebStruts,
             totalSteelWeightKg: t.installedSteelWeightKg,
             stockCuttingPlans: t.pipeGroups.map(g => g.cuttingPlan),
             columnPipe: {

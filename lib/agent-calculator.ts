@@ -157,6 +157,7 @@ export interface AgentEstimationInput {
   pierDiameterOrWidthM?: number;
   pierDepthM?: number;
   topVentHeightM?: number;
+  topVentSides?: 1 | 2;
   topShape: AgentTopShape; // "Curve" | "InverseV"
   roofSlopeDeg?: number; // When set (e.g. 45°), auto-computes rise, ridge height & roof surface from slope
   pipeMaterialType: PipeMaterialType; // "GI Pipe" | "MS Pipe"
@@ -166,6 +167,15 @@ export interface AgentEstimationInput {
   // Jali / Mesh (Optional — "NONE" means no jali)
   jaliId: string; // "NONE" or MeshMaster.id
   sidewallNetHeightM: number;
+
+  // Tier 1 Hardware, Curtains, Roof Protection & Farm Add-Ons (all optional)
+  includeHardwareKit?: boolean;
+  includeRollupCurtains?: boolean;
+  includeInternalShade?: boolean;
+  includeAntiHailNet?: boolean;
+  includeFogger?: boolean;
+  waterTankLiters?: 0 | 1000 | 2000;
+  transportNPR?: number;
 
   // Irrigation, Motor & Auto Mixture
   includeIrrigation: boolean;
@@ -193,6 +203,24 @@ export interface AgentLineBreakdown {
   qtyLabel: string;
   unitRateLabel: string;
   amountNPR: number;
+}
+
+export interface AgentHardwareItem {
+  code:
+    | "HW-01"
+    | "HW-02"
+    | "HW-03"
+    | "HW-04"
+    | "HW-05"
+    | "HW-06"
+    | "HW-07"
+    | "HW-08";
+  label: string;
+  quantity: number;
+  unit: string;
+  rateNPR: number;
+  amountNPR: number;
+  note: string;
 }
 
 export interface AgentPipeGroupBreakdown {
@@ -282,6 +310,20 @@ export interface AgentEstimationResult {
   sensorsSubtotalNPR: number;
 
   // Lumpsum & Installation
+  hardwareItems: AgentHardwareItem[];
+  hardwareSubtotalNPR: number;
+  rollupCurtainPolymerSqm: number;
+  rollupCurtainCostNPR: number;
+  internalShadeSqm: number;
+  internalShadeCostNPR: number;
+  antiHailNetSqm: number;
+  antiHailNetCostNPR: number;
+  foggerNozzlesCount: number;
+  foggerPipeMeters: number;
+  foggerCostNPR: number;
+  waterTankLiters: 0 | 1000 | 2000;
+  waterTankCostNPR: number;
+  transportNPR: number;
   lumpsumNPR: number;
   installationRatePerSqmNPR: number;
   installationCostNPR: number;
@@ -304,6 +346,10 @@ export interface AgentEstimationResult {
     specTier: AgentSpecTier;
     pierShape: "square" | "circular";
     topVentHeightM: number;
+    topVentSides: 1 | 2;
+    hasArchWebStruts: boolean;
+    archWebStrutsNetM: number;
+    sidewallRailNetM: number;
     topVentSteelNetM: number;
     topVentNetAreaSqm: number;
     topVentNetMeshName: string;
@@ -486,6 +532,9 @@ export function calculateAgentEstimation(
         ? 0.9
         : 0
   );
+  const topVentSides: 1 | 2 = input.topVentSides === 2 ? 2 : 1;
+  const includeRollupCurtains = Boolean(input.includeRollupCurtains);
+  const hasJali = Boolean(input.jaliId && input.jaliId !== "NONE");
 
   const specPipes =
     AGENT_SPEC_PIPES[specTier]?.[input.pipeMaterialType] ??
@@ -516,24 +565,34 @@ export function calculateAgentEstimation(
 
   const singleColLenM = gutterHeightM + pitDepthM;
   const colNetM = totalColumns * singleColLenM;
+  const nFramesTotal = numPillarLinesLength * numSpansWidth;
+  const hasArchWebStruts = Boolean(
+    isNvgh && input.topShape === "Curve" && spanWidthM >= 6.0
+  );
+  const archWebStrutLenM = Math.hypot(spanWidthM / 4, riseExactM * 0.72);
+  const archWebStrutsNetM = hasArchWebStruts
+    ? round2(nFramesTotal * 2 * archWebStrutLenM)
+    : 0;
   const diagonalWebsPerFrameM =
     input.topShape === "InverseV" ? 2 * Math.hypot(spanWidthM / 4, riseExactM / 2) : 0;
-  const trussWebsNetM = numPillarLinesLength * numSpansWidth * diagonalWebsPerFrameM;
+  const trussWebsNetM = nFramesTotal * diagonalWebsPerFrameM;
   const archNetM =
-    numPillarLinesLength *
-    numSpansWidth *
+    nFramesTotal *
     (roofSpanExactM + spanWidthM + riseExactM + diagonalWebsPerFrameM);
   const purlinLines = numSpansWidth + (numSpansWidth + 1) + numSpansWidth * 2;
   const longitudinalPurlinNetM = purlinLines * lengthM;
-  const endWallGirtsNetM = 2 * widthM * 2;
+  const sidewallRailNetM =
+    isNvgh && (hasJali || includeRollupCurtains) ? round2(4 * lengthM) : 0;
+  const endWallGirtsNetM = round2(2 * widthM * 2 + sidewallRailNetM);
   const topVentSteelNetM =
     topVentHeightM > 0
-      ? round2(numPillarLinesLength * numSpansWidth * topVentHeightM + numSpansWidth * lengthM)
+      ? round2(nFramesTotal * topVentHeightM + numSpansWidth * lengthM)
       : 0;
   const purlinNetM = longitudinalPurlinNetM + endWallGirtsNetM + topVentSteelNetM;
   const braceNetM =
     4 * Math.hypot(effectiveBaySpacingM, gutterHeightM) +
-    4 * numSpansWidth * Math.hypot(effectiveBaySpacingM, roofSpanExactM / 2);
+    4 * numSpansWidth * Math.hypot(effectiveBaySpacingM, roofSpanExactM / 2) +
+    archWebStrutsNetM;
   const numDoors = areaSqm > 500 ? 2 : 1;
   const doorFrameNetM = numDoors * 14.0;
 
@@ -565,7 +624,6 @@ export function calculateAgentEstimation(
     };
   };
 
-  const nFramesTotal = numPillarLinesLength * numSpansWidth;
   const chordNetM = hasDistinctChordPipe ? nFramesTotal * spanWidthM : 0;
   const archOnlyNetM = archNetM - chordNetM;
   const colMembers: PipeCutMember[] = [
@@ -598,6 +656,9 @@ export function calculateAgentEstimation(
   const purlinMembers: PipeCutMember[] = [
     { label: "Longitudinal Purlin", lengthM, count: purlinLines, allowSplice: true },
     { label: "End-Wall Girt", lengthM: spanWidthM, count: 4 * numSpansWidth },
+    ...(sidewallRailNetM > 0
+      ? [{ label: "Sidewall Curtain/Apron Rail", lengthM, count: 4, allowSplice: true }]
+      : []),
     ...(topVentHeightM > 0
       ? [
           {
@@ -625,6 +686,15 @@ export function calculateAgentEstimation(
       lengthM: Math.hypot(effectiveBaySpacingM, roofSpanExactM / 2),
       count: 4 * numSpansWidth,
     },
+    ...(hasArchWebStruts
+      ? [
+          {
+            label: "Arch Diagonal Web Strut",
+            lengthM: archWebStrutLenM,
+            count: nFramesTotal * 2,
+          },
+        ]
+      : []),
   ];
   const doorMembers: PipeCutMember[] = [
     { label: "Door Jamb", lengthM: 2.2, count: 2 * numDoors },
@@ -873,7 +943,6 @@ export function calculateAgentEstimation(
   // =========================================================================
   // 4. JALI / MESH (Sidewall optional; top ridge vent mesh priced when active)
   // =========================================================================
-  const hasJali = Boolean(input.jaliId && input.jaliId !== "NONE");
   const mesh = hasJali
     ? catalog.meshes.find((m) => m.id === input.jaliId) ?? null
     : null;
@@ -885,7 +954,8 @@ export function calculateAgentEstimation(
     null;
 
   const jaliOverlapPct = 8;
-  const topVentNetExactSqm = topVentHeightM > 0 ? numSpansWidth * lengthM * topVentHeightM : 0;
+  const topVentNetExactSqm =
+    topVentHeightM > 0 ? topVentSides * numSpansWidth * lengthM * topVentHeightM : 0;
   const topVentNetAreaSqm =
     topVentHeightM > 0 ? Math.ceil(topVentNetExactSqm * (1 + jaliOverlapPct / 100)) : 0;
   const topVentNetMeshName =
@@ -991,6 +1061,216 @@ export function calculateAgentEstimation(
   );
 
   // =========================================================================
+  // 6B. TIER 1 HARDWARE KIT, ROLL-UP CURTAINS, SHADE/HAIL, FOGGER, TANK & TRANSPORT
+  // =========================================================================
+  const accRate = (code: string, fallback: number) =>
+    catalog.accessories.find((a) => a.code === code && a.isActive)?.rateNPR ??
+    fallback;
+
+  const hardwareItems: AgentHardwareItem[] = [];
+  if (input.includeHardwareKit) {
+    const cProfileMeters = Math.ceil(
+      (perimeterM * 2 +
+        2 * numSpansWidth * roofSpanExactM +
+        (topVentHeightM > 0 ? 2 * numSpansWidth * lengthM : 0) +
+        (includeRollupCurtains ? perimeterM : 0)) *
+        1.05
+    );
+    const zigzagMeters = Math.ceil(cProfileMeters * 1.05);
+    const clampsQty =
+      totalColumns * 3 + nFramesTotal * 4 + (topVentHeightM > 0 ? nFramesTotal * 2 : 0);
+    const boltsKg = Math.ceil(totalColumns * (isNvgh ? 1.5 : 0.8));
+    const apronSqm = Math.ceil(perimeterM * 0.65 * 1.08);
+    const doorSets = numDoors;
+    const rollupSets =
+      hasJali || includeRollupCurtains
+        ? 2 + (topVentHeightM > 0 && includeRollupCurtains ? topVentSides : 0)
+        : 0;
+    const gutterMeters = isNvgh
+      ? Math.ceil((numSpansWidth + 1) * lengthM)
+      : numSpansWidth > 1
+        ? Math.ceil((numSpansWidth - 1) * lengthM)
+        : 0;
+
+    const pushHw = (
+      code: AgentHardwareItem["code"],
+      labelEn: string,
+      labelNe: string,
+      quantity: number,
+      unit: string,
+      rateNPR: number,
+      noteEn: string,
+      noteNe: string
+    ) => {
+      if (quantity <= 0) return;
+      hardwareItems.push({
+        code,
+        label: isNe ? labelNe : labelEn,
+        quantity,
+        unit,
+        rateNPR,
+        amountNPR: round2(quantity * rateNPR),
+        note: isNe ? noteNe : noteEn,
+      });
+    };
+
+    pushHw(
+      "HW-01",
+      "GI / Aluminum C-Profile Locking Channel",
+      "GI / आल्मुनियम C-प्रोफाइल च्यानल",
+      cProfileMeters,
+      "m",
+      accRate("C_PROFILE", 95),
+      "Perimeter, gable arches & vent lock lines (+5%)",
+      "घेरा, ग्याबल आर्च र भेन्ट लक लाइन (+५%)"
+    );
+    pushHw(
+      "HW-02",
+      "PVC-Coated Zigzag Spring Wire",
+      "PVC कोटेड जिगज्याग स्प्रिङ तार",
+      zigzagMeters,
+      "m",
+      accRate("ZIGZAG_WIRE", 42),
+      "Film & net locking wire (+5% over C-profile)",
+      "पोलिमर र जाली कस्ने तार (C-प्रोफाइल +५%)"
+    );
+    pushHw(
+      "HW-03",
+      "GI Pipe Clamps / Cross Connectors",
+      "GI पाइप क्ल्याम्प / क्रस कनेक्टर",
+      clampsQty,
+      "pcs",
+      accRate("PIPE_CLAMP", 110),
+      "Column, arch, purlin & vent node clamps",
+      "पिलर, आर्च, पर्लिन र भेन्ट जोर्नी क्ल्याम्प"
+    );
+    pushHw(
+      "HW-04",
+      "Nut-Bolts, Washers & SDS Tek Screws",
+      "नट-बोल्ट, वासर र SDS स्क्रु",
+      boltsKg,
+      "kg",
+      accRate("NUT_BOLTS", 480),
+      isNvgh ? "Heavy-duty fastener allowance (1.5 kg/col)" : "Standard fastener allowance (0.8 kg/col)",
+      isNvgh ? "हेभी ड्युटी फास्टनर (१.५ के.जी./पिलर)" : "साधारण फास्टनर (०.८ के.जी./पिलर)"
+    );
+    pushHw(
+      "HW-05",
+      "UV Poly Apron Sheet (300 GSM Silpaulin)",
+      "युभी पोली एप्रोन सिट (३०० GSM सिलपोलिन)",
+      apronSqm,
+      "m²",
+      accRate("APRON_SHEET", 90),
+      "Perimeter 0.65m splash/skirt guard (+8%)",
+      "चारैतिर ०.६५ मि. तलको एप्रोन (+८%)"
+    );
+    pushHw(
+      "HW-06",
+      "Entry Door Hardware Kit (Complete)",
+      "प्रवेश ढोका हार्डवेयर सेट (पूर्ण)",
+      doorSets,
+      "set",
+      accRate("DOOR_KIT", 12500),
+      "Hinges, latch, handle, track & frame seals",
+      "कब्जा, चुकुल, ह्यान्डल र सिल सेट"
+    );
+    if (rollupSets > 0) {
+      pushHw(
+        "HW-07",
+        "Manual Roll-Up Gearbox & Connecting Rod Set",
+        "रोल-अप गियरबक्स र कनेक्टिङ रड सेट",
+        rollupSets,
+        "set",
+        accRate("ROLLUP_GEARBOX", 8500),
+        topVentHeightM > 0 && includeRollupCurtains
+          ? `2 sidewall + ${topVentSides} top-vent manual crank sets`
+          : "2 sidewall manual crank sets",
+        topVentHeightM > 0 && includeRollupCurtains
+          ? `२ साइडवाल + ${toDevanagariDigits(topVentSides)} टप-भेन्ट गियर सेट`
+          : "२ साइडवाल रोल-अप गियर सेट"
+      );
+    }
+    if (gutterMeters > 0) {
+      pushHw(
+        "HW-08",
+        "GI Rainwater Gutter Channel",
+        "GI वर्षा पानी गटर च्यानल",
+        gutterMeters,
+        "m",
+        accRate("GUTTER_CHANNEL", 450),
+        isNvgh
+          ? `${numSpansWidth + 1} eave/valley gutter line(s)`
+          : `${numSpansWidth - 1} valley gutter line(s)`,
+        isNvgh
+          ? `${toDevanagariDigits(numSpansWidth + 1)} साइड/भ्याली गटर लाइन`
+          : `${toDevanagariDigits(numSpansWidth - 1)} भ्याली गटर लाइन`
+      );
+    }
+  }
+  const hardwareSubtotalNPR = round2(
+    hardwareItems.reduce((sum, item) => sum + item.amountNPR, 0)
+  );
+
+  // Roll-up UV poly curtains (sidewall + above-vent + top ridge vent flaps)
+  const curtainHt = Math.min(
+    gutterHeightM - 0.65,
+    Math.max(0.5, input.sidewallNetHeightM || 1.7)
+  );
+  const aboveVentHt = Math.max(0, gutterHeightM - curtainHt - 0.65);
+  const rollupCurtainPolymerSqm = includeRollupCurtains
+    ? Math.ceil(
+        (perimeterM * (curtainHt + 0.2) +
+          perimeterM * (aboveVentHt > 0 ? aboveVentHt + 0.1 : 0) +
+          (topVentHeightM > 0
+            ? topVentSides * numSpansWidth * lengthM * (topVentHeightM + 0.2)
+            : 0)) *
+          1.05
+      )
+    : 0;
+  const rollupCurtainCostNPR = round2(
+    rollupCurtainPolymerSqm * polymerRatePerSqmNPR
+  );
+
+  // Internal 50% shade screen & External anti-hail net
+  const internalShadeSqm = input.includeInternalShade
+    ? Math.ceil(areaSqm * 1.12)
+    : 0;
+  const internalShadeCostNPR = round2(internalShadeSqm * 100);
+
+  const hailNetRate =
+    catalog.meshes.find(
+      (m) => m.id === "default-hail-net" || m.meshCategory === "Hail Net"
+    )?.ratePerSqmNPR ?? 70;
+  const antiHailNetSqm = input.includeAntiHailNet
+    ? Math.ceil(roofSurfaceWidthExactM * lengthM * 1.08)
+    : 0;
+  const antiHailNetCostNPR = round2(antiHailNetSqm * hailNetRate);
+
+  // 4-way Fogger / Misting System
+  const foggerNozzlesCount = input.includeFogger
+    ? Math.max(4, Math.ceil(areaSqm / 12))
+    : 0;
+  const foggerPipeMeters = input.includeFogger
+    ? Math.ceil(numSpansWidth * 2 * lengthM * 1.02)
+    : 0;
+  const foggerCostNPR = input.includeFogger
+    ? round2(foggerNozzlesCount * 550 + foggerPipeMeters * 220)
+    : 0;
+
+  // Water Storage Tank (1,000 L / 2,000 L)
+  const waterTankLiters: 0 | 1000 | 2000 =
+    input.waterTankLiters === 2000
+      ? 2000
+      : input.waterTankLiters === 1000
+        ? 1000
+        : 0;
+  const waterTankCostNPR =
+    waterTankLiters === 2000 ? 19500 : waterTankLiters === 1000 ? 10000 : 0;
+
+  // Transportation Charge
+  const transportNPR = round2(Math.max(0, Number(input.transportNPR) || 0));
+
+  // =========================================================================
   // 7. LUMPSUM (लमसम्) & INSTALLATION COST
   // =========================================================================
   const lumpsumNPR = round2(Math.max(0, Number(input.lumpsumNPR) || 0));
@@ -1006,10 +1286,17 @@ export function calculateAgentEstimation(
       m15CostNPR +
       polymerCostNPR +
       jaliCostNPR +
+      hardwareSubtotalNPR +
+      rollupCurtainCostNPR +
+      internalShadeCostNPR +
+      antiHailNetCostNPR +
       irrigationCostNPR +
+      foggerCostNPR +
+      waterTankCostNPR +
       motorCostNPR +
       autoMixtureCostNPR +
       sensorsSubtotalNPR +
+      transportNPR +
       lumpsumNPR +
       installationCostNPR
   );
@@ -1118,6 +1405,72 @@ export function calculateAgentEstimation(
     },
   ];
 
+  if (rollupCurtainCostNPR > 0) {
+    lineItems.push({
+      id: "rollup-curtains",
+      label: isNe
+        ? "रोल-अप युभी पोली पर्दा (साइड/ग्याबल/भेन्ट)"
+        : "Roll-Up UV Poly Curtains",
+      detail: isNe
+        ? `साइडवाल, माथिल्लो ग्याबल र ${toDevanagariDigits(topVentSides)}-तर्फी भेन्ट फ्ल्याप (+५% ओभरल्याप)`
+        : `Sidewall, above-vent & ${topVentSides}-sided ridge vent flaps (+5%)`,
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(rollupCurtainPolymerSqm)} व.मि.`
+        : `${rollupCurtainPolymerSqm} sq.m`,
+      unitRateLabel: isNe
+        ? `${formatNPRLocalized(polymerRatePerSqmNPR, lang, { decimals: 0 })}/व.मि.`
+        : `${formatNPR(polymerRatePerSqmNPR, { decimals: 0 })}/sq.m`,
+      amountNPR: rollupCurtainCostNPR,
+    });
+  }
+  if (internalShadeCostNPR > 0) {
+    lineItems.push({
+      id: "internal-shade",
+      label: isNe ? "भित्री ५०% छहारी जाली (सेड नेट)" : "Internal 50% Shade Screen",
+      detail: isNe
+        ? `कुल क्षेत्रफल +१२% फोल्ड/फिक्सिङ (${toDevanagariDigits(internalShadeSqm)} व.मि.)`
+        : `Footprint area +12% overlap & fixing (${internalShadeSqm} sq.m)`,
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(internalShadeSqm)} व.मि.`
+        : `${internalShadeSqm} sq.m`,
+      unitRateLabel: isNe ? `${formatNPRLocalized(100, lang, { decimals: 0 })}/व.मि.` : `${formatNPR(100, { decimals: 0 })}/sq.m`,
+      amountNPR: internalShadeCostNPR,
+    });
+  }
+  if (antiHailNetCostNPR > 0) {
+    lineItems.push({
+      id: "anti-hail-net",
+      label: isNe
+        ? "बाहिरी असिना छेक्ने जाली (एन्टी-हेल नेट)"
+        : "External Anti-Hail Net (70-75 GSM)",
+      detail: isNe
+        ? `छानो सतह +८% मार्जिन (${toDevanagariDigits(antiHailNetSqm)} व.मि.)`
+        : `Roof surface +8% fastening margin (${antiHailNetSqm} sq.m)`,
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(antiHailNetSqm)} व.मि.`
+        : `${antiHailNetSqm} sq.m`,
+      unitRateLabel: isNe
+        ? `${formatNPRLocalized(hailNetRate, lang, { decimals: 0 })}/व.मि.`
+        : `${formatNPR(hailNetRate, { decimals: 0 })}/sq.m`,
+      amountNPR: antiHailNetCostNPR,
+    });
+  }
+  if (hardwareSubtotalNPR > 0) {
+    lineItems.push({
+      id: "hardware-kit",
+      label: isNe
+        ? `हार्डवेयर तथा क्ल्याडिङ किट (${toDevanagariDigits(hardwareItems.length)} प्रकार)`
+        : `Structure & Cladding Hardware Kit (${hardwareItems.length} items)`,
+      detail: isNe
+        ? "C-प्रोफाइल, जिगज्याग, क्ल्याम्प, नट-बोल्ट, एप्रोन, ढोका र गटर/रोल-अप सेट"
+        : "C-profile, zigzag wire, clamps, bolts, apron, door kit & gutters/roll-ups",
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(hardwareItems.length)} बुँदा`
+        : `${hardwareItems.length} items`,
+      unitRateLabel: isNe ? "आइटम अनुसार" : "Itemized",
+      amountNPR: hardwareSubtotalNPR,
+    });
+  }
   if (input.includeIrrigation) {
     lineItems.push({
       id: "irrigation",
@@ -1174,6 +1527,44 @@ export function calculateAgentEstimation(
         : `${sensorLines.reduce((a, b) => a + b.qty, 0)} unit(s)`,
       unitRateLabel: isNe ? "बहु-सामान" : "Multi-item",
       amountNPR: sensorsSubtotalNPR,
+    });
+  }
+  if (foggerCostNPR > 0) {
+    lineItems.push({
+      id: "fogger",
+      label: isNe ? "४-वे फगर / मिस्टिङ प्रणाली" : "4-Way Fogger / Misting System",
+      detail: isNe
+        ? `${toDevanagariDigits(foggerNozzlesCount)} फगर नोजल + ${toDevanagariDigits(foggerPipeMeters)} मि. हेडर पाइप`
+        : `${foggerNozzlesCount} 4-way nozzles + ${foggerPipeMeters}m misting pipe`,
+      qtyLabel: isNe
+        ? `${toDevanagariDigits(foggerNozzlesCount)} नोजल`
+        : `${foggerNozzlesCount} nozzles`,
+      unitRateLabel: isNe ? "किट दर" : "Kit rate",
+      amountNPR: foggerCostNPR,
+    });
+  }
+  if (waterTankCostNPR > 0) {
+    lineItems.push({
+      id: "water-tank",
+      label: isNe
+        ? `पानी ट्याङ्की (${toDevanagariDigits(waterTankLiters)} लिटर)`
+        : `Water Storage Tank (${waterTankLiters} L)`,
+      detail: isNe
+        ? "HDP पोलिथिन सिँचाइ भण्डारण ट्याङ्की"
+        : "HDP poly irrigation storage tank",
+      qtyLabel: isNe ? "१ थान" : "1 unit",
+      unitRateLabel: formatNPRLocalized(waterTankCostNPR, lang, { decimals: 0 }),
+      amountNPR: waterTankCostNPR,
+    });
+  }
+  if (transportNPR > 0) {
+    lineItems.push({
+      id: "transport",
+      label: isNe ? "ढुवानी खर्च (ट्रान्सपोर्ट)" : "Transportation Charge",
+      detail: isNe ? "साइटसम्म सामग्री ढुवानी" : "Material delivery to project site",
+      qtyLabel: isNe ? "लमसम्" : "Lump sum",
+      unitRateLabel: isNe ? "प्रत्यक्ष रकम" : "Direct entry",
+      amountNPR: transportNPR,
     });
   }
   if (lumpsumNPR > 0) {
@@ -1272,6 +1663,20 @@ export function calculateAgentEstimation(
     autoMixtureCostNPR,
     sensorLines,
     sensorsSubtotalNPR,
+    hardwareItems,
+    hardwareSubtotalNPR,
+    rollupCurtainPolymerSqm,
+    rollupCurtainCostNPR,
+    internalShadeSqm,
+    internalShadeCostNPR,
+    antiHailNetSqm,
+    antiHailNetCostNPR,
+    foggerNozzlesCount,
+    foggerPipeMeters,
+    foggerCostNPR,
+    waterTankLiters,
+    waterTankCostNPR,
+    transportNPR,
     lumpsumNPR,
     installationRatePerSqmNPR,
     installationCostNPR,
@@ -1290,6 +1695,10 @@ export function calculateAgentEstimation(
       specTier,
       pierShape,
       topVentHeightM,
+      topVentSides,
+      hasArchWebStruts,
+      archWebStrutsNetM,
+      sidewallRailNetM,
       topVentSteelNetM,
       topVentNetAreaSqm,
       topVentNetMeshName,

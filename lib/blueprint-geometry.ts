@@ -47,6 +47,7 @@ export interface BlueprintInput {
   pierSizeM: number;
   pierShape?: "square" | "circular";
   topVentHeightM?: number;
+  hasArchWebStruts?: boolean;
   pipeMaterialType: string;
   apronHeightM: number;
   sidewallVentHeightM: number;

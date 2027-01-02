@@ -176,4 +176,21 @@ describe("Blueprint CAD Geometry & AutoCAD R12 DXF Export", () => {
     // Plan circular pier uses radius 0.225 (half of 0.45m) on STEEL_MAIN layer
     expect(dxf).toMatch(/CIRCLE\r?\n8\r?\nSTEEL_MAIN\r?\n10\r?\n[^\r\n]+\r?\n20\r?\n[^\r\n]+\r?\n30\r?\n0\r?\n40\r?\n0\.225/);
   });
+
+  it("emits diagonal arch web struts on STEEL_SEC for curved arches when hasArchWebStruts is true", () => {
+    const withoutWebs = buildGreenhouseDxf({
+      ...sampleInput,
+      roofShape: "Curve",
+      hasArchWebStruts: false,
+    });
+    const withWebs = buildGreenhouseDxf({
+      ...sampleInput,
+      roofShape: "Curve",
+      hasArchWebStruts: true,
+    });
+    const countSteelSecLines = (dxf: string) =>
+      (dxf.match(/LINE\r?\n8\r?\nSTEEL_SEC\r?\n/g) || []).length;
+    // 2 spans * 2 diagonal web struts = 4 extra STEEL_SEC lines in Section A-A
+    expect(countSteelSecLines(withWebs) - countSteelSecLines(withoutWebs)).toBe(4);
+  });
 });

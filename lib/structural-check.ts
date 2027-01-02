@@ -53,6 +53,7 @@ export interface StructuralCheckInput {
   pierSizeM?: number;
   pitSizeM?: number;
   topVentHeightM?: number;
+  hasArchWebStruts?: boolean;
   totalSteelWeightKg?: number;
   stockCuttingPlans?: PipeCuttingPlanResult[];
 
@@ -578,9 +579,10 @@ export function runPreliminaryStructuralChecks(
   // CHK-02: Roof Arch / Gable Rafter Bending (IS 800 Cl. 8.2)
   // -------------------------------------------------------------------------
   const trussQuKnm = factoredRoofLoadKpa * effectiveBaySpacingM;
+  const hasArchWeb = Boolean(input.roofShape === "Curve" && input.hasArchWebStruts);
   const trussEffectiveSpanM =
-    input.roofShape === "V"
-      ? (roofSpanSurfaceLengthM / 2) / 2 // web-strut supported half rafter
+    input.roofShape === "V" || hasArchWeb
+      ? (roofSpanSurfaceLengthM / 2) / 2 // web-strut supported half rafter / trussed arch
       : spanWidthM / 2; // tied arch effective half-span bending segment
   const trussMuKnm =
     input.roofShape === "V"
@@ -727,12 +729,16 @@ export function runPreliminaryStructuralChecks(
       title:
         input.roofShape === "V"
           ? "Gable Rafter / Truss Flexural Capacity"
-          : "Curved Arch Hoop Flexural Capacity",
+          : hasArchWeb
+            ? "Trussed Arch Hoop Flexural Capacity (w/ Diag. Webs)"
+            : "Curved Arch Hoop Flexural Capacity",
       standardRef: "IS 800:2007 Cl. 8.2",
       formula:
         input.roofShape === "V"
           ? "Mu = qu·Lseg²/8 ≤ Md = Zp·fy/γm0"
-          : "Mu = qu·(S/2)²/10 ≤ Md = Zp·fy/γm0",
+          : hasArchWeb
+            ? "Mu = qu·(S_arc/4)²/10 ≤ Md (trussed arch w/ diag. webs)"
+            : "Mu = qu·(S/2)²/10 ≤ Md = Zp·fy/γm0",
       demandLabel: `Mu=${r2(trussMuKnm)} kN·m (qu=${r2(trussQuKnm)} kN/m)`,
       capacityLabel: `Md=${r2(trussMdKnm)} kN·m`,
       ratio: r2(chk02Ratio),

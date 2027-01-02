@@ -436,6 +436,15 @@ export const DEFAULT_AGENT_CATALOG: MasterCatalog = {
       description: "Heavy black shade net for ornamentals & nursery hardening",
       isActive: true,
     },
+    {
+      id: "default-hail-net",
+      name: "External Anti-Hail Stone Net (70-75 GSM, असिना जाली)",
+      meshCategory: "Hail Net",
+      rollWidthM: 4.0,
+      ratePerSqmNPR: 70,
+      description: "Tear-resistant UV HDPE external anti-hail net mounted above roof film",
+      isActive: true,
+    },
   ],
   accessories: [
     {
@@ -515,6 +524,16 @@ export const DEFAULT_AGENT_CATALOG: MasterCatalog = {
       unit: "meter",
       rateNPR: 450,
       defaultFormulaRule: "MULTISPAN_VALLEY_LENGTH",
+      formulaMultiplier: 1.0,
+      isActive: true,
+    },
+    {
+      id: "default-acc-rollup",
+      code: "ROLLUP_GEARBOX",
+      name: "Manual Roll-Up Gearbox & Connecting Rod Set",
+      unit: "set",
+      rateNPR: 8500,
+      defaultFormulaRule: "ROLLUP_SETS",
       formulaMultiplier: 1.0,
       isActive: true,
     },

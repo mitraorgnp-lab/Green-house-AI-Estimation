@@ -427,4 +427,88 @@ describe("Engineering Estimate & Measurement Book (MB) Consistency", () => {
       expect(Math.abs(partsSum - result.subTotalNPR)).toBeLessThanOrEqual(0.01);
     }
   );
+
+  it.each(["en", "ne"] as const)(
+    "reconciles all Tier 1 MB/BOQ items and totals strictly in %s mode",
+    (lang) => {
+      const input = makeInput({
+        lengthM: 24,
+        widthM: 8,
+        specTier: "govt-nvgh-2081",
+        topShape: "Curve",
+        jaliId: "default-mesh-40",
+        sidewallNetHeightM: 1.7,
+        topVentSides: 2,
+        includeHardwareKit: true,
+        includeRollupCurtains: true,
+        includeInternalShade: true,
+        includeAntiHailNet: true,
+        includeFogger: true,
+        waterTankLiters: 1000,
+        transportNPR: 20000,
+        lang,
+      });
+      const result = calculateAgentEstimation(input, DEFAULT_AGENT_CATALOG);
+      const pkg = buildEngineeringEstimatePackage({
+        projectId: `TIER1-${lang.toUpperCase()}`,
+        customerName: "DoAR Lumle Test",
+        customerPhone: "9800000000",
+        location: input.location,
+        lengthM: input.lengthM,
+        widthM: input.widthM,
+        gutterHeightM: input.gutterHeightM,
+        ridgeHeightM: result.effectiveRidgeHeightM,
+        columnSpacingM: input.columnSpacingM,
+        pipeMaterialType: input.pipeMaterialType,
+        sidewallNetHeightM: input.sidewallNetHeightM,
+        includeIrrigation: input.includeIrrigation,
+        dripLinesPerDam: input.dripLinesPerDam,
+        includeMotor: input.includeMotor,
+        includeAutoMixture: input.includeAutoMixture,
+        lumpsumNote: input.lumpsumNote ?? "",
+        settings: DEFAULT_AGENT_CATALOG.settings,
+        result,
+        lang,
+      });
+
+      const mbCodes = new Set(pkg.mbRows.map((r) => r.itemCode));
+      const estCodes = new Set(pkg.estimateRows.map((r) => r.itemCode));
+      for (const code of [
+        "HW-01",
+        "HW-02",
+        "HW-03",
+        "HW-04",
+        "HW-05",
+        "HW-06",
+        "HW-07",
+        "HW-08",
+        "CV-03",
+        "CV-04",
+        "CV-05",
+        "CV-06",
+        "IR-05",
+        "IR-06",
+      ]) {
+        expect(mbCodes.has(code)).toBe(true);
+        expect(estCodes.has(code)).toBe(true);
+      }
+      expect(estCodes.has("TR-01")).toBe(true);
+
+      const cv03 = pkg.mbRows.find((r) => r.itemCode === "CV-03")!;
+      expect(cv03.nos).toBe(2);
+      expect(cv03.formula).toContain("2 ×");
+
+      for (const row of pkg.estimateRows) {
+        const expected = Math.round(row.quantity * row.rateNPR * 100) / 100;
+        expect(expected).toBe(row.amountNPR);
+      }
+      const partsSum =
+        pkg.partTotals.A +
+        pkg.partTotals.B +
+        pkg.partTotals.C +
+        pkg.partTotals.D +
+        pkg.partTotals.E;
+      expect(Math.abs(partsSum - result.subTotalNPR)).toBeLessThanOrEqual(0.01);
+    }
+  );
 });

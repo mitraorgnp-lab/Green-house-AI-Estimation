@@ -290,6 +290,11 @@ export function buildGreenhouseDxf(input: BlueprintInput): string {
     if (input.roofShape === "V") {
       dxf.line("STEEL_SEC", centerX, secY + input.gutterHeightM, centerX - spanW / 4, secY + (input.gutterHeightM + input.ridgeHeightM) / 2);
       dxf.line("STEEL_SEC", centerX, secY + input.gutterHeightM, centerX + spanW / 4, secY + (input.gutterHeightM + input.ridgeHeightM) / 2);
+    } else if (input.hasArchWebStruts) {
+      const quarterLeft = pts[Math.floor(pts.length / 4)];
+      const quarterRight = pts[Math.floor((pts.length * 3) / 4)];
+      dxf.line("STEEL_SEC", centerX, secY + input.gutterHeightM, centerX + quarterLeft[0], secY + quarterLeft[1]);
+      dxf.line("STEEL_SEC", centerX, secY + input.gutterHeightM, centerX + quarterRight[0], secY + quarterRight[1]);
     }
   }
 

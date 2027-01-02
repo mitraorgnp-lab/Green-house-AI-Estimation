@@ -243,6 +243,7 @@ export function AgentEstimationStudio({
   const [pierDiameterOrWidthM, setPierDiameterOrWidthM] = useState<number>(0.3);
   const [pierDepthM, setPierDepthM] = useState<number>(0.6);
   const [topVentHeightM, setTopVentHeightM] = useState<number>(0);
+  const [topVentSides, setTopVentSides] = useState<1 | 2>(1);
   const [topShape, setTopShape] = useState<AgentTopShape>("Curve");
   const [pipeMaterialType, setPipeMaterialType] =
     useState<PipeMaterialType>("GI Pipe");
@@ -254,6 +255,7 @@ export function AgentEstimationStudio({
       setPierDiameterOrWidthM(0.45);
       setPierDepthM(0.9);
       setTopVentHeightM(0.9);
+      setIncludeRollupCurtains(true);
       if (jaliId === "NONE") {
         const mesh40 =
           catalog.meshes.find((m) => m.isActive && m.name.includes("40")) ??
@@ -265,6 +267,8 @@ export function AgentEstimationStudio({
       setPierDiameterOrWidthM(0.3);
       setPierDepthM(0.6);
       setTopVentHeightM(0);
+      setTopVentSides(1);
+      setIncludeRollupCurtains(false);
     }
   };
   const [polymerFamily, setPolymerFamily] = useState<"UV Polymer" | "Seal Polymer">(
@@ -299,18 +303,25 @@ export function AgentEstimationStudio({
     if (first) setPolymerId(first.id);
   };
 
-  // Jali / Mesh
+  // Jali / Mesh & Tier 1 Farm Add-Ons
   const [jaliId, setJaliId] = useState<string>("NONE");
   const [sidewallNetHeightM, setSidewallNetHeightM] = useState(2.0);
+  const [includeHardwareKit, setIncludeHardwareKit] = useState(true);
+  const [includeRollupCurtains, setIncludeRollupCurtains] = useState(false);
+  const [includeInternalShade, setIncludeInternalShade] = useState(false);
+  const [includeAntiHailNet, setIncludeAntiHailNet] = useState(false);
 
   // Irrigation, Motor, Auto Mixture & Sensors
   const [includeIrrigation, setIncludeIrrigation] = useState(true);
   const [dripLinesPerDam, setDripLinesPerDam] = useState(2);
+  const [includeFogger, setIncludeFogger] = useState(false);
+  const [waterTankLiters, setWaterTankLiters] = useState<0 | 1000 | 2000>(0);
   const [includeMotor, setIncludeMotor] = useState(false);
   const [includeAutoMixture, setIncludeAutoMixture] = useState(false);
   const [selectedSensors, setSelectedSensors] = useState<SelectedSensorQty[]>([]);
 
-  // Lumpsum & VAT
+  // Transport, Lumpsum & VAT
+  const [transportNPR, setTransportNPR] = useState(0);
   const [lumpsumNPR, setLumpsumNPR] = useState(10000);
   const [lumpsumNote, setLumpsumNote] = useState(
     "Small irons, थाक्रा (stakes), binding wire & consumables"
@@ -405,16 +416,24 @@ export function AgentEstimationStudio({
           pierDiameterOrWidthM,
           pierDepthM,
           topVentHeightM,
+          topVentSides,
           topShape,
           pipeMaterialType,
           polymerId,
           jaliId,
           sidewallNetHeightM,
+          includeHardwareKit,
+          includeRollupCurtains,
+          includeInternalShade,
+          includeAntiHailNet,
           includeIrrigation,
           dripLinesPerDam,
+          includeFogger,
+          waterTankLiters,
           includeMotor,
           includeAutoMixture,
           selectedSensors,
+          transportNPR,
           lumpsumNPR,
           lumpsumNote,
           includeVat,
@@ -437,16 +456,24 @@ export function AgentEstimationStudio({
       pierDiameterOrWidthM,
       pierDepthM,
       topVentHeightM,
+      topVentSides,
       topShape,
       pipeMaterialType,
       polymerId,
       jaliId,
       sidewallNetHeightM,
+      includeHardwareKit,
+      includeRollupCurtains,
+      includeInternalShade,
+      includeAntiHailNet,
       includeIrrigation,
       dripLinesPerDam,
+      includeFogger,
+      waterTankLiters,
       includeMotor,
       includeAutoMixture,
       selectedSensors,
+      transportNPR,
       lumpsumNPR,
       lumpsumNote,
       includeVat,
@@ -1071,6 +1098,32 @@ export function AgentEstimationStudio({
                           <option value={1.0}>{tr("1.00 m", "१.०० मि.")}</option>
                         </select>
                       </label>
+                      {topVentHeightM > 0 && (
+                        <label className="space-y-1 sm:col-span-3">
+                          <span className="block text-[10px] font-bold uppercase text-[#355c3d]">
+                            {tr("Top Vent Sides", "माथिल्लो भेन्ट साइड")}
+                          </span>
+                          <div className="grid grid-cols-2 gap-2">
+                            {([1, 2] as const).map((sides) => (
+                              <button
+                                key={sides}
+                                type="button"
+                                aria-pressed={topVentSides === sides}
+                                onClick={() => setTopVentSides(sides)}
+                                className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                                  topVentSides === sides
+                                    ? "border-[#153d2b] bg-[#153d2b] text-white"
+                                    : "border-[#c7d3c4] bg-white text-[#153d2b] hover:bg-[#edf3ec]"
+                                }`}
+                              >
+                                {sides === 1
+                                  ? tr("1-Sided Vent", "एक-तर्फी भेन्ट")
+                                  : tr("2-Sided Vent", "दुई-तर्फी भेन्ट")}
+                              </button>
+                            ))}
+                          </div>
+                        </label>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1235,6 +1288,55 @@ export function AgentEstimationStudio({
                     );
                   })}
                 </div>
+
+                {/* Optional Roof Protection Add-Ons */}
+                <div className="ae-choice-grid mt-2">
+                  <label className="ae-choice">
+                    <span className="ae-choice-title">
+                      <span>{tr("Internal Shade Screen (50%)", "भित्री ५०% छहारी जाली")}</span>
+                      <input
+                        type="checkbox"
+                        checked={includeInternalShade}
+                        onChange={(e) => setIncludeInternalShade(e.target.checked)}
+                      />
+                    </span>
+                    <span className="ae-choice-detail">
+                      {includeInternalShade
+                        ? isNe
+                          ? `${toDevanagariDigits(result.internalShadeSqm)} व.मि. (+१२% ओभरल्याप)`
+                          : `${result.internalShadeSqm} m² (+12% overlap)`
+                        : tr("Controls summer heat inside", "गर्मीमा भित्री तापक्रम घटाउने")}
+                    </span>
+                    <span className="ae-option-price mt-auto">
+                      {includeInternalShade
+                        ? formatNPRLocalized(result.internalShadeCostNPR, lang, { decimals: 0 })
+                        : isNe ? "रू. १००/व.मि." : "NPR 100/m²"}
+                    </span>
+                  </label>
+
+                  <label className="ae-choice">
+                    <span className="ae-choice-title">
+                      <span>{tr("Anti-Hail Net (असिना जाली)", "बाहिरी असिना जाली")}</span>
+                      <input
+                        type="checkbox"
+                        checked={includeAntiHailNet}
+                        onChange={(e) => setIncludeAntiHailNet(e.target.checked)}
+                      />
+                    </span>
+                    <span className="ae-choice-detail">
+                      {includeAntiHailNet
+                        ? isNe
+                          ? `${toDevanagariDigits(result.antiHailNetSqm)} व.मि. (छानो माथि)`
+                          : `${result.antiHailNetSqm} m² (above roof film)`
+                        : tr("External hailstone protection (70-75 GSM)", "असिनाबाट छानो जोगाउने जाली")}
+                    </span>
+                    <span className="ae-option-price mt-auto">
+                      {includeAntiHailNet
+                        ? formatNPRLocalized(result.antiHailNetCostNPR, lang, { decimals: 0 })
+                        : isNe ? "रू. ७०/व.मि." : "NPR 70/m²"}
+                    </span>
+                  </label>
+                </div>
               </div>
             </section>
 
@@ -1284,7 +1386,9 @@ export function AgentEstimationStudio({
                   </span>
                 </button>
 
-                {catalog.meshes.map((mesh) => {
+                {catalog.meshes
+                  .filter((mesh) => mesh.meshCategory !== "Hail Net")
+                  .map((mesh) => {
                   const active = jaliId === mesh.id;
                   return (
                     <button
@@ -1322,6 +1426,29 @@ export function AgentEstimationStudio({
                   </div>
                 </div>
               )}
+
+              <label className="ae-choice ae-tax">
+                <span>
+                  <span className="ae-choice-title">
+                    {tr("Roll-Up UV Poly Curtains (रोल-अप पर्दा)", "रोल-अप युभी पोली पर्दा")}
+                  </span>
+                  <span className="ae-choice-detail">
+                    {includeRollupCurtains
+                      ? isNe
+                        ? `थप ${toDevanagariDigits(result.rollupCurtainPolymerSqm)} व.मि. (${formatNPRLocalized(result.rollupCurtainCostNPR, lang, { decimals: 0 })})`
+                        : `Extra ${result.rollupCurtainPolymerSqm} m² (${formatNPRLocalized(result.rollupCurtainCostNPR, lang, { decimals: 0 })})`
+                      : tr(
+                          "Rain & cold protection curtains over sidewall nets & vents",
+                          "वर्षा र चिसोबाट जोगाउने साइडवाल तथा भेन्ट पर्दा"
+                        )}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={includeRollupCurtains}
+                  onChange={(e) => setIncludeRollupCurtains(e.target.checked)}
+                />
+              </label>
             </section>
 
             {/* 04 · IRRIGATION, MOTOR & AUTO MIXTURE */}
@@ -1403,6 +1530,57 @@ export function AgentEstimationStudio({
                     })}
                   </span>
                 </label>
+
+                <label className="ae-choice">
+                  <span className="ae-choice-title">
+                    <span><IrrigationIcon aria-hidden="true" /> {tr("Fogger / Misting (फगर)", "४-वे फगर / मिस्टिङ")}</span>
+                    <input
+                      type="checkbox"
+                      checked={includeFogger}
+                      onChange={(e) => setIncludeFogger(e.target.checked)}
+                    />
+                  </span>
+                  <span className="ae-choice-detail">
+                    {includeFogger
+                      ? isNe
+                        ? `${toDevanagariDigits(result.foggerNozzlesCount)} नोजल + ${toDevanagariDigits(result.foggerPipeMeters)} मि. पाइप`
+                        : `${result.foggerNozzlesCount} nozzles + ${result.foggerPipeMeters}m pipe`
+                      : tr("Overhead cooling & humidity mist", "चिसो र आद्रता बढाउने फगर सेट")}
+                  </span>
+                  <span className="ae-option-price mt-auto">
+                    {includeFogger
+                      ? formatNPRLocalized(result.foggerCostNPR, lang, { decimals: 0 })
+                      : isNe ? "अटो किट दर" : "Auto kit rate"}
+                  </span>
+                </label>
+
+                <div className="ae-choice col-span-full">
+                  <span className="ae-choice-title">
+                    <span>{tr("Water Tank (पानी ट्याङ्की)", "सिँचाइ पानी ट्याङ्की")}</span>
+                    {waterTankLiters > 0 && (
+                      <span className="ae-option-price">
+                        {formatNPRLocalized(result.waterTankCostNPR, lang, { decimals: 0 })}
+                      </span>
+                    )}
+                  </span>
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    {([0, 1000, 2000] as const).map((liters) => (
+                      <button
+                        key={liters}
+                        type="button"
+                        aria-pressed={waterTankLiters === liters}
+                        onClick={() => setWaterTankLiters(liters)}
+                        className="ae-option-btn"
+                      >
+                        {liters === 0
+                          ? tr("None", "नराख्ने")
+                          : isNe
+                            ? `${toDevanagariDigits(liters)} लि.`
+                            : `${liters.toLocaleString()} L`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -1479,11 +1657,34 @@ export function AgentEstimationStudio({
               </div>
             </section>
 
-            {/* 05 · LUMPSUM / लमसम् & VAT */}
+            {/* 05 · HARDWARE KIT, TRANSPORT, LUMPSUM / लमसम् & VAT */}
             <section id="costs" className="ae-section ae-options">
               <SectionHeading icon={CostsIcon}>
                 {tr("Misc. Cost & VAT", "लमसम् र भ्याट")}
               </SectionHeading>
+
+              <label className="ae-choice ae-tax">
+                <span>
+                  <span className="ae-choice-title">
+                    {tr("Structure & Cladding Hardware Kit", "हार्डवेयर तथा क्ल्याडिङ किट")}
+                  </span>
+                  <span className="ae-choice-detail">
+                    {includeHardwareKit
+                      ? isNe
+                        ? `C-प्रोफाइल, जिगज्याग, क्ल्याम्प, नट-बोल्ट, एप्रोन, ढोका र गटर (${formatNPRLocalized(result.hardwareSubtotalNPR, lang, { decimals: 0 })})`
+                        : `C-profile, zigzag wire, clamps, bolts, apron, door kit & gutters (${formatNPRLocalized(result.hardwareSubtotalNPR, lang, { decimals: 0 })})`
+                      : tr(
+                          "Excluded — enable to itemize locks, clamps, bolts, apron & door kit",
+                          "हटाइएको — क्ल्याम्प, C-प्रोफाइल, नट-बोल्ट र एप्रोन जोड्न अन गर्नुहोस्"
+                        )}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={includeHardwareKit}
+                  onChange={(e) => setIncludeHardwareKit(e.target.checked)}
+                />
+              </label>
 
               <div className="grid grid-cols-4 gap-2">
                 {[0, 5000, 10000, 20000].map((amt) => (
@@ -1517,6 +1718,18 @@ export function AgentEstimationStudio({
                   />
                 </div>
                 <div>
+                  <label className={labelCls} htmlFor="transport">{tr("Transport (ढुवानी, NPR)", "ढुवानी खर्च (रू.)")}</label>
+                  <NumericInput
+                    id="transport"
+                    min={0}
+                    allowDecimal={false}
+                    fallbackValue={0}
+                    value={transportNPR}
+                    onValueChange={setTransportNPR}
+                    className={inputCls}
+                  />
+                </div>
+                <div className="col-span-full">
                   <label className={labelCls} htmlFor="lumpsum-note">{tr("Short Note (Optional)", "छोटो विवरण (ऐच्छिक)")}</label>
                   <input
                     id="lumpsum-note"
@@ -1761,12 +1974,20 @@ export function AgentEstimationStudio({
                     setPierDiameterOrWidthM(0.3);
                     setPierDepthM(0.6);
                     setTopVentHeightM(0);
+                    setTopVentSides(1);
                     setTopShape("Curve");
                     setPipeMaterialType("GI Pipe");
                     setJaliId("NONE");
+                    setIncludeHardwareKit(true);
+                    setIncludeRollupCurtains(false);
+                    setIncludeInternalShade(false);
+                    setIncludeAntiHailNet(false);
                     setIncludeIrrigation(true);
                     setDripLinesPerDam(2);
+                    setIncludeFogger(false);
+                    setWaterTankLiters(0);
                     setSelectedSensors([]);
+                    setTransportNPR(0);
                     setLumpsumNPR(10000);
                     setIncludeMotor(false);
                     setIncludeAutoMixture(false);

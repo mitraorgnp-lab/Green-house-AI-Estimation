@@ -305,16 +305,89 @@ export function buildEngineeringEstimatePackage(params: {
       sn: mbSn++,
       itemCode: "CV-03",
       description:
-        "Top ridge ventilation opening (NCPVS 2081 Annex 3) — insect-net strip, vent riser posts & film flap",
-      location: `Full ridge (${result.numSpansWidth} span${result.numSpansWidth > 1 ? "s" : ""})`,
-      nos: result.numSpansWidth,
+        t.topVentSides === 2
+          ? "Double-sided top ridge ventilation opening (NCPVS 2081 Annex 3) — insect-net strips, vent riser posts & film flaps"
+          : "Top ridge ventilation opening (NCPVS 2081 Annex 3) — insect-net strip, vent riser posts & film flap",
+      location: `Full ridge (${result.numSpansWidth} span${result.numSpansWidth > 1 ? "s" : ""} × ${t.topVentSides} side${t.topVentSides > 1 ? "s" : ""})`,
+      nos: result.numSpansWidth * t.topVentSides,
       lengthM,
       breadthM: null,
       heightDepthM: t.topVentHeightM,
       quantity: t.topVentNetAreaSqm,
       unit: "m²",
-      formula: "N_spans × L × H_vent × 1.08",
+      formula:
+        t.topVentSides === 2
+          ? "2 × N_spans × L × H_vent × 1.08"
+          : "N_spans × L × H_vent × 1.08",
       remarks: `H_vent=${t.topVentHeightM.toFixed(2)}m; vent framing ${t.topVentSteelNetM}m incl. in ST-03; roof flap +${t.topVentPolymerExtraSqm}m² incl. in CV-01`,
+    });
+  }
+
+  if (result.rollupCurtainPolymerSqm > 0) {
+    mbRows.push({
+      sn: mbSn++,
+      itemCode: "CV-04",
+      description: `Roll-up UV poly curtains (${t.topVentSides}-sided ridge flaps, sidewalls & above-vent skirts) incl. +5% overlap`,
+      location: "Perimeter walls & ridge vents",
+      nos: 1,
+      lengthM: perimeterM,
+      breadthM: null,
+      heightDepthM: null,
+      quantity: result.rollupCurtainPolymerSqm,
+      unit: "m²",
+      formula: "(P×(H_c+0.2) + above-vent + vents) × 1.05",
+      remarks: `Matches roof film rate @ NPR ${result.polymerRatePerSqmNPR}/m²`,
+    });
+  }
+
+  if (result.internalShadeSqm > 0) {
+    mbRows.push({
+      sn: mbSn++,
+      itemCode: "CV-05",
+      description: "Internal 50% agro shade screen mounted beneath roof truss incl. +12% overlap & fixing",
+      location: "Full interior canopy",
+      nos: 1,
+      lengthM,
+      breadthM: widthM,
+      heightDepthM: null,
+      quantity: result.internalShadeSqm,
+      unit: "m²",
+      formula: "L × W × 1.12",
+      remarks: "Retractable / fixed thermal & solar shade screen",
+    });
+  }
+
+  if (result.antiHailNetSqm > 0) {
+    mbRows.push({
+      sn: mbSn++,
+      itemCode: "CV-06",
+      description: "External anti-hail stone protection net (70-75 GSM UV HDPE) over roof envelope incl. +8% margin",
+      location: "Full exterior roof",
+      nos: 1,
+      lengthM,
+      breadthM: result.roofSurfaceWidthM,
+      heightDepthM: null,
+      quantity: result.antiHailNetSqm,
+      unit: "m²",
+      formula: "L × W_roof × 1.08",
+      remarks: "External hail impact protection layer",
+    });
+  }
+
+  for (const hw of result.hardwareItems) {
+    mbRows.push({
+      sn: mbSn++,
+      itemCode: hw.code,
+      description: hw.label,
+      location: "Structure & cladding assembly",
+      nos: hw.quantity,
+      lengthM: hw.unit === "m" ? hw.quantity : null,
+      breadthM: null,
+      heightDepthM: null,
+      quantity: hw.quantity,
+      unit: hw.unit,
+      formula: "Takeoff",
+      remarks: hw.note,
     });
   }
 
@@ -381,6 +454,40 @@ export function buildEngineeringEstimatePackage(params: {
       unit: "set",
       formula: "Count",
       remarks: "Integrated with drip mainline",
+    });
+  }
+
+  if (result.foggerCostNPR > 0) {
+    mbRows.push({
+      sn: mbSn++,
+      itemCode: "IR-05",
+      description: `Overhead 4-way fogger/misting system (${result.foggerNozzlesCount} nozzles + ${result.foggerPipeMeters}m misting pipe)`,
+      location: `All ${result.numSpansWidth} span${result.numSpansWidth > 1 ? "s" : ""}`,
+      nos: result.foggerNozzlesCount,
+      lengthM: result.foggerPipeMeters,
+      breadthM: null,
+      heightDepthM: null,
+      quantity: result.foggerNozzlesCount,
+      unit: "set",
+      formula: "max(4, ceil(Area/12))",
+      remarks: `${result.foggerPipeMeters}m lateral/header misting pipe incl.`,
+    });
+  }
+
+  if (result.waterTankCostNPR > 0) {
+    mbRows.push({
+      sn: mbSn++,
+      itemCode: "IR-06",
+      description: `${result.waterTankLiters} L HDP poly water storage tank for irrigation headworks`,
+      location: "Headworks bay",
+      nos: 1,
+      lengthM: null,
+      breadthM: null,
+      heightDepthM: null,
+      quantity: 1,
+      unit: "set",
+      formula: "Count",
+      remarks: `${result.waterTankLiters}L capacity`,
     });
   }
 
@@ -475,12 +582,75 @@ export function buildEngineeringEstimatePackage(params: {
       sn: estSn++,
       part: "C",
       itemCode: "CV-03",
-      description: `Supply & fixing of top ridge ventilation insect-net strip (${t.topVentNetMeshName || result.jaliName})`,
+      description: `Supply & fixing of ${t.topVentSides === 2 ? "double-sided " : ""}top ridge ventilation insect-net strip (${t.topVentNetMeshName || result.jaliName})`,
       mbRef: "MB CV-03",
       quantity: t.topVentNetAreaSqm,
       unit: "m²",
       rateNPR: result.jaliRatePerSqmNPR,
       amountNPR: topVentNetAmountNPR,
+      basis: "Calculated",
+    });
+  }
+
+  if (result.rollupCurtainCostNPR > 0) {
+    estimateRows.push({
+      sn: estSn++,
+      part: "C",
+      itemCode: "CV-04",
+      description: `Supply & fixing of roll-up UV poly curtains (sidewalls, above-vent & ${t.topVentSides}-sided ridge flaps)`,
+      mbRef: "MB CV-04",
+      quantity: result.rollupCurtainPolymerSqm,
+      unit: "m²",
+      rateNPR: result.polymerRatePerSqmNPR,
+      amountNPR: result.rollupCurtainCostNPR,
+      basis: "Calculated",
+    });
+  }
+
+  if (result.internalShadeCostNPR > 0) {
+    estimateRows.push({
+      sn: estSn++,
+      part: "C",
+      itemCode: "CV-05",
+      description: "Supply & fixing of internal 50% agro shade screen (+12% overlap & fixing)",
+      mbRef: "MB CV-05",
+      quantity: result.internalShadeSqm,
+      unit: "m²",
+      rateNPR: 100,
+      amountNPR: result.internalShadeCostNPR,
+      basis: "Calculated",
+    });
+  }
+
+  if (result.antiHailNetCostNPR > 0) {
+    const hailRate = r2(
+      result.antiHailNetCostNPR / Math.max(1, result.antiHailNetSqm)
+    );
+    estimateRows.push({
+      sn: estSn++,
+      part: "C",
+      itemCode: "CV-06",
+      description: "Supply & fixing of external anti-hail stone protection net (70-75 GSM)",
+      mbRef: "MB CV-06",
+      quantity: result.antiHailNetSqm,
+      unit: "m²",
+      rateNPR: hailRate,
+      amountNPR: result.antiHailNetCostNPR,
+      basis: "Calculated",
+    });
+  }
+
+  for (const hw of result.hardwareItems) {
+    estimateRows.push({
+      sn: estSn++,
+      part: "C",
+      itemCode: hw.code,
+      description: `${hw.label} — ${hw.note}`,
+      mbRef: `MB ${hw.code}`,
+      quantity: hw.quantity,
+      unit: hw.unit,
+      rateNPR: hw.rateNPR,
+      amountNPR: hw.amountNPR,
       basis: "Calculated",
     });
   }
@@ -531,6 +701,36 @@ export function buildEngineeringEstimatePackage(params: {
     });
   }
 
+  if (result.foggerCostNPR > 0) {
+    estimateRows.push({
+      sn: estSn++,
+      part: "D",
+      itemCode: "IR-05",
+      description: `Complete 4-way fogger/misting kit (${result.foggerNozzlesCount} nozzles + ${result.foggerPipeMeters}m misting pipe)`,
+      mbRef: "MB IR-05",
+      quantity: 1,
+      unit: "set",
+      rateNPR: result.foggerCostNPR,
+      amountNPR: result.foggerCostNPR,
+      basis: "Calculated",
+    });
+  }
+
+  if (result.waterTankCostNPR > 0) {
+    estimateRows.push({
+      sn: estSn++,
+      part: "D",
+      itemCode: "IR-06",
+      description: `${result.waterTankLiters} L HDP poly water storage tank for irrigation`,
+      mbRef: "MB IR-06",
+      quantity: 1,
+      unit: "set",
+      rateNPR: result.waterTankCostNPR,
+      amountNPR: result.waterTankCostNPR,
+      basis: "User-Provided",
+    });
+  }
+
   result.sensorLines.forEach((sensor, i) => {
     estimateRows.push({
       sn: estSn++,
@@ -546,7 +746,22 @@ export function buildEngineeringEstimatePackage(params: {
     });
   });
 
-  // Part E: Lumpsum Minor Items & Site Installation
+  // Part E: Lumpsum Minor Items, Transport & Site Installation
+  if (result.transportNPR > 0) {
+    estimateRows.push({
+      sn: estSn++,
+      part: "E",
+      itemCode: "TR-01",
+      description: "Material transportation & unloading to project site",
+      mbRef: "Transport Provision",
+      quantity: 1,
+      unit: "L.S.",
+      rateNPR: result.transportNPR,
+      amountNPR: result.transportNPR,
+      basis: "User-Provided",
+    });
+  }
+
   if (result.lumpsumNPR > 0) {
     estimateRows.push({
       sn: estSn++,
@@ -623,11 +838,27 @@ export function buildEngineeringEstimatePackage(params: {
             "CV-02": result.hasJali
               ? `साइडवाल र ग्याबलमा ${translateCatalogItemName(result.jaliName, lang)} (${translateMeshCategory(result.jaliCategory, lang)}) लगाउने काम`
               : "साइडवाल जाली / किरा छेक्ने नेट (ग्राहकद्वारा हटाइएको)",
-            "CV-03": "माथिल्लो डाँडा भेन्टिलेसन (NCPVS २०८१ Annex 3) — जाली पट्टी, राइजर पोस्ट र फिल्म फ्ल्याप",
+            "CV-03":
+              t.topVentSides === 2
+                ? "दुई-तर्फी माथिल्लो डाँडा भेन्टिलेसन (NCPVS २०८१ Annex 3) — जाली पट्टी, राइजर पोस्ट र फिल्म फ्ल्याप"
+                : "माथिल्लो डाँडा भेन्टिलेसन (NCPVS २०८१ Annex 3) — जाली पट्टी, राइजर पोस्ट र फिल्म फ्ल्याप",
+            "CV-04": "रोल-अप युभी पोली पर्दा (साइडवाल, माथिल्लो ग्याबल र टप-भेन्ट फ्ल्याप +५%)",
+            "CV-05": "भित्री ५०% छहारी जाली (सेड नेट, +१२% ओभरल्याप सहित)",
+            "CV-06": "बाहिरी असिना छेक्ने जाली (एन्टी-हेल नेट, ७०-७५ GSM, +८% मार्जिन)",
+            "HW-01": "GI / आल्मुनियम C-प्रोफाइल लक च्यानल",
+            "HW-02": "PVC कोटेड जिगज्याग स्प्रिङ तार",
+            "HW-03": "GI पाइप क्ल्याम्प / क्रस कनेक्टर",
+            "HW-04": "नट-बोल्ट, वासर र SDS स्क्रु",
+            "HW-05": "युभी पोली एप्रोन सिट (३०० GSM सिलपोलिन)",
+            "HW-06": "प्रवेश ढोका हार्डवेयर सेट (पूर्ण)",
+            "HW-07": "रोल-अप गियरबक्स र कनेक्टिङ रड सेट",
+            "HW-08": "GI वर्षा पानी गटर च्यानल",
             "IR-01": `उठाइएको माटो ड्याङ तयार गर्ने काम (${toDevanagariDigits(result.damGapCm)} से.मि. हिँड्ने बाटो सहित)`,
             "IR-02": `१६ मि.मि. थोपा सिँचाइ पाइप (प्रति ड्याङ ${toDevanagariDigits(dripLinesPerDam)} लाइन), सब-मेन, फिल्टर र फिटिङ्स`,
             "IR-03": "१ HP प्रेशर सिँचाइ मोटर पम्प र फिटिङ्स जडान",
             "IR-04": "अटो-मिक्सर भेन्चुरी फर्टिगेसन सेट र भल्भ जडान",
+            "IR-05": `४-वे फगर / मिस्टिङ प्रणाली (${toDevanagariDigits(result.foggerNozzlesCount)} नोजल + ${toDevanagariDigits(result.foggerPipeMeters)} मि. पाइप)`,
+            "IR-06": `${toDevanagariDigits(result.waterTankLiters)} लिटर HDP पानी भण्डारण ट्याङ्की`,
             "EL-01": `मौसम र माटो सेन्सर जडान (${result.sensorLines.map((s) => `${translateCatalogItemName(s.name, lang)} ×${toDevanagariDigits(s.qty)}`).join("; ")})`,
           };
           return {
@@ -678,13 +909,28 @@ export function buildEngineeringEstimatePackage(params: {
           } else if (row.itemCode === "CV-02") {
             desc = `${translateCatalogItemName(result.jaliName, lang)} (${translateMeshCategory(result.jaliCategory, lang)}) साइडवाल र ग्याबल जडान`;
           } else if (row.itemCode === "CV-03") {
-            desc = `माथिल्लो डाँडा भेन्टिलेसन जाली पट्टी (${translateCatalogItemName(t.topVentNetMeshName || result.jaliName, lang)}) आपूर्ति र जडान`;
+            desc = `${t.topVentSides === 2 ? "दुई-तर्फी " : ""}माथिल्लो डाँडा भेन्टिलेसन जाली पट्टी (${translateCatalogItemName(t.topVentNetMeshName || result.jaliName, lang)}) आपूर्ति र जडान`;
+          } else if (row.itemCode === "CV-04") {
+            desc = `रोल-अप युभी पोली पर्दा (साइडवाल, माथिल्लो ग्याबल र ${toDevanagariDigits(t.topVentSides)}-तर्फी भेन्ट फ्ल्याप) आपूर्ति र जडान`;
+          } else if (row.itemCode === "CV-05") {
+            desc = "भित्री ५०% छहारी जाली (सेड नेट, +१२% ओभरल्याप सहित) आपूर्ति र जडान";
+          } else if (row.itemCode === "CV-06") {
+            desc = "बाहिरी असिना छेक्ने जाली (एन्टी-हेल नेट, ७०-७५ GSM) आपूर्ति र जडान";
+          } else if (row.itemCode.startsWith("HW-")) {
+            const hw = result.hardwareItems.find((h) => h.code === row.itemCode);
+            desc = hw ? `${hw.label} — ${hw.note}` : desc;
           } else if (row.itemCode === "IR-02") {
             desc = `${toDevanagariDigits(result.numDams)} ड्याङको पूर्ण थोपा सिँचाइ सेट (प्रति ड्याङ ${toDevanagariDigits(dripLinesPerDam)} लाइन, ${toDevanagariDigits(result.dripLateralMeters)} मि. पाइप, सब-मेन, मेनलाइन र फिल्टर)`;
           } else if (row.itemCode === "IR-03") {
             desc = "१ HP प्रेशर सिँचाइ मोटर पम्प आपूर्ति र जडान";
           } else if (row.itemCode === "IR-04") {
             desc = "अटो-मिक्सर भेन्चुरी फर्टिगेसन सेट आपूर्ति र जडान";
+          } else if (row.itemCode === "IR-05") {
+            desc = `४-वे फगर / मिस्टिङ किट (${toDevanagariDigits(result.foggerNozzlesCount)} नोजल + ${toDevanagariDigits(result.foggerPipeMeters)} मि. पाइप) आपूर्ति र जडान`;
+          } else if (row.itemCode === "IR-06") {
+            desc = `${toDevanagariDigits(result.waterTankLiters)} लिटर HDP पानी ट्याङ्की आपूर्ति र जडान`;
+          } else if (row.itemCode === "TR-01") {
+            desc = "निर्माण स्थलसम्म सामग्री ढुवानी तथा अनलोडिङ खर्च";
           } else if (row.itemCode.startsWith("EL-")) {
             desc = `${translateCatalogItemName(desc.replace(/\s*\(.*\)$/, ""), lang)} (स्मार्ट सेन्सर)`;
           } else if (row.itemCode === "MS-01") {
@@ -698,6 +944,7 @@ export function buildEngineeringEstimatePackage(params: {
             unit: translateUnit(row.unit, lang),
             mbRef: row.mbRef
               .replace("Lumpsum Provision", "लमसम् प्रावधान")
+              .replace("Transport Provision", "ढुवानी प्रावधान")
               .replace("Lumpsum Contract", "लमसम् ठेक्का")
               .replace("Full Footprint", "पूरा क्षेत्रफल"),
             basis: basisNe,

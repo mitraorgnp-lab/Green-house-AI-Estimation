@@ -531,4 +531,83 @@ describe("Agent Estimation Calculator", () => {
     expect(merged.pipes.some((p) => p.id === "default-gi-chord-nvgh")).toBe(true);
     expect(merged.pipes.some((p) => p.id === "default-gi-brace-nvgh")).toBe(true);
   });
+
+  it("calculates Tier 1 hardware kit, roll-up curtains, double-sided top vent, roof nets, fogger, tank, transport & arch web struts", () => {
+    const base24x8 = calculateAgentEstimation(
+      {
+        ...baseInput,
+        lengthM: 24,
+        widthM: 8,
+        specTier: "govt-nvgh-2081",
+        topShape: "Curve",
+        jaliId: "default-mesh-40",
+        sidewallNetHeightM: 1.7,
+        topVentSides: 1,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+    expect(base24x8.structuralTakeoff.hasArchWebStruts).toBe(true);
+    expect(base24x8.structuralTakeoff.archWebStrutsNetM).toBeGreaterThan(0);
+    expect(base24x8.structuralTakeoff.sidewallRailNetM).toBe(96);
+    expect(base24x8.hardwareItems).toHaveLength(0);
+
+    const fullTier1 = calculateAgentEstimation(
+      {
+        ...baseInput,
+        lengthM: 24,
+        widthM: 8,
+        specTier: "govt-nvgh-2081",
+        topShape: "Curve",
+        jaliId: "default-mesh-40",
+        sidewallNetHeightM: 1.7,
+        topVentSides: 2,
+        includeHardwareKit: true,
+        includeRollupCurtains: true,
+        includeInternalShade: true,
+        includeAntiHailNet: true,
+        includeFogger: true,
+        waterTankLiters: 1000,
+        transportNPR: 20000,
+      },
+      DEFAULT_AGENT_CATALOG
+    );
+
+    // Hardware kit HW-01..HW-08
+    expect(fullTier1.hardwareItems.map((h) => h.code)).toEqual([
+      "HW-01",
+      "HW-02",
+      "HW-03",
+      "HW-04",
+      "HW-05",
+      "HW-06",
+      "HW-07",
+      "HW-08",
+    ]);
+    for (const hw of fullTier1.hardwareItems) {
+      expect(hw.amountNPR).toBe(Math.round(hw.quantity * hw.rateNPR * 100) / 100);
+    }
+    const hwSum = fullTier1.hardwareItems.reduce((s, h) => s + h.amountNPR, 0);
+    expect(fullTier1.hardwareSubtotalNPR).toBeCloseTo(hwSum, 2);
+
+    // Double-sided top vent doubles vent insect net
+    expect(fullTier1.structuralTakeoff.topVentSides).toBe(2);
+    expect(fullTier1.structuralTakeoff.topVentNetAreaSqm).toBeGreaterThan(
+      base24x8.structuralTakeoff.topVentNetAreaSqm * 1.9
+    );
+    // Roll-up curtains, internal shade (24*8*1.12 = 215.04 -> 216), anti-hail net
+    expect(fullTier1.rollupCurtainPolymerSqm).toBeGreaterThan(0);
+    expect(fullTier1.rollupCurtainCostNPR).toBeGreaterThan(0);
+    expect(fullTier1.internalShadeSqm).toBe(216);
+    expect(fullTier1.internalShadeCostNPR).toBe(21600);
+    expect(fullTier1.antiHailNetSqm).toBeGreaterThan(200);
+    expect(fullTier1.antiHailNetCostNPR).toBe(fullTier1.antiHailNetSqm * 70);
+
+    // Fogger (24*8/12 = 16 nozzles), 1000L water tank, transport
+    expect(fullTier1.foggerNozzlesCount).toBe(16);
+    expect(fullTier1.foggerPipeMeters).toBe(Math.ceil(1 * 2 * 24 * 1.02));
+    expect(fullTier1.foggerCostNPR).toBe(16 * 550 + fullTier1.foggerPipeMeters * 220);
+    expect(fullTier1.waterTankLiters).toBe(1000);
+    expect(fullTier1.waterTankCostNPR).toBe(10000);
+    expect(fullTier1.transportNPR).toBe(20000);
+  });
 });
